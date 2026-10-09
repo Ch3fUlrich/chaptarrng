@@ -17037,6 +17037,10 @@
           },
           "grabBudgetApplyToInteractive": {
             "type": "boolean"
+          },
+          "grabBudgetMaxConsecutiveFailures": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
