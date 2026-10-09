@@ -8,9 +8,11 @@ using NzbDrone.Core.Books;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Download.Clients;
+using NzbDrone.Core.Download.GrabBudget;
 using NzbDrone.Core.Download.Pending;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.Indexers;
+using NzbDrone.Core.Queue;
 
 namespace NzbDrone.Core.Download
 {
@@ -28,13 +30,19 @@ namespace NzbDrone.Core.Download
         private readonly IConfigService _configService;
         private readonly IBookshelfLegacyIdentityMapService _legacyIdentityMapService;
         private readonly Logger _logger;
+        private readonly IGrabBudgetService _grabBudgetService;
+        private readonly IQueueService _queueService;
+
+        public GrabBudgetResult GrabBudgetResult { get; private set; } = GrabBudgetResult.Allow();
 
         public ProcessDownloadDecisions(IDownloadService downloadService,
                                         IPrioritizeDownloadDecision prioritizeDownloadDecision,
                                         IPendingReleaseService pendingReleaseService,
                                         IConfigService configService,
                                         IBookshelfLegacyIdentityMapService legacyIdentityMapService,
-                                        Logger logger)
+                                        Logger logger,
+                                        IGrabBudgetService grabBudgetService = null,
+                                        IQueueService queueService = null)
         {
             _downloadService = downloadService;
             _prioritizeDownloadDecision = prioritizeDownloadDecision;
@@ -42,6 +50,8 @@ namespace NzbDrone.Core.Download
             _configService = configService;
             _legacyIdentityMapService = legacyIdentityMapService;
             _logger = logger;
+            _grabBudgetService = grabBudgetService;
+            _queueService = queueService;
         }
 
         public async Task<ProcessedDecisions> ProcessDecisions(List<DownloadDecision> decisions)
@@ -58,8 +68,12 @@ namespace NzbDrone.Core.Download
             var usenetFailed = false;
             var torrentFailed = false;
 
-            foreach (var report in prioritizedDecisions)
+            var budgetEnabled = IsGrabBudgetEnabled();
+            var queueSnapshot = budgetEnabled ? GetActiveQueueCount() : 0;
+
+            for (var index = 0; index < prioritizedDecisions.Count; index++)
             {
+                var report = prioritizedDecisions[index];
                 var downloadProtocol = report.RemoteBook.Release.DownloadProtocol;
 
                 //Skip if already grabbed
@@ -81,6 +95,22 @@ namespace NzbDrone.Core.Download
                     continue;
                 }
 
+                if (budgetEnabled)
+                {
+                    var budget = _grabBudgetService.CheckBudget(grabbed.Count, queueSnapshot + grabbed.Count);
+
+                    if (!budget.Allowed)
+                    {
+                        GrabBudgetResult = budget;
+                        _logger.Info("Grab budget exhausted ({0}): {1} Leaving {2} of {3} prioritized decision(s) un-grabbed.",
+                            budget.StopReason,
+                            budget.Reason,
+                            prioritizedDecisions.Count - index,
+                            prioritizedDecisions.Count);
+                        break;
+                    }
+                }
+
                 var result = await ProcessDecisionInternal(report);
 
                 switch (result)
@@ -88,6 +118,12 @@ namespace NzbDrone.Core.Download
                     case ProcessedDecisionResult.Grabbed:
                         {
                             grabbed.Add(report);
+
+                            if (budgetEnabled)
+                            {
+                                _grabBudgetService.RecordGrab();
+                            }
+
                             break;
                         }
 
@@ -153,6 +189,19 @@ namespace NzbDrone.Core.Download
                 return ProcessedDecisionResult.Pending;
             }
 
+            if (IsGrabBudgetEnabled() && _configService.GrabBudgetApplyToInteractive)
+            {
+                var budget = _grabBudgetService.CheckBudget(0, GetActiveQueueCount());
+
+                if (!budget.Allowed)
+                {
+                    GrabBudgetResult = budget;
+                    _logger.Info("Grab budget exhausted ({0}): {1} Skipping interactive grab.", budget.StopReason, budget.Reason);
+
+                    return ProcessedDecisionResult.Skipped;
+                }
+            }
+
             var result = await ProcessDecisionInternal(decision, downloadClientId);
 
             if (result == ProcessedDecisionResult.Pending)
@@ -162,6 +211,10 @@ namespace NzbDrone.Core.Download
             else if (result == ProcessedDecisionResult.Failed)
             {
                 _pendingReleaseService.Add(decision, PendingReleaseReason.DownloadClientUnavailable);
+            }
+            else if (result == ProcessedDecisionResult.Grabbed && IsGrabBudgetEnabled())
+            {
+                _grabBudgetService.RecordGrab();
             }
 
             return result;
@@ -176,6 +229,26 @@ namespace NzbDrone.Core.Download
         {
             // Process both approved and temporarily rejected
             return (decision.Approved || decision.TemporarilyRejected) && decision.RemoteBook.Books.Any();
+        }
+
+        private bool IsGrabBudgetEnabled()
+        {
+            return _configService != null &&
+                   _grabBudgetService != null &&
+                   _configService.GrabBudgetEnabled;
+        }
+
+        private int GetActiveQueueCount()
+        {
+            try
+            {
+                return _queueService?.GetQueue()?.Count ?? 0;
+            }
+            catch (Exception ex)
+            {
+                _logger.Debug(ex, "Unable to read active queue for grab budget; ignoring queue ceiling.");
+                return 0;
+            }
         }
 
         private IDictionary<int, int> GetLegacyBookIds(IEnumerable<DownloadDecision> decisions)
