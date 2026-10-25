@@ -18,6 +18,7 @@ function Settings() {
         ],
         ['Conversion', '/settings/conversion', 'ConversionSettingsSummary'],
         ['Profiles', '/settings/profiles', 'ProfilesSettingsSummary'],
+        ['Versions', '/settings/versions', 'VersionsSettingsSummary'],
         [
           'CustomFormats',
           '/settings/customformats',
