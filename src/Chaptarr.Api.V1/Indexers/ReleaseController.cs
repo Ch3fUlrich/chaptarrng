@@ -16,11 +16,13 @@ using NzbDrone.Core.Books;
 using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.Clients;
+using NzbDrone.Core.Download.GrabBudget;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.IndexerSearch;
 using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
+using NzbDrone.Core.Queue;
 using NzbDrone.Core.Validation;
 using HttpStatusCode = System.Net.HttpStatusCode;
 
@@ -40,6 +42,8 @@ namespace Chaptarr.Api.V1.Indexers
         private readonly IParsingService _parsingService;
         private readonly IIndexerFactory _indexerFactory;
         private readonly IBookshelfLegacyIdentityMapService _bookshelfLegacyIdentityMapService;
+        private readonly IGrabBudgetService _grabBudgetService;
+        private readonly IQueueService _queueService;
         private readonly Logger _logger;
 
         private readonly ICached<DownloadDecision> _downloadDecisionCache;
@@ -55,7 +59,9 @@ namespace Chaptarr.Api.V1.Indexers
                              IIndexerFactory indexerFactory,
                              ICacheManager cacheManager,
                              Logger logger,
-                             IBookshelfLegacyIdentityMapService bookshelfLegacyIdentityMapService = null)
+                             IBookshelfLegacyIdentityMapService bookshelfLegacyIdentityMapService = null,
+                             IGrabBudgetService grabBudgetService = null,
+                             IQueueService queueService = null)
         {
             _rssFetcherAndParser = rssFetcherAndParser;
             _releaseSearchService = releaseSearchService;
@@ -67,6 +73,8 @@ namespace Chaptarr.Api.V1.Indexers
             _parsingService = parsingService;
             _indexerFactory = indexerFactory;
             _bookshelfLegacyIdentityMapService = bookshelfLegacyIdentityMapService;
+            _grabBudgetService = grabBudgetService;
+            _queueService = queueService;
             _logger = logger;
 
             PostValidator.RuleFor(s => s.IndexerId).ValidId();
@@ -179,7 +187,14 @@ namespace Chaptarr.Api.V1.Indexers
                 }
                 else
                 {
+                    var interactiveBudget = _grabBudgetService?.CheckInteractive(_queueService?.GetQueue()?.Count ?? 0);
+                    if (interactiveBudget != null && !interactiveBudget.Allowed)
+                    {
+                        throw new NzbDroneClientException(HttpStatusCode.TooManyRequests, interactiveBudget.Reason);
+                    }
+
                     await _downloadService.DownloadReport(remoteBook, release.DownloadClientId);
+                    _grabBudgetService?.RecordInteractiveGrab();
                 }
             }
             catch (ExistingTorrentFoundException ex)
