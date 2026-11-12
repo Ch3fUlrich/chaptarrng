@@ -1143,7 +1143,7 @@ namespace Chaptarr.Api.V1.Books
             }
 
             var books = _bookService.GetBooksByAuthor(authorId) ?? new List<Book>();
-            var withFiles = _mediaFileService.GetFilesByBooks(books.Select(b => b.Id).ToList())
+            var withFiles = _mediaFileService.GetFilesByBooksForDisplay(books.Select(b => b.Id).ToList())
                 .Where(file => file?.Edition != null)
                 .Select(file => file.Edition.BookId)
                 .ToHashSet();
@@ -1178,7 +1178,7 @@ namespace Chaptarr.Api.V1.Books
 
             if (book.AuthorId <= 0)
             {
-                var currentFiles = _mediaFileService?.GetFilesByBooks(new List<int> { book.Id }) ?? new List<NzbDrone.Core.MediaFiles.BookFile>();
+                var currentFiles = _mediaFileService?.GetFilesByBooksForDisplay(new List<int> { book.Id }) ?? new List<NzbDrone.Core.MediaFiles.BookFile>();
 
                 return new BookSiblingDeleteInfoResource
                 {
@@ -1197,7 +1197,7 @@ namespace Chaptarr.Api.V1.Books
 
             var matchedBooks = new[] { book }.Concat(siblings).ToList();
             var matchedBookIds = matchedBooks.Select(candidate => candidate.Id).ToList();
-            var filesByBookId = (_mediaFileService?.GetFilesByBooks(matchedBookIds) ?? new List<NzbDrone.Core.MediaFiles.BookFile>())
+            var filesByBookId = (_mediaFileService?.GetFilesByBooksForDisplay(matchedBookIds) ?? new List<NzbDrone.Core.MediaFiles.BookFile>())
                 .Where(file => file?.Edition != null)
                 .GroupBy(file => file.Edition.BookId)
                 .ToDictionary(group => group.Key, group => group.OrderBy(file => file.Path).ToList());
@@ -2063,8 +2063,10 @@ namespace Chaptarr.Api.V1.Books
                 .Select(book => book.Id)
                 .ToList();
 
-            var filesByBookId = (idsToLoad.Count == 0 ? new List<BookFile>() : _mediaFileService.GetFilesByBooks(idsToLoad))
-                .Where(file => file.Edition?.BookId > 0)
+            // Only display columns are needed to calculate availability.
+            var displayFiles = idsToLoad.Count == 0 ? null : _mediaFileService.GetFilesByBooksForDisplay(idsToLoad);
+            var filesByBookId = (displayFiles ?? new List<BookFile>())
+                .Where(file => file?.Edition?.BookId > 0)
                 .GroupBy(file => file.Edition.BookId)
                 .ToDictionary(group => group.Key, group => group.ToList());
 
