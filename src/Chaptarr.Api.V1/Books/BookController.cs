@@ -2072,14 +2072,8 @@ namespace Chaptarr.Api.V1.Books
 
             foreach (var book in books)
             {
-                if (filesByBookId.TryGetValue(book.Id, out var files))
-                {
-                    book.BookFiles = files;
-                }
-                else if (book.LazyBookFiles?.IsLoaded != true)
-                {
-                    book.BookFiles = new List<BookFile>();
-                }
+                // A missing file group means the relationship is known empty.
+                book.BookFiles = filesByBookId.TryGetValue(book.Id, out var files) ? files : new List<BookFile>();
             }
         }
 
