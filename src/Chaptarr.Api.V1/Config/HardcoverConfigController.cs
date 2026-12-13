@@ -1,6 +1,5 @@
 using System;
 using System.Net;
-using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
 using Chaptarr.Api.V1;
@@ -161,25 +160,24 @@ namespace Chaptarr.Api.V1.Config
                 });
 
                 var request = new HttpRequestBuilder("https://api.hardcover.app/v1/graphql")
+                    .Post()
                     .SetHeader("Content-Type", "application/json")
                     .SetHeader("Accept", "application/json")
                     .SetHeader("User-Agent", ExternalImageRequestHeaders.GetRandomUserAgent())
+                    .SetHeader("Authorization", $"Bearer {token}")
+                    .SetHeader("X-Api-Key", token)
                     .Build();
 
-                request.Method = HttpMethod.Post;
                 request.SuppressHttpError = true;
                 request.LogHttpError = false;
                 request.RequestTimeout = TimeSpan.FromSeconds(8);
-	                request.SetContent(query);
-	                
-	                // Add Authorization AFTER building, like other working code
-	                request.Headers.Add("Authorization", $"Bearer {token}");
-	                _logger.Debug("Hardcover token validation request sent to {0}", request.Url);
+                request.SetContent(query);
+                _logger.Debug("Hardcover token validation request sent to {0}", request.Url);
 
                 // Short timeout for validation
                 var response = _httpClient.Execute(request);
-                
-	                _logger.Debug("Hardcover token validation response status: {0}", response.StatusCode);
+
+                _logger.Debug("Hardcover token validation response status: {0}", response.StatusCode);
 
                 if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
                 {

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Net;
+using System.Net.Http;
 using Chaptarr.Api.V1.Config;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
@@ -57,6 +59,38 @@ namespace Chaptarr.Core.Test.Api
             Assert.That(resource.HasToken, Is.True);
             Assert.That(resource.Username, Is.EqualTo("reader"));
             Assert.That(JsonConvert.SerializeObject(resource), Does.Not.Contain(token));
+        }
+
+        [Test]
+        public void should_validate_and_save_token_using_both_hardcover_auth_headers()
+        {
+            const string token = "hardcover-test-token";
+            HttpRequest capturedRequest = null;
+            var config = new Mock<IConfigService>();
+            var httpClient = new Mock<IHttpClient>();
+            httpClient.Setup(client => client.Execute(It.IsAny<HttpRequest>()))
+                .Returns<HttpRequest>(request =>
+                {
+                    capturedRequest = request;
+                    return new HttpResponse(
+                        request,
+                        new HttpHeader { ContentType = "application/json" },
+                        "{\"data\":{\"me\":[{\"username\":\"reader\",\"image\":{\"url\":\"https://example.test/avatar.png\"}}]}}",
+                        HttpStatusCode.OK);
+                });
+
+            var controller = new HardcoverConfigController(config.Object, httpClient.Object);
+            var response = controller.SaveToken(new HardcoverTokenRequest { Token = token });
+
+            Assert.That(response.Result, Is.TypeOf<OkObjectResult>());
+            Assert.That(capturedRequest, Is.Not.Null);
+            Assert.That(capturedRequest.Method, Is.EqualTo(HttpMethod.Post));
+            Assert.That(capturedRequest.Headers["Authorization"], Is.EqualTo($"Bearer {token}"));
+            Assert.That(capturedRequest.Headers["X-Api-Key"], Is.EqualTo(token));
+            config.VerifySet(value => value.HardcoverApiToken = token, Times.Once);
+            config.VerifySet(value => value.HardcoverUsername = "reader", Times.Once);
+            config.VerifySet(value => value.HardcoverUserImageUrl = "https://example.test/avatar.png", Times.Once);
+            config.VerifySet(value => value.HardcoverEnabled = true, Times.Once);
         }
     }
 }

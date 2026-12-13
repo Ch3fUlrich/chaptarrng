@@ -16,7 +16,7 @@ const cookie = login.headers.getSetCookie().map(value => value.split(';')[0]).jo
 assert.ok(cookie.includes('connect.sid='));
   // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request -- synthetic integration fixture calls its loopback-only test server.
 const submitted = await fetch(base + '/request', { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
-  body: JSON.stringify({ mediaType: 'book', mediaId: 'bookshelf:1:MzA', format: fixture.mediaType, preferredEditionId: String(fixture.editionId) }) });
+  body: JSON.stringify({ mediaType: 'book', mediaId: 'bookshelf:1:MzA', format: fixture.mediaType }) });
 const request = await submitted.json();
 assert.equal(submitted.status, 201, JSON.stringify(request));
 assert.equal(request.status, 1); assert.equal(request.requestedBy.id, 2); assert.equal(request.bookFormat, fixture.mediaType);
