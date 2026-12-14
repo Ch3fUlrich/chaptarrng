@@ -117,6 +117,10 @@ const mediaInfoTokens = [
 ];
 
 const narratorTokens = [
+  { token: '{Smart Narrator}', example: 'GraphicAudio' },
+  { token: '{Smart Narrator:AudioProductionType,FirstNarrator}', example: 'Ray Porter' },
+  { token: '{First Narrator}', example: 'Ray Porter' },
+  { token: '{FullCast}', example: 'Full Cast' },
   { token: '{Narrator}', example: 'Ray Porter' },
   { token: '{Narrator CleanName}', example: 'Ray Porter' },
   { token: '{Narrator Initials}', example: 'RP' },

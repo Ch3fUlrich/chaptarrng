@@ -153,6 +153,19 @@ namespace Chaptarr.Api.V1.Config
         private void ValidateFormatResultForMediaType(NamingConfig nameSpec, string mediaType, List<ValidationFailure> validationFailures)
         {
             var spec = nameSpec.GetForMediaType(mediaType);
+            try
+            {
+                SmartNarratorToken.Validate(spec.StandardBookFormat);
+            }
+            catch (NamingFormatException ex)
+            {
+                var property = mediaType == "ebook"
+                    ? nameof(NamingConfigResource.EbookStandardBookFormat)
+                    : nameof(NamingConfigResource.StandardBookFormat);
+                validationFailures.Add(new ValidationFailure(property, ex.Message));
+                return;
+            }
+
             var singleTrackSampleResult = _filenameSampleService.GetStandardTrackSample(spec);
             var singleTrackValidationResult = _filenameValidationService.ValidateTrackFilename(singleTrackSampleResult);
 

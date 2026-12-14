@@ -37,7 +37,7 @@ namespace NzbDrone.Core.Organizer
         private readonly ICached<BookFormat[]> _trackFormatCache;
         private readonly Logger _logger;
 
-        private static readonly Regex TitleRegex = new Regex(@"\{(?<prefix>[- ._,\[(\{]*)(?<token>(?:[a-z0-9]+)(?:(?<separator>[- ._]+)(?:[a-z0-9]+))?)(?::(?<customFormat>[a-z0-9]+))?(?<suffix>[- ._,)\]\}]*)\}",
+        private static readonly Regex TitleRegex = new Regex(SmartNarratorToken.Pattern + @"|\{(?<prefix>[- ._,\[(\{]*)(?<token>(?:[a-z0-9]+)(?:(?<separator>[- ._]+)(?:[a-z0-9]+))?)(?::(?<customFormat>[a-z0-9]+))?(?<suffix>[- ._,)\]\}]*)\}",
                                                              RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         public static readonly Regex PartRegex = new Regex(@"\{(?<prefix>[^{]*?)(?<token1>PartNumber|PartCount)(?::(?<customFormat1>[a-z0-9]+))?(?<separator>.*(?=PartNumber|PartCount))?((?<token2>PartNumber|PartCount)(?::(?<customFormat2>[a-z0-9]+))?)?(?<suffix>[^}]*)\}",
@@ -115,6 +115,7 @@ namespace NzbDrone.Core.Organizer
             }
 
             var pattern = namingConfig.StandardBookFormat;
+            SmartNarratorToken.Validate(pattern);
 
             var tokenHandlers = new Dictionary<string, Func<TokenMatch, string>>(FileNameBuilderTokenEqualityComparer.Instance);
 
@@ -128,8 +129,10 @@ namespace NzbDrone.Core.Organizer
             // Add narrator tokens for audiobook organization
             AddNarratorTokens(tokenHandlers, edition);
 
-            // Add GraphicAudio tokens - these override the regular book title tokens when GraphicAudio is detected
-            AddGraphicAudioTokens(tokenHandlers, edition, bookFile);
+            AddGraphicAudioTokens(tokenHandlers, edition, bookFile, SmartNarratorToken.Pattern.IsMatch(pattern));
+            tokenHandlers["{Smart Narrator}"] = m => mediaType == "ebook"
+                ? string.Empty
+                : SmartNarratorToken.Resolve(m.CustomFormat, tokenHandlers);
 
             var splitPatterns = pattern.Split(new char[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries);
             var components = new List<string>();
@@ -686,6 +689,8 @@ namespace NzbDrone.Core.Organizer
                 else
                     return m.DefaultValue("");
             };
+            tokenHandlers["{First Narrator}"] = m => narratorList.FirstOrDefault() ?? primaryNarrator;
+            tokenHandlers["{FullCast}"] = m => narratorList.Count >= 3 ? "Full Cast" : string.Empty;
         }
 
         private void AddBookFileTokens(Dictionary<string, Func<TokenMatch, string>> tokenHandlers, BookFile bookFile)
@@ -848,9 +853,27 @@ namespace NzbDrone.Core.Organizer
             };
         }
 
-        private void AddGraphicAudioTokens(Dictionary<string, Func<TokenMatch, string>> tokenHandlers, Edition edition, BookFile bookFile)
+        private void AddGraphicAudioTokens(Dictionary<string, Func<TokenMatch, string>> tokenHandlers, Edition edition, BookFile bookFile, bool hasSmartNarrator)
         {
             var mediaType = bookFile?.Quality != null ? BookFile.DetermineMediaType(bookFile.Quality) : bookFile?.MediaType;
+
+            if (hasSmartNarrator)
+            {
+                var productionType = bookFile?.AudioProductionType?.Trim();
+                if (productionType.IsNullOrWhiteSpace())
+                {
+                    productionType = edition?.AudioProductionType?.Trim();
+                }
+
+                var isGraphicAudio = bookFile?.IsGraphicAudio == true || edition?.IsGraphicAudio == true;
+                tokenHandlers["{GraphicAudio}"] = m => mediaType == "audiobook" && isGraphicAudio
+                    ? "GraphicAudio"
+                    : string.Empty;
+                tokenHandlers["{AudioProductionType}"] = m => mediaType == "audiobook"
+                    ? (productionType.IsNullOrWhiteSpace() ? (isGraphicAudio ? "GraphicAudio" : string.Empty) : productionType)
+                    : string.Empty;
+                return;
+            }
 
             // If this is a GraphicAudio production, modify the book title tokens to include " - GraphicAudio"
             if (bookFile != null && bookFile.IsGraphicAudio && mediaType == "audiobook")

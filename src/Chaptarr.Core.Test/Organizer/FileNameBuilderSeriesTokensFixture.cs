@@ -16,12 +16,13 @@ using NzbDrone.Core.Qualities;
 namespace Chaptarr.Core.Test.Organizer
 {
     [TestFixture]
-    public class FileNameBuilderSeriesTokensFixture
+    public partial class FileNameBuilderSeriesTokensFixture
     {
         private class StubNamingConfigService : INamingConfigService
         {
+            public int SaveCount { get; private set; }
             public NamingConfig GetConfig() => NamingConfig.Default;
-            public void Save(NamingConfig namingConfig) { }
+            public void Save(NamingConfig namingConfig) => SaveCount++;
         }
 
         private class StubQualityDefinitionService : IQualityDefinitionService
@@ -42,6 +43,14 @@ namespace Chaptarr.Core.Test.Organizer
             public List<CustomFormat> ParseCustomFormat(EntityHistory history, Author artist) => new();
             public List<CustomFormat> ParseCustomFormat(LocalBook localBook) => new();
         }
+
+        private static FileNameBuilder CreateBuilder() => new(
+            new StubNamingConfigService(),
+            new StubQualityDefinitionService(),
+            new CacheManager(),
+            new StubCustomFormatCalculationService(),
+            LogManager.GetCurrentClassLogger(),
+            null);
 
         [Test]
         public void should_render_series_tokens_from_book_fields_when_links_not_loaded()

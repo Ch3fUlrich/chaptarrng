@@ -23388,6 +23388,20 @@
             "type": "string",
             "nullable": true
           },
+          "narratorNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "audioProductionType": {
+            "type": "string",
+            "nullable": true
+          },
+          "isGraphicAudio": {
+            "type": "boolean"
+          },
           "quality": {
             "type": "string",
             "nullable": true
