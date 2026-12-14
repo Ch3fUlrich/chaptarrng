@@ -115,6 +115,7 @@ namespace Chaptarr.Core.Test.Books
             };
             var before = DateTime.UtcNow;
 
+            repositoryProxy.Active = item;
             subject.ScheduleRetry(item, PendingAuthorImportRetryReason.AuthorNotYetAvailable);
 
             Assert.That(item.AttemptCount, Is.EqualTo(100));
@@ -122,7 +123,7 @@ namespace Chaptarr.Core.Test.Books
             Assert.That(item.OverallStatus, Is.EqualTo(PendingImportStatus.Retrying));
             Assert.That(item.AudiobookStatus, Is.EqualTo(PendingImportStatus.Pending));
             Assert.That(item.EbookStatus, Is.EqualTo(PendingImportStatus.NotRequested));
-            Assert.That(item.NextAttemptAt, Is.InRange(before.AddMinutes(3.9), DateTime.UtcNow.AddMinutes(6.1)));
+            Assert.That(item.NextAttemptAt, Is.InRange(before.AddHours(4.8), DateTime.UtcNow.AddHours(7.2)));
             Assert.That(repositoryProxy.Updated, Is.SameAs(item));
             Assert.That(events.Events, Has.None.InstanceOf<PendingAuthorImportFailedEvent>());
         }
@@ -489,7 +490,11 @@ namespace Chaptarr.Core.Test.Books
         {
             var repository = DispatchProxy.Create<IPendingAuthorImportRepository, RepositoryProxy>();
             var repositoryProxy = (RepositoryProxy)repository;
-            repositoryProxy.TryUpdate = (_, _) => false;
+            repositoryProxy.TryUpdate = (_, _) =>
+            {
+                repositoryProxy.Active = null;
+                return false;
+            };
             var subject = new PendingAuthorImportService(
                 repository,
                 null,
@@ -503,9 +508,11 @@ namespace Chaptarr.Core.Test.Books
                 OverallStatus = PendingImportStatus.Pending
             };
 
+            repositoryProxy.Active = item;
             subject.ScheduleRetry(item, "not ready");
 
             Assert.That(repositoryProxy.Updated, Is.Null);
+            Assert.That(repositoryProxy.FencedUpdateCount, Is.EqualTo(1));
         }
 
         [Test]
@@ -545,8 +552,41 @@ namespace Chaptarr.Core.Test.Books
             Assert.That(repositoryProxy.Active.OverallStatus, Is.EqualTo(PendingImportStatus.Failed));
             Assert.That(repositoryProxy.Active.LastError, Is.EqualTo("Cancelled by user"));
             Assert.That(repositoryProxy.Active.Version, Is.EqualTo(5));
-            Assert.That(repositoryProxy.FencedUpdateCount, Is.EqualTo(2));
+            Assert.That(repositoryProxy.FencedUpdateCount, Is.EqualTo(1));
             Assert.That(repositoryProxy.UnfencedUpdateCount, Is.Zero);
+        }
+
+        [Test]
+        public void a_stale_worker_does_not_advance_the_schedule_of_a_manual_retry()
+        {
+            var repository = DispatchProxy.Create<IPendingAuthorImportRepository, RepositoryProxy>();
+            var proxy = (RepositoryProxy)repository;
+            var current = new PendingAuthorImport
+            {
+                Id = 42,
+                ProviderId = "gr:42",
+                Version = 5,
+                AudiobookStatus = PendingImportStatus.Pending,
+                OverallStatus = PendingImportStatus.Retrying,
+                AttemptCount = 3,
+                NextAttemptAt = DateTime.UtcNow
+            };
+            proxy.Active = current;
+            var stale = new PendingAuthorImport
+            {
+                Id = current.Id,
+                ProviderId = current.ProviderId,
+                Version = 4,
+                AttemptCount = current.AttemptCount,
+                NextAttemptAt = current.NextAttemptAt.AddMinutes(-1)
+            };
+            var subject = new PendingAuthorImportService(repository, null, new RecordingEventAggregator(), LogManager.GetCurrentClassLogger());
+
+            subject.ScheduleRetry(stale, "old result");
+
+            Assert.That(proxy.FencedUpdateCount, Is.Zero);
+            Assert.That(stale.NextAttemptAt, Is.EqualTo(current.NextAttemptAt));
+            Assert.That(proxy.Active.AttemptCount, Is.EqualTo(3));
         }
 
         [Test]

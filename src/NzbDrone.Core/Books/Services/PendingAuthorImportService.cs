@@ -15,6 +15,7 @@ using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.MetadataSource;
 using NzbDrone.Common.Instrumentation;
+using NzbDrone.Core.ThingiProvider.Status;
 
 namespace NzbDrone.Core.Books.Services
 {
@@ -705,7 +706,19 @@ namespace NzbDrone.Core.Books.Services
         {
             while (true)
             {
-                var current = _repository.GetActiveByProviderId(item.ProviderId) ?? item;
+                var current = _repository.Find(item.Id);
+                if (current == null || !current.IsActive())
+                {
+                    return;
+                }
+
+                if (current.NextAttemptAt != item.NextAttemptAt)
+                {
+                    _logger.Debug("Pending import {0} already has a newer retry schedule", item.Id);
+                    CopyMutableState(current, item);
+                    return;
+                }
+
                 current.AttemptCount++;
                 current.MaxAttempts = 0;
                 current.LastAttemptAt = DateTime.UtcNow;
@@ -714,20 +727,14 @@ namespace NzbDrone.Core.Books.Services
                 current.OverallStatus = PendingImportStatus.Retrying;
                 current.UpdatedAt = DateTime.UtcNow;
 
-                var expectedVersion = current.Version;
-                if (!_repository.TryUpdateRequest(current, expectedVersion))
+                if (!_repository.TryUpdateRequest(current, current.Version))
                 {
-                    if (_repository.GetActiveByProviderId(item.ProviderId) == null)
-                    {
-                        _logger.Debug("Pending import {0} became inactive while a retry was being scheduled", item.Id);
-                        return;
-                    }
-
                     continue;
                 }
 
                 CopyMutableState(current, item);
-                _logger.Debug("Scheduled retry for pending import {0} at {1}", current.Id, current.NextAttemptAt);
+                var level = current.AttemptCount is 1 or 4 || current.AttemptCount % 10 == 0 ? LogLevel.Warn : LogLevel.Debug;
+                _logger.Log(level, "Pending import {0} attempt {1} waiting until {2:o}", current.Id, current.AttemptCount, current.NextAttemptAt);
                 return;
             }
         }
@@ -888,20 +895,12 @@ namespace NzbDrone.Core.Books.Services
             return colonIndex > 0 ? providerId.Substring(colonIndex + 1) : providerId;
         }
 
-        private DateTime CalculateNextAttempt(int attemptCount)
+        private static DateTime CalculateNextAttempt(int attemptCount)
         {
-            // Simple retry schedule: 60 seconds for first 3 attempts, then 5 minutes forever
-            var baseDelay = attemptCount switch
-            {
-                <= 3 => TimeSpan.FromSeconds(60),   // First 3 attempts: every 60 seconds
-                _ => TimeSpan.FromMinutes(5)        // All subsequent attempts: every 5 minutes
-            };
-
-            // Add ±20% jitter to prevent thundering herd
-            var jitter = (Random.Shared.NextDouble() * 0.4) - 0.2;
-            var delayWithJitter = baseDelay * (1 + jitter);
-
-            return DateTime.UtcNow.Add(delayWithJitter);
+            const int sixHourStep = 7;
+            var seconds = EscalationBackOff.Periods[Math.Clamp(attemptCount, 1, sixHourStep)];
+            var jitterMultiplier = 0.8 + Random.Shared.NextDouble() * 0.4;
+            return DateTime.UtcNow.AddSeconds(seconds * jitterMultiplier);
         }
     }
 }
