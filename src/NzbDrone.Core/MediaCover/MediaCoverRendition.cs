@@ -340,7 +340,8 @@ namespace NzbDrone.Core.MediaCover
         public static string FindExistingPath(
             Func<int?, string> getPath,
             IDiskProvider diskProvider,
-            MediaCoverTypes coverType)
+            MediaCoverTypes coverType,
+            bool preferLargest = false)
         {
             if (getPath == null || diskProvider == null)
             {
@@ -355,7 +356,8 @@ namespace NzbDrone.Core.MediaCover
 
             // Prefer the smallest generated rendition. It is a valid URL for API clients
             // as-is, while Chaptarr's image components can select a larger sibling for HiDPI.
-            foreach (var height in GetHeights(coverType))
+            var heights = GetHeights(coverType);
+            foreach (var height in preferLargest ? heights.Reverse() : heights)
             {
                 var rendition = getPath(height);
                 if (IsUsable(rendition, diskProvider))
