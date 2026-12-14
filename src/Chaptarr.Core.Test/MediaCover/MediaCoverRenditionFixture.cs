@@ -485,7 +485,7 @@ namespace Chaptarr.Core.Test.MediaCover
 
             subject.ConvertToLocalUrls(12, MediaCoverEntity.Author, new[] { selectedCover, otherCover }, selectedHash);
 
-            Assert.That(selectedCover.Url, Is.EqualTo($"/MediaCover/12/poster-{hash}.jpg?v={selectedHash}"));
+            Assert.That(selectedCover.Url, Is.EqualTo($"/MediaCover/12/poster-{hash}.jpg"));
             Assert.That(selectedCover.RemoteUrl, Is.EqualTo(remoteUrl));
             Assert.That(otherCover.Url, Is.EqualTo("/MediaCoverProxy/hash/cover.jpg"));
             Assert.That(otherCover.RemoteUrl, Is.EqualTo("https://images.example/other-author.jpg"));

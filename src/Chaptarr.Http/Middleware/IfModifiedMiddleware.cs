@@ -23,6 +23,7 @@ namespace Chaptarr.Http.Middleware
         public async Task InvokeAsync(HttpContext context)
         {
             if ((context.Request.Method == HttpMethods.Get || context.Request.Method == HttpMethods.Head) &&
+                !CacheableSpecification.IsMediaCover(context.Request) &&
                 _cacheableSpecification.IsCacheable(context.Request) &&
                 context.Request.Headers["If-Modified-Since"].Any())
             {

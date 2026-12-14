@@ -64,7 +64,14 @@ namespace Chaptarr.Http.Middleware
 
             if (_cacheableSpecification.IsCacheable(context.Request))
             {
-                headers.EnableCache();
+                if (CacheableSpecification.IsMediaCover(context.Request))
+                {
+                    headers.CacheControl = "private, max-age=31536000";
+                }
+                else
+                {
+                    headers.EnableCache();
+                }
             }
             else
             {
