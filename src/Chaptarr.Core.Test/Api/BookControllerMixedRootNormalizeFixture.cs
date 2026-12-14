@@ -16,6 +16,7 @@ using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Books;
 using NzbDrone.Core.RootFolders;
 using NzbDrone.Core.Validation;
+using NzbDrone.Core.Profiles.Metadata;
 
 namespace Chaptarr.Core.Test.Api
 {
@@ -65,7 +66,7 @@ namespace Chaptarr.Core.Test.Api
                 "NormalizeReadarrSingleFields",
                 BindingFlags.Instance | BindingFlags.NonPublic);
 
-            public TestableBookController(IRootFolderService rootFolderService, IBookshelfLegacyIdentityMapService identityMap = null, IQualityProfileService qualityProfiles = null)
+            public TestableBookController(IRootFolderService rootFolderService, IBookshelfLegacyIdentityMapService identityMap = null, IQualityProfileService qualityProfiles = null, IMetadataProfileService metadataProfiles = null)
                 : base(
                     authorService: DispatchProxy.Create<IAuthorService, ThrowingProxy<IAuthorService>>(),
                     bookService: null,
@@ -81,7 +82,7 @@ namespace Chaptarr.Core.Test.Api
                     signalRBroadcaster: null,
                     commandQueueManager: null,
                     eventAggregator: null,
-                    metadataProfileService: null,
+                    metadataProfileService: metadataProfiles ?? new TestMetadataProfileService(),
                     qualityProfileService: qualityProfiles,
                     rootFolderService: rootFolderService,
                     qualityProfileExistsValidator: new QualityProfileExistsValidator(new TestQualityProfileService()),
@@ -249,6 +250,41 @@ namespace Chaptarr.Core.Test.Api
 
             Assert.That(resource.Author.EbookQualityProfileId, Is.EqualTo(4));
             Assert.That(resource.Author.AudiobookQualityProfileId, Is.Null);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void should_map_general_metadata_profile_to_scoped_format_for_readarr_add(bool putProfileOnBook)
+        {
+            var metadataProfiles = new Mock<IMetadataProfileService>();
+            metadataProfiles.Setup(service => service.Get(3)).Returns(new MetadataProfile
+            {
+                Id = 3,
+                Name = "None",
+                ProfileType = MetadataProfileType.General
+            });
+            var controller = new TestableBookController(
+                new StubRootFolderService(new List<RootFolder>()),
+                metadataProfiles: metadataProfiles.Object);
+            var resource = new BookResource
+            {
+                MetadataProfileId = putProfileOnBook ? 3 : null,
+                Author = new AuthorResource
+                {
+                    MetadataProfileId = putProfileOnBook ? null : 3,
+                    RootFolderPath = "/ebooks",
+                    EbookQualityProfileId = 10
+                }
+            };
+
+            controller.Normalize(resource, wantAudiobook: false, wantEbook: true);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(resource.Author.EbookMetadataProfileId, Is.EqualTo(3));
+                Assert.That(resource.Author.AudiobookMetadataProfileId, Is.Null);
+                Assert.That(resource.Author.MetadataProfileId, Is.Null);
+            });
         }
 
         private static RootFolder BuildMixedRoot(bool defaultSync)

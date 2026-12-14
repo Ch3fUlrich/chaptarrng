@@ -7863,6 +7863,9 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                         stagedFieldQueries,
                         mediaType,
                         stagedGroupFields,
+                        allTags,
+                        seriesPositionTags,
+                        strictness,
                         booksById,
                         fileDurationSeconds,
                         fileYear,
@@ -12716,6 +12719,9 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             IReadOnlyList<EditionFtsFieldQuery> fieldQueries,
             BookMediaType mediaType,
             IReadOnlyList<GroupPhysicalField> groupFields,
+            IDictionary<string, List<string>> allTags,
+            IDictionary<string, List<string>> seriesPositionTags,
+            BookMatchingStrictness strictness,
             IDictionary<int, Book> booksById,
             int? fileDurationSeconds,
             int? fileYear,
@@ -12788,6 +12794,35 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     return seriesTokens.Count > 0 &&
                            titleTokens.SequenceEqual(seriesTokens, StringComparer.OrdinalIgnoreCase);
                 });
+            }
+
+            bool HasUnexplainedInstallmentNumber(EditionFtsMatch candidate, IReadOnlyList<string> fieldTokens)
+            {
+                if (!BookTitleIsOwnedSeriesTitle(candidate) ||
+                    string.IsNullOrWhiteSpace(candidate?.BookTitle) ||
+                    !TryRepresentPhrase(candidate.BookTitle, fieldTokens, out var consumed, out _))
+                {
+                    return false;
+                }
+
+                // A series-named catalog entry cannot absorb a different installment
+                // number from the physical title. Keep this scoped to titles that are
+                // themselves the series name so incidental numbers in other titles do
+                // not invalidate an otherwise good field match.
+                return fieldTokens
+                    .Select((token, index) => (token, index))
+                    .Any(item => !consumed.Contains(item.index) &&
+                                 (item.token.All(char.IsDigit) ||
+                                  SeriesPositionTokenHelper.LooksLikeRomanNumeralToken(item.token) ||
+                                  SeriesPositionTokenHelper.HasPositionIdentity(item.token)));
+            }
+
+            bool HasAlternativeSpecificTitle(string workKey, IReadOnlyList<string> fieldTokens)
+            {
+                return keyedCandidates.Any(other =>
+                    !string.Equals(other.WorkKey, workKey, StringComparison.OrdinalIgnoreCase) &&
+                    !BookTitleIsOwnedSeriesTitle(other.Candidate) &&
+                    TryRepresentPhrase(other.Candidate.BookTitle, fieldTokens, out _, out _));
             }
 
             var votesByWork = keyedCandidates
@@ -12869,6 +12904,12 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 {
                     var hit = FindFieldHit(item.Candidate, fieldKey);
                     if (hit?.TitleHit != true)
+                    {
+                        continue;
+                    }
+
+                    if (HasUnexplainedInstallmentNumber(item.Candidate, fieldTokens) &&
+                        !HasAlternativeSpecificTitle(item.WorkKey, fieldTokens))
                     {
                         continue;
                     }

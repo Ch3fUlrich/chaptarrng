@@ -1991,22 +1991,73 @@ namespace NzbDrone.Core.Books
                         return;
                     }
 
-                    // Children are already filtered/deduped at the remote/identity layer.
-                    // Insert all added books; do not perform additional provider-ID-based suppression here, as it can
-                    // block legitimate upstream un-merges where a previously over-merged local row temporarily shares
-                    // provider IDs with multiple remote works.
-                    var invalidBooks = children
-                        .Where(b => b != null && (b.Editions == null || !b.Editions.Any()))
-                        .ToList();
-
-                    foreach (var book in invalidBooks)
+                    var usesSqliteWriteGate = _mainDatabase?.DatabaseType == DatabaseType.SQLite;
+                    if (usesSqliteWriteGate)
                     {
-                        _logger.Warn("Skipping remote book '{0}' during author refresh because no retained editions remained; no book row will be created.", book.Title);
+                        // AuthorLibraryService serializes SQLite author/book inserts with
+                        // this gate. A refresh can have sorted against an older snapshot
+                        // while that add is still persisting, so recheck exact provider
+                        // identities after entering the same write section.
+                        AuthorLibraryService.SqliteWriteGate.Wait();
                     }
 
-                    var newBooks = children
-                        .Where(b => b != null && b.Editions != null && b.Editions.Any())
-                        .ToList();
+                    try
+                    {
+                        var existingBooks = _bookService.GetBooksByAuthor(children[0].AuthorId) ?? new List<Book>();
+                        bool IsExactExistingWork(Book candidate)
+                        {
+                            if (candidate == null)
+                            {
+                                return false;
+                            }
+
+                            return existingBooks.Any(existing => existing != null &&
+                                existing.AuthorId == candidate.AuthorId &&
+                                existing.MediaType == candidate.MediaType &&
+                                ((!string.IsNullOrWhiteSpace(candidate.HardcoverBookId) &&
+                                  string.Equals(existing.HardcoverBookId, candidate.HardcoverBookId, StringComparison.OrdinalIgnoreCase)) ||
+                                 (!string.IsNullOrWhiteSpace(candidate.GoodreadsWorkId) &&
+                                  string.Equals(existing.GoodreadsWorkId, candidate.GoodreadsWorkId, StringComparison.OrdinalIgnoreCase)) ||
+                                 (!string.IsNullOrWhiteSpace(candidate.OpenLibraryWorkId) &&
+                                  string.Equals(existing.OpenLibraryWorkId, candidate.OpenLibraryWorkId, StringComparison.OrdinalIgnoreCase))));
+                        }
+
+                        var duplicates = children.Where(IsExactExistingWork).ToList();
+                        if (duplicates.Count > 0)
+                        {
+                            foreach (var duplicate in duplicates)
+                            {
+                                _logger.Warn("[AUTHOR-REFRESH-DEDUP] Skipping concurrently imported {0} book '{1}' ({2}) for author {3}",
+                                    duplicate.MediaType,
+                                    duplicate.Title,
+                                    duplicate.HardcoverBookId ?? duplicate.GoodreadsWorkId ?? duplicate.OpenLibraryWorkId,
+                                    duplicate.AuthorId);
+                            }
+
+                            children = children.Except(duplicates).ToList();
+                        }
+
+                        if (!children.Any())
+                        {
+                            return;
+                        }
+
+                        // Children are already filtered/deduped at the remote/identity layer.
+                        // This exact-match check closes a concurrent insert race. Keep broader
+                        // provider-alias suppression out of this path because it can block a
+                        // legitimate upstream un-merge where rows temporarily share an ID.
+                        var invalidBooks = children
+                            .Where(b => b != null && (b.Editions == null || !b.Editions.Any()))
+                            .ToList();
+
+                        foreach (var book in invalidBooks)
+                        {
+                            _logger.Warn("Skipping remote book '{0}' during author refresh because no retained editions remained; no book row will be created.", book.Title);
+                        }
+
+                        var newBooks = children
+                            .Where(b => b != null && b.Editions != null && b.Editions.Any())
+                            .ToList();
 
                     if (!newBooks.Any())
                     {
@@ -2071,6 +2122,14 @@ namespace NzbDrone.Core.Books
                     if (editionsToUpdate.Any())
                     {
                         _editionService.UpdateMany(editionsToUpdate);
+                    }
+                    }
+                    finally
+                    {
+                        if (usesSqliteWriteGate)
+                        {
+                            AuthorLibraryService.SqliteWriteGate.Release();
+                        }
                     }
                 }
 

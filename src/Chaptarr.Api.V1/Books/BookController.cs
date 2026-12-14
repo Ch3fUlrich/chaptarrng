@@ -2067,6 +2067,8 @@ namespace Chaptarr.Api.V1.Books
 		                return;
 		            }
 
+            author.MetadataProfileId ??= bookResource.MetadataProfileId;
+
             var facadeContext = HttpContext?.GetReadarrFacadeContext();
             if (facadeContext?.AcceptsBookshelfLegacyBookIds == true)
             {
@@ -2113,30 +2115,50 @@ namespace Chaptarr.Api.V1.Books
 		                }
 		            }
 
-		            // Same idea for metadataProfileId.
-		            if (author.MetadataProfileId.HasValue &&
-		                !author.AudiobookMetadataProfileId.HasValue &&
-		                !author.EbookMetadataProfileId.HasValue)
+	            // A format-scoped Readarr request gives a legacy single profile a precise
+	            // destination, including the general "None" profile. Do not leave that ID
+	            // as a fallback that lets the sibling format inherit root-folder defaults.
+	            if (author.MetadataProfileId.HasValue)
 		            {
-		                try
-		                {
-		                    var profile = _metadataProfileService.Get(author.MetadataProfileId.Value);
-		                    if (profile.ProfileType == MetadataProfileType.Audiobook)
+	                    var facadeMediaType = MediaTypeParameterParser.ParseOptional(
+	                        HttpContext?.GetReadarrFacadeContext()?.MediaType);
+	                    var requestedMediaType = facadeMediaType ?? (wantAudiobook == wantEbook
+	                        ? (BookMediaType?)null
+	                        : wantAudiobook ? BookMediaType.Audiobook : BookMediaType.Ebook);
+
+	                    if (requestedMediaType == BookMediaType.Audiobook && !author.AudiobookMetadataProfileId.HasValue)
 		                    {
 		                        author.AudiobookMetadataProfileId = author.MetadataProfileId;
 		                        author.MetadataProfileId = null;
 		                    }
-		                    else if (profile.ProfileType == MetadataProfileType.Ebook)
+	                    else if (requestedMediaType == BookMediaType.Ebook && !author.EbookMetadataProfileId.HasValue)
 		                    {
 		                        author.EbookMetadataProfileId = author.MetadataProfileId;
 		                        author.MetadataProfileId = null;
 		                    }
-		                    // If General, keep it as a legacy fallback.
-		                }
-		                catch
-		                {
-		                    // ignore and let downstream validation/reporting handle
-		                }
+	                    else if (!requestedMediaType.HasValue &&
+	                             !author.AudiobookMetadataProfileId.HasValue &&
+	                             !author.EbookMetadataProfileId.HasValue)
+	                    {
+	                        try
+	                        {
+	                            var profile = _metadataProfileService.Get(author.MetadataProfileId.Value);
+	                            if (profile.ProfileType == MetadataProfileType.Audiobook)
+	                            {
+	                                author.AudiobookMetadataProfileId = author.MetadataProfileId;
+	                                author.MetadataProfileId = null;
+	                            }
+	                            else if (profile.ProfileType == MetadataProfileType.Ebook)
+	                            {
+	                                author.EbookMetadataProfileId = author.MetadataProfileId;
+	                                author.MetadataProfileId = null;
+	                            }
+	                        }
+	                        catch
+	                        {
+	                            // General profiles stay on the legacy field for an unscoped request.
+	                        }
+	                    }
 		            }
 
 		            RootFolder audiobookRootFolder = null;

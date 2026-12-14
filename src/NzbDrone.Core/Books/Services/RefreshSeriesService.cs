@@ -212,14 +212,31 @@ namespace NzbDrone.Core.Books
 
             foreach (var remote in remoteSeries)
             {
-                if (remote?.LinkItems?.Any() == true)
+                if (remote == null)
                 {
-                    filtered.Add(remote);
-                    linkedBookCount += remote.LinkItems.Count;
                     continue;
                 }
 
-                var linkItems = BuildLocalSeriesLinks(remote, localBookLookup);
+                // Provider responses and older databases can carry placeholder links
+                // whose BookId is zero. Only local database IDs are valid here; rebuild
+                // these links from provider identities after the author's books are saved.
+                var localBookIds = localBookLookup.Values
+                    .SelectMany(books => books)
+                    .Where(book => book != null && book.AuthorId == authorId && book.MediaType == remote.MediaType)
+                    .Select(book => book.Id)
+                    .ToHashSet();
+                var linkItems = (remote.LinkItems ?? new List<SeriesBookLink>())
+                    .Where(link => link != null && link.BookId > 0 && localBookIds.Contains(link.BookId))
+                    .GroupBy(link => link.BookId)
+                    .Select(group => group.First())
+                    .ToList();
+
+                if (remote.SeriesBooks?.Any() == true)
+                {
+                    linkItems.AddRange(BuildLocalSeriesLinks(remote, localBookLookup)
+                        .Where(link => !linkItems.Any(existing => existing.BookId == link.BookId)));
+                }
+
                 if (!linkItems.Any())
                 {
                     continue;

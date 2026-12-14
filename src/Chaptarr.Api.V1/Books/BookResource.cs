@@ -49,6 +49,9 @@ namespace Chaptarr.Api.V1.Books
         public string AudibleASIN { get; set; }
         public string TitleSlug { get; set; }
         public bool Monitored { get; set; }
+        // Readarr-compatible requests may put the metadata profile on the book payload
+        // as well as on its embedded author. Normalize it into the requested format.
+        public int? MetadataProfileId { get; set; }
         public bool? AudiobookMonitored { get; set; }
         public bool? EbookMonitored { get; set; }
         public bool AnyEditionOk { get; set; }

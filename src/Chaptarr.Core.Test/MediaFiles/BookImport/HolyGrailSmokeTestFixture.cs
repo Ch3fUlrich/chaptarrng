@@ -4960,6 +4960,82 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
 	                    Assert.That(match.BookId, Is.EqualTo(6001));
 	                }
 
+                [Test]
+                public void should_not_match_a_series_title_candidate_when_the_physical_title_names_a_sequel()
+                {
+                    var logger = LogManager.GetCurrentClassLogger();
+                    var recalledBook = new BookFtsMatch
+                    {
+                        BookId = 587435,
+                        AuthorId = 344878,
+                        AuthorName = "Zogarth",
+                        BookTitle = "The Primal Hunter",
+                        SeriesName = "The Primal Hunter",
+                        MatchScore = 100
+                    };
+                    var edition = new EditionFtsMatch
+                    {
+                        EditionId = 100,
+                        BookId = 587435,
+                        AuthorId = 344878,
+                        AuthorName = "Zogarth",
+                        BookTitle = "The Primal Hunter",
+                        EditionTitle = "The Primal Hunter",
+                        MatchingTitle = "The Primal Hunter",
+                        DurationSeconds = 10000,
+                        ReadingFormatId = 2,
+                        MatchScore = 100
+                    };
+                    var stagedFts = new RecordingStagedEditionFtsRepository(new[] { recalledBook }, new[] { edition });
+                    var bookService = new StubBookService(new[]
+                    {
+                        new Book
+                        {
+                            Id = 587435,
+                            AuthorId = 344878,
+                            Title = "The Primal Hunter",
+                            HardcoverBookId = "hc:587435",
+                            MediaType = BookMediaType.Audiobook,
+                            SeriesName = "The Primal Hunter",
+                            SeriesPosition = "1"
+                        }
+                    });
+                    var service = new FileMatchingService(
+                        matchingLogger: new NullMatchingUploadLogger(),
+                        v5MatchingService: null,
+                        containmentValidator: new ContainmentValidator(new TagNormalizer(), logger),
+                        pendingAuthorImportService: null,
+                        commandQueue: null,
+                        authorFolderMatchingService: null,
+                        rootFolderService: null,
+                        configService: ConfigServiceTestProxy.Create(strictness: BookMatchingStrictness.Strict, usePathAsTagsFallback: false),
+                        authorService: new StubAuthorService(new Author { Id = 344878, Name = "Zogarth" }),
+                        eventAggregator: null,
+                        authorLibraryService: null,
+                        editionFtsRepository: stagedFts,
+                        bookService: bookService,
+                        editionService: null,
+                        editionRepository: null,
+                        mediaInfoExtractor: null,
+                        logger: logger);
+                    var file = new DiscoveredFileWithMetadata
+                    {
+                        Path = "/audiobooks/Zogarth/The Primal Hunter/4 - The Primal Hunter 4/Primal Hunter 4.m4b",
+                        DurationSeconds = 10000,
+                        AllTags = new Dictionary<string, List<string>>
+                        {
+                            ["TITLE"] = new() { "Primal Hunter 4: A LitRPG Adventure (The Primal Hunter)" },
+                            ["ALBUM"] = new() { "Primal Hunter 4: A LitRPG Adventure (The Primal Hunter)" },
+                            ["ARTIST"] = new() { "Zogarth" },
+                            ["PART"] = new() { "4" }
+                        }
+                    };
+
+                    var match = service.HolyGrailMatchFile(file, BookMediaType.Audiobook, restrictToAuthorId: 344878);
+
+                    Assert.That(match, Is.Null);
+                }
+
 	                [Test]
 	                public void should_not_match_when_tags_are_empty()
 	                {

@@ -501,6 +501,67 @@ namespace Chaptarr.Core.Test.Books
         }
 
         [Test]
+        public void should_repair_zero_book_id_placeholders_from_provider_series_membership()
+        {
+            var ebookBook = new Book
+            {
+                Id = 4029,
+                AuthorId = 29,
+                Title = "The Primal Hunter 2",
+                MediaType = BookMediaType.Ebook,
+                GoodreadsWorkId = "gr:587445",
+                HardcoverBookId = "hc:587445"
+            };
+            var existingSeries = new Series
+            {
+                Id = 1003,
+                Title = "The Primal Hunter",
+                GoodreadsSeriesId = "gr:primal-hunter",
+                MediaType = BookMediaType.Ebook
+            };
+            var remoteSeries = CreateRemoteSeriesWithSeriesBooks(
+                title: existingSeries.Title,
+                goodreadsSeriesId: existingSeries.GoodreadsSeriesId,
+                mediaType: BookMediaType.Ebook,
+                books: new[]
+                {
+                    new SeriesBook { Title = ebookBook.Title, BookId = "hc:587445", Position = "2" }
+                });
+            remoteSeries.LinkItems = new List<SeriesBookLink>
+            {
+                new() { SeriesId = existingSeries.Id, BookId = 0, Position = "2", SeriesPosition = 2 }
+            };
+
+            var bookService = DispatchProxy.Create<IBookService, BookServiceProxy>();
+            ((BookServiceProxy)(object)bookService).Books = new List<Book> { ebookBook };
+            var seriesService = new StubSeriesService();
+            seriesService.SeriesByAuthor.Add(existingSeries);
+            var linkService = new StubSeriesBookLinkService();
+            linkService.SetLinks(existingSeries.Id, new SeriesBookLink
+            {
+                SeriesId = existingSeries.Id,
+                BookId = 0,
+                Position = "2",
+                SeriesPosition = 2
+            });
+            var sut = new TestableRefreshSeriesService(
+                bookService,
+                seriesService,
+                linkService,
+                new RefreshSeriesBookLinkService(linkService, LogManager.GetCurrentClassLogger()),
+                LogManager.GetCurrentClassLogger());
+
+            sut.RefreshSeriesInfo(29, new List<Series> { remoteSeries }, new Author { Id = 29 }, false, false, null);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(linkService.Deleted.Select(link => link.BookId), Contains.Item(0));
+                Assert.That(linkService.GetLinksBySeries(existingSeries.Id).Select(link => link.BookId), Is.EqualTo(new[] { ebookBook.Id }));
+                Assert.That(linkService.GetLinksBySeries(existingSeries.Id).All(link => link.BookId > 0), Is.True);
+            });
+        }
+
+        [Test]
         public void should_carry_series_book_primary_flag_into_links()
         {
             var primaryBook = new Book

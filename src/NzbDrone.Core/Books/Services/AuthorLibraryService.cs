@@ -168,7 +168,7 @@ namespace NzbDrone.Core.Books.Services
     {
         // Network fetch can be parallel; SQLite writes cannot. Split the two.
         private static readonly SemaphoreSlim AuthorFetchGate = new SemaphoreSlim(12, 12);
-        private static readonly SemaphoreSlim SqliteWriteGate = new SemaphoreSlim(1, 1);
+        internal static readonly SemaphoreSlim SqliteWriteGate = new SemaphoreSlim(1, 1);
 
         private readonly IAuthorService _authorService;
         private readonly IConfigService _configService;
