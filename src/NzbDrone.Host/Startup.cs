@@ -326,6 +326,11 @@ namespace NzbDrone.Host
                 firewallAdapter.MakeAccessible();
             }
 
+            app.Use((context, next) =>
+            {
+                TrustedNetworkPolicy.CaptureRequestOrigin(context, configFileProvider);
+                return next(context);
+            });
             app.UseForwardedHeaders();
             app.UsePathBase(new PathString(configFileProvider.UrlBase));
             app.UseMiddleware<ServarrMediaTypeScopeMiddleware>();
