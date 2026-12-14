@@ -14906,7 +14906,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Config/HardcoverConfigController.cs",
-          "line": 148,
+          "line": 143,
           "sourceLine": "return StatusCode(500, new ApiErrorResource { Error = \"Failed to clear API token\" });",
           "sourceLineSha256": "dcbf2878151dd071e29a0fa2b2b94e74e11c57718f93829aad3e0d298cd26d88",
           "category": "api-response-resource",
@@ -17959,7 +17959,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Config/HardcoverConfigController.cs",
-          "line": 125,
+          "line": 120,
           "sourceLine": "return StatusCode(500, new ApiErrorResource { Error = \"Failed to save API token. Please try again.\" });",
           "sourceLineSha256": "1b1929e450a8aff8d38c7dcaa050896b8fc493b35b72995433af60218132fac1",
           "category": "api-response-resource",

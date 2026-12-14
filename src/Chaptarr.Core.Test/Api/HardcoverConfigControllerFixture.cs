@@ -62,7 +62,7 @@ namespace Chaptarr.Core.Test.Api
         }
 
         [Test]
-        public void should_validate_and_save_token_using_both_hardcover_auth_headers()
+        public void should_normalize_a_pasted_authorization_header_and_send_the_documented_bearer_header()
         {
             const string token = "hardcover-test-token";
             HttpRequest capturedRequest = null;
@@ -80,17 +80,38 @@ namespace Chaptarr.Core.Test.Api
                 });
 
             var controller = new HardcoverConfigController(config.Object, httpClient.Object);
-            var response = controller.SaveToken(new HardcoverTokenRequest { Token = token });
+            var response = controller.SaveToken(new HardcoverTokenRequest { Token = $" Authorization: Bearer {token} " });
 
             Assert.That(response.Result, Is.TypeOf<OkObjectResult>());
             Assert.That(capturedRequest, Is.Not.Null);
             Assert.That(capturedRequest.Method, Is.EqualTo(HttpMethod.Post));
             Assert.That(capturedRequest.Headers["Authorization"], Is.EqualTo($"Bearer {token}"));
-            Assert.That(capturedRequest.Headers["X-Api-Key"], Is.EqualTo(token));
+            Assert.That(capturedRequest.Headers.ContainsKey("X-Api-Key"), Is.False);
             config.VerifySet(value => value.HardcoverApiToken = token, Times.Once);
             config.VerifySet(value => value.HardcoverUsername = "reader", Times.Once);
             config.VerifySet(value => value.HardcoverUserImageUrl = "https://example.test/avatar.png", Times.Once);
             config.VerifySet(value => value.HardcoverEnabled = true, Times.Once);
+        }
+
+        [Test]
+        public void should_explain_when_a_valid_token_lacks_profile_scope()
+        {
+            var config = new Mock<IConfigService>();
+            var httpClient = new Mock<IHttpClient>();
+            httpClient.Setup(client => client.Execute(It.IsAny<HttpRequest>()))
+                .Returns<HttpRequest>(request => new HttpResponse(
+                    request,
+                    new HttpHeader { ContentType = "application/json" },
+                    "{\"error\":\"insufficient_scope\"}",
+                    HttpStatusCode.Forbidden));
+
+            var controller = new HardcoverConfigController(config.Object, httpClient.Object);
+            var response = controller.SaveToken(new HardcoverTokenRequest { Token = "scoped-pat" });
+            var result = response.Result as BadRequestObjectResult;
+
+            Assert.That(result, Is.Not.Null);
+            Assert.That(JsonConvert.SerializeObject(result.Value), Does.Contain("read:me:content"));
+            config.VerifySet(value => value.HardcoverApiToken = It.IsAny<string>(), Times.Never);
         }
     }
 }

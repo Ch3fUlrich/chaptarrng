@@ -90,12 +90,7 @@ namespace Chaptarr.Api.V1.Config
                     return BadRequest(new ApiErrorResource { Error = "API token is required" });
                 }
 
-                // Normalize token - trim whitespace and remove "Bearer " prefix if present
-                var token = request.Token.Trim();
-                if (token.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-                {
-                    token = token.Substring(7);
-                }
+                var token = NormalizeHardcoverToken(request.Token);
 
                 // Validate token and get user info
                 var validation = ValidateHardcoverToken(token);
@@ -165,7 +160,6 @@ namespace Chaptarr.Api.V1.Config
                     .SetHeader("Accept", "application/json")
                     .SetHeader("User-Agent", ExternalImageRequestHeaders.GetRandomUserAgent())
                     .SetHeader("Authorization", $"Bearer {token}")
-                    .SetHeader("X-Api-Key", token)
                     .Build();
 
                 request.SuppressHttpError = true;
@@ -179,9 +173,15 @@ namespace Chaptarr.Api.V1.Config
 
                 _logger.Debug("Hardcover token validation response status: {0}", response.StatusCode);
 
-                if (response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden)
+                if (response.StatusCode == HttpStatusCode.Unauthorized)
                 {
                     return HardcoverTokenValidationResult.InvalidToken("Hardcover rejected the API token. Please verify it and try again.");
+                }
+
+                if (response.StatusCode == HttpStatusCode.Forbidden)
+                {
+                    return HardcoverTokenValidationResult.InvalidToken(
+                        "Hardcover denied profile access. Create a personal API token with the read:me:content scope and try again.");
                 }
 
                 if ((int)response.StatusCode >= 500)
@@ -245,6 +245,24 @@ namespace Chaptarr.Api.V1.Config
                 _logger.Warn(ex, "Hardcover token validation failed with exception");
                 return HardcoverTokenValidationResult.ServiceUnavailable("Unable to connect to Hardcover's API. Please try again later.");
             }
+        }
+
+        private static string NormalizeHardcoverToken(string token)
+        {
+            var normalized = token?.Trim() ?? string.Empty;
+            const string authorizationPrefix = "Authorization:";
+            if (normalized.StartsWith(authorizationPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                normalized = normalized.Substring(authorizationPrefix.Length).Trim();
+            }
+
+            const string bearerPrefix = "Bearer ";
+            if (normalized.StartsWith(bearerPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                normalized = normalized.Substring(bearerPrefix.Length).Trim();
+            }
+
+            return normalized;
         }
 
         private class HardcoverTokenValidationResult
