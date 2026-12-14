@@ -9,6 +9,7 @@ using Chaptarr.Api.V1.MediaTypes;
 using Chaptarr.Http.Middleware;
 using Chaptarr.Http.REST;
 using NLog;
+using Swashbuckle.AspNetCore.Annotations;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.AuthorStats;
 using NzbDrone.Core.Books;
@@ -58,6 +59,7 @@ namespace Chaptarr.Api.V1.Books
         public Ratings Ratings { get; set; }
         public DateTime? ReleaseDate { get; set; }
         public DateTime Added { get; set; }
+        [SwaggerSchema("UTC timestamp of the most recent indexer search for this book. Submitted changes are ignored.", ReadOnly = true)]
         public DateTime? LastSearchTime { get; set; }
         public int PageCount { get; set; }
         public List<string> Genres { get; set; }
@@ -185,6 +187,8 @@ namespace Chaptarr.Api.V1.Books
             }
 
             var authorTitle = $"{model.Author?.SortNameLastFirst} {title}";
+            var mediaType = model.MediaType == BookMediaType.Audiobook ? "audiobook" : "ebook";
+            var reportReadarrAvailability = !legacy && options.FacadeContext?.MediaType == mediaType;
             var hasFiles = options.Statistics != null
                 ? options.Statistics.BookFileCount > 0
                 : model.HasFiles;
@@ -258,7 +262,7 @@ namespace Chaptarr.Api.V1.Books
                     ? (selectedEdition.Images ?? new List<MediaCover>()).Where(i => !string.IsNullOrWhiteSpace(i?.Url)).ToList()
                     : (legacy ? new List<MediaCover>() : model.Images ?? new List<MediaCover>()).Where(i => !string.IsNullOrWhiteSpace(i?.Url)).ToList(),
                 Links = links,
-                Statistics = options.Statistics?.ToResource(options.FacadeContext?.IsBookshelfCompatibility == true),
+                Statistics = options.Statistics?.ToResource(legacy, reportReadarrAvailability),
                 AddOptions = model.AddOptions,
                 RemoteCover = SelectFallbackRemoteCover(model, model.Editions, legacy) ?? string.Empty,
                 Grabbed = options.FacadeContext?.IsBookshelfCompatibility == true ? false : null,
@@ -267,7 +271,7 @@ namespace Chaptarr.Api.V1.Books
                 NarratorNames = GetNarratorNamesForDisplay(model, selectedEdition),
                 Duration = GetDuration(model, selectedEdition),
                 DurationMinutes = GetDurationMinutes(model, selectedEdition),
-                MediaType = model.MediaType == BookMediaType.Audiobook ? "audiobook" : "ebook",
+                MediaType = mediaType,
                 HasFiles = hasFiles,
                 IsOmnibus = model.IsOmnibus
             };

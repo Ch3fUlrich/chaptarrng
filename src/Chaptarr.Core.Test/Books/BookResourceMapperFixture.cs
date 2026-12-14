@@ -20,6 +20,50 @@ namespace Chaptarr.Core.Test.Books
     [TestFixture]
     public class BookResourceMapperFixture
     {
+        [TestCase("audiobook", false, 2, 100)]
+        [TestCase("audiobook", false, 0, 0)]
+        [TestCase("audiobook", true, 2, 200)]
+        [TestCase("ebook", false, 2, 0)]
+        [TestCase(null, false, 2, 0)]
+        public void only_a_matching_readarr_format_reports_binary_file_availability(
+            string facadeFormat, bool legacy, int fileCount, decimal expected)
+        {
+            var book = new Book
+            {
+                Title = "Fixture book",
+                MediaType = BookMediaType.Audiobook,
+                Author = new Author()
+            };
+            var resource = book.ToResource(new BookResourceMappingOptions
+            {
+                FacadeContext = facadeFormat == null
+                    ? null
+                    : new ReadarrFacadeContext("hc", facadeFormat, "/api/v1/hc/audiobook", isBookshelfCompatibility: legacy),
+                Statistics = new BookStatistics
+                {
+                    BookCount = 1,
+                    BookFileCount = fileCount,
+                    AvailableBookCount = 0
+                }
+            });
+
+            Assert.That(resource.Statistics.PercentOfBooks, Is.EqualTo(expected));
+            Assert.That(resource.HasFiles, Is.EqualTo(fileCount > 0));
+        }
+
+        [Test]
+        public void last_search_time_reads_the_saved_timestamp_and_ignores_submitted_values()
+        {
+            var timestamp = new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc);
+            var book = new Book { Title = "Fixture book", LastSearchTime = timestamp };
+            var resource = book.ToResource();
+            Assert.That(resource.LastSearchTime, Is.EqualTo(timestamp));
+
+            resource.LastSearchTime = timestamp.AddDays(1);
+            resource.ToModel(book);
+            Assert.That(book.LastSearchTime, Is.EqualTo(timestamp));
+        }
+
         [TestCase(BookMediaType.Audiobook, true)]
         [TestCase(BookMediaType.Ebook, true)]
         [TestCase(BookMediaType.Audiobook, false)]

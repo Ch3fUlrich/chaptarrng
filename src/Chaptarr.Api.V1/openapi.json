@@ -16013,8 +16013,10 @@
           },
           "lastSearchTime": {
             "type": "string",
+            "description": "UTC timestamp of the most recent indexer search for this book. Submitted changes are ignored.",
             "format": "date-time",
-            "nullable": true
+            "nullable": true,
+            "readOnly": true
           },
           "pageCount": {
             "type": "integer",

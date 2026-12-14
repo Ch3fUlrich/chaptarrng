@@ -14,11 +14,17 @@ namespace Chaptarr.Api.V1.Books
         public long EbookSizeOnDisk { get; set; }
         public long AudiobookSizeOnDisk { get; set; }
         internal bool BookshelfCompatibility { get; set; }
+        internal bool ReportReadarrAvailability { get; init; }
 
         public decimal PercentOfBooks
         {
             get
             {
+                if (ReportReadarrAvailability)
+                {
+                    return BookFileCount > 0 ? 100 : 0;
+                }
+
                 if (BookCount == 0)
                 {
                     return 0;
@@ -32,7 +38,7 @@ namespace Chaptarr.Api.V1.Books
 
     public static class BookStatisticsResourceMapper
     {
-        public static BookStatisticsResource ToResource(this BookStatistics model, bool bookshelfCompatibility = false)
+        public static BookStatisticsResource ToResource(this BookStatistics model, bool bookshelfCompatibility = false, bool reportReadarrAvailability = false)
         {
             if (model == null)
             {
@@ -42,6 +48,7 @@ namespace Chaptarr.Api.V1.Books
             return new BookStatisticsResource
             {
                 BookshelfCompatibility = bookshelfCompatibility,
+                ReportReadarrAvailability = !bookshelfCompatibility && reportReadarrAvailability,
                 BookFileCount = model.BookFileCount,
                 EbookFileCount = model.EbookFileCount,
                 AudiobookFileCount = model.AudiobookFileCount,
