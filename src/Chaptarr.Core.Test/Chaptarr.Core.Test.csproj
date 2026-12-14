@@ -18,6 +18,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="../NzbDrone.Core/Datastore/Migration/*.cs" LogicalName="Migrations.Source.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Datastore/Fixtures/ReleasedMigrations.sha256" LogicalName="Migrations.Released.sha256" />
     <EmbeddedResource Include="Datastore/Fixtures/BookshelfNG.Schema.158.sql" />
     <EmbeddedResource Include="Datastore/Fixtures/BookshelfNG.PopulatedMigration158.sql" />
     <EmbeddedResource Include="..\Chaptarr.Api.V1\openapi.json" LogicalName="Chaptarr.Core.Test.Contracts.openapi.json" />
