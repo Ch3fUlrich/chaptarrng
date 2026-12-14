@@ -544,6 +544,11 @@ namespace NzbDrone.Core.Datastore.Migration.Framework
                 DatabaseLineageGuard.Validate(connectionString, databaseType);
             }
 
+            if (databaseType == DatabaseType.PostgreSQL)
+            {
+                PostgresSequenceRepair.Run(connectionString, _logger);
+            }
+
             var sw = Stopwatch.StartNew();
 
             _logger.Info("*** Migrating {0} database ***", databaseType);
