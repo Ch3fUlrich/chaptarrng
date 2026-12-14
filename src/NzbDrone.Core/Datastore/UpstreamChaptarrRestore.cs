@@ -29,7 +29,10 @@ namespace NzbDrone.Core.Datastore
             [125] = "pending_import_format_origins",
             [126] = "provider_identity_projection",
             [127] = "unique_book_slugs_by_format",
-            [128] = "retain_book_level_extra_files"
+            [128] = "retain_book_level_extra_files",
+            [129] = "add_query_performance_indexes",
+            [130] = "postgres_timestamps",
+            [131] = "book_filing_sort_keys"
         };
 
         internal static bool TryConvert(string sourcePath, string destinationPath, Action<string> migrateCopy)
@@ -110,7 +113,7 @@ namespace NzbDrone.Core.Datastore
                                           .Select(row => (row.Key, row.Value));
             if (!expected.SequenceEqual(history))
             {
-                throw new InvalidDataException("This upstream Chaptarr migration history is newer, incomplete, or mixed with ChaptarrNG migrations. Use an original backup from a supported upstream release (through v0.9.1000).");
+                throw new InvalidDataException("This upstream Chaptarr migration history is newer, incomplete, or mixed with ChaptarrNG migrations. Use an original upstream SQLite backup with a supported migration history (through migration 131).");
             }
 
             return true;
