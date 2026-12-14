@@ -30,11 +30,20 @@ function ConfirmModal(props) {
 
   useEffect(() => {
     if (isOpen) {
-      bindShortcut('enter', onConfirm);
+      const onEnter = (event) => {
+        // A focused button handles Enter itself, including Cancel.
+        if (isSpinning || event.target.closest('button')) {
+          return;
+        }
 
-      return () => unbindShortcut('enter', onConfirm);
+        return onConfirm(event);
+      };
+
+      bindShortcut('enter', onEnter);
+
+      return () => unbindShortcut('enter', onEnter);
     }
-  }, [bindShortcut, unbindShortcut, isOpen, onConfirm]);
+  }, [bindShortcut, unbindShortcut, isOpen, isSpinning, onConfirm]);
 
   return (
     <Modal

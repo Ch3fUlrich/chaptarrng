@@ -69,7 +69,8 @@ class CheckInput extends Component {
   };
 
   onClick = (event) => {
-    if (this.props.isDisabled) {
+    // A click on the native input is handled by onChange.
+    if (this.props.isDisabled || event.target === this._checkbox) {
       return;
     }
 

@@ -69,6 +69,31 @@ namespace Chaptarr.Core.Test.Common
             });
         }
 
+        [TestCase(".")]
+        [TestCase("..")]
+        public void folder_copy_uses_the_selected_directory_after_normalization(string component)
+        {
+            var source = Path.Combine(_tempDir, "source");
+            var child = Path.Combine(source, "child");
+            var sibling = Path.Combine(_tempDir, "sibling");
+            var target = Path.Combine(_tempDir, "target");
+            Directory.CreateDirectory(child);
+            Directory.CreateDirectory(sibling);
+            Directory.CreateDirectory(target);
+            File.WriteAllText(Path.Combine(source, "book.m4b"), "selected");
+            File.WriteAllText(Path.Combine(sibling, "unrelated.m4b"), "sibling");
+
+            var alias = Path.Combine(component == ".." ? child : source, component);
+            var disk = new HardlinkFailingDiskProvider(source, target);
+            var subject = new DiskTransferService(disk, LogManager.GetCurrentClassLogger());
+
+            subject.TransferFolder(alias, target, TransferMode.Copy);
+
+            Assert.That(File.ReadAllText(Path.Combine(target, "book.m4b")), Is.EqualTo("selected"));
+            Assert.That(Directory.GetFiles(target, "*", SearchOption.AllDirectories), Has.Length.EqualTo(1));
+            Assert.That(File.ReadAllText(Path.Combine(sibling, "unrelated.m4b")), Is.EqualTo("sibling"));
+        }
+
         private static MemoryTarget ConfigureLogging()
         {
             var memoryTarget = new MemoryTarget("memory")
@@ -104,7 +129,9 @@ namespace Chaptarr.Core.Test.Common
             public override void SetEveryonePermissions(string filename) => throw new NotImplementedException();
             public override void SetFilePermissions(string path, string mask, string group) => throw new NotImplementedException();
             public override void SetPermissions(string path, string mask, string group) => throw new NotImplementedException();
-            public override void CopyPermissions(string sourcePath, string targetPath) => throw new NotImplementedException();
+            public override void CopyPermissions(string sourcePath, string targetPath)
+            {
+            }
             public override long? GetTotalSize(string path) => throw new NotImplementedException();
 
             public override bool TryCreateHardLink(string source, string destination)

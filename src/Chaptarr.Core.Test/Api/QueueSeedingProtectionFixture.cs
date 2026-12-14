@@ -7,6 +7,7 @@ using NUnit.Framework;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.Pending;
 using NzbDrone.Core.Download.TrackedDownloads;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Profiles.Qualities;
 using NzbDrone.Core.Qualities;
 using NzbDrone.Core.Queue;
@@ -33,11 +34,15 @@ namespace Chaptarr.Core.Test.Api
 
         private readonly List<string> _mutations = new();
         private QueueController _controller;
+        private bool _cancelPersistedConversion;
+        private bool _cancelTrackedConversion;
 
         [SetUp]
         public void Setup()
         {
             _mutations.Clear();
+            _cancelPersistedConversion = false;
+            _cancelTrackedConversion = false;
             var profileRepository = Service<IProfileRepository>((m, a) => new List<QualityProfile>
             {
                 new QualityProfile
@@ -85,8 +90,30 @@ namespace Chaptarr.Core.Test.Api
                 Service<IIgnoredDownloadService>((m, a) => { _mutations.Add(m.Name); return true; }),
                 Service<IProvideDownloadClient>((m, a) => client),
                 Service<NzbDrone.Core.Blocklisting.IBlocklistService>((m, a) => { _mutations.Add(m.Name); return null; }),
-                null,
-                Service<IDownloadImportModeResolver>((m, a) => ((DownloadClientItem)a[0]).DownloadId == "1"));
+                Service<IConversionTrackingService>((m, a) =>
+                {
+                    _mutations.Add("tracked:" + a[0]);
+                    return _cancelTrackedConversion;
+                }),
+                Service<IDownloadImportModeResolver>((m, a) => ((DownloadClientItem)a[0]).DownloadId == "1"),
+                Service<IConversionJobService>((m, a) =>
+                {
+                    _mutations.Add("persisted:" + a[0]);
+                    return _cancelPersistedConversion;
+                }));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void cancelling_prefers_the_persisted_job_then_checks_manual_import_tracking(bool persisted)
+        {
+            _cancelPersistedConversion = persisted;
+            _cancelTrackedConversion = true;
+
+            Assert.DoesNotThrow(() => _controller.CancelConversion(5));
+            Assert.That(_mutations, Is.EqualTo(persisted
+                ? new[] { "persisted:5" }
+                : new[] { "persisted:5", "tracked:5" }));
         }
 
         [TestCase(false)]

@@ -187,6 +187,11 @@ namespace NzbDrone.Core.Messaging.Commands
                     }
                 }
 
+                if (trigger != CommandTrigger.Unspecified)
+                {
+                    command.Trigger = trigger;
+                }
+
                 var commandModel = new CommandModel
                 {
                     Name = command.Name,

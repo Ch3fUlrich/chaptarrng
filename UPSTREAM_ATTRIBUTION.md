@@ -4,7 +4,19 @@ This ledger publicly credits all 305 records captured by ChaptarrNG’s historic
 
 The linked people contributed reports, suggestions, discussions, or code to the upstream project—not directly to this fork. Status labels preserve the fork audit’s implementation boundaries and do not imply endorsement or participation by upstream authors.
 
+## Develop integration review
+
+The [review through upstream commit 0267bfc7](docs/maintainers/UPSTREAM_DEVELOP_0267BFC7_REVIEW.md) lists the source commits and their authors, including open, partial, and excluded work.
+
 ## Additional shipped adaptations
+
+- Cancel conversions started by manual import when no persisted conversion job matches the queue item. [@robertlordhood](https://github.com/robertlordhood) contributed the [conversion cancellation fix](https://github.com/Chaptarr/chaptarr/commit/3407002d) to upstream Chaptarr. ChaptarrNG independently integrated that behavior.
+- Use a microphone icon for the narrator search action. [@robertlordhood](https://github.com/robertlordhood) contributed the [narrator search icon](https://github.com/Chaptarr/chaptarr/commit/b121f344) to upstream Chaptarr. ChaptarrNG independently integrated that behavior.
+- Fix keyboard activation of checkboxes so Space toggles the control once. [@robertlordhood](https://github.com/robertlordhood) contributed the [checkbox keyboard fix](https://github.com/Chaptarr/chaptarr/commit/fbae8622) to upstream Chaptarr. ChaptarrNG independently integrated that behavior.
+- Let the focused button handle Enter in confirmation dialogs, including Cancel. [@robertlordhood](https://github.com/robertlordhood) contributed the [confirmation dialog keyboard fix](https://github.com/Chaptarr/chaptarr/commit/832ecb8f) to upstream Chaptarr. ChaptarrNG independently integrated that behavior.
+- Pass explicit queue triggers to command handlers while preserving command defaults when the caller omits a trigger. [@robertlordhood](https://github.com/robertlordhood) contributed the [command queue trigger fix](https://github.com/Chaptarr/chaptarr/commit/32203207) to upstream Chaptarr. ChaptarrNG independently integrated that behavior.
+- Resolve folder and file transfer paths consistently when the input contains dot components or repeated separators. [@robertlordhood](https://github.com/robertlordhood) contributed the [transfer path normalization fix](https://github.com/Chaptarr/chaptarr/commit/202a50b2) to upstream Chaptarr. ChaptarrNG independently integrated that behavior.
+- Skip Flood year tags for books without a release date so the download can still be added. [@robertlordhood](https://github.com/robertlordhood) and [@jordanfelle](https://github.com/jordanfelle) contributed the [Flood year tag fix](https://github.com/Chaptarr/chaptarr/commit/99f6e645) to upstream Chaptarr. ChaptarrNG independently integrated that behavior.
 
 - [@robertlordhood](https://github.com/robertlordhood) contributed the [backup format and recovery changes](https://github.com/Chaptarr/chaptarr/commit/4aacfb1c8a01d74a915f81e69856dbdb145dcad3) to upstream Chaptarr. ChaptarrNG independently implemented and tested import from the [upstream v0.9.1000 release](https://github.com/Chaptarr/chaptarr/releases/tag/v0.9.1000).
 
