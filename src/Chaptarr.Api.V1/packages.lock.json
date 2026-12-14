@@ -467,7 +467,7 @@
       "chaptarr.common": {
         "type": "Project",
         "dependencies": {
-          "DryIoc.dll": "[5.4.3, )",
+          "DryIoc.dll": "[6.0.1, )",
           "IPAddressRange": "[6.3.0, )",
           "Microsoft.Data.Sqlite": "[11.0.1, )",
           "Microsoft.Extensions.Configuration": "[11.0.1, )",
@@ -564,9 +564,9 @@
       },
       "DryIoc.dll": {
         "type": "CentralTransitive",
-        "requested": "[5.4.3, )",
-        "resolved": "5.4.3",
-        "contentHash": "yhXOG3SOxeWYxBAWskNRDD8fzw5hriEawv4VN4WKaFHOuubiop4kxe2rkWTEyCnTgRVgxVUSQCDBBkZqwPm1iQ=="
+        "requested": "[6.0.1, )",
+        "resolved": "6.0.1",
+        "contentHash": "IBgoOX4Vhpb6u0EmOsuT+58urL+pVlyWjzLknBVYoNlTi+TVcQmeGZwOvE5XH8tDpKhy5bSaN/BmBiLvOPpL8w=="
       },
       "Equ": {
         "type": "CentralTransitive",
