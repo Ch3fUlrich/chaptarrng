@@ -535,32 +535,21 @@ namespace NzbDrone.Core.Books
 	            return Query(s => s.TitleSlug == titleSlug).SingleOrDefault();
 	        }
 
-        //x.Id == null is converted to SQL, so warning incorrect
-#pragma warning disable CS0472
-        private SqlBuilder BooksWithoutFilesBuilder(DateTime currentTime)
-        {
-            var effectiveReleaseDate = BuildEffectiveReleaseDateExpression("\"Books\"");
-
-            return Builder()
-                .Join<Book, Author>((l, r) => l.AuthorId == r.Id)
-                .Join<Book, Edition>((b, e) => b.Id == e.BookId)
-                .LeftJoin<Edition, BookFile>((t, f) => t.Id == f.EditionId)
-                .Where<BookFile>(f => f.Id == null)
-                .Where<Edition>(e => e.Monitored == true)
-                .Where($"{effectiveReleaseDate} <= @currentTime", new { currentTime });
-        }
-#pragma warning restore CS0472
+        private SqlBuilder BooksWithoutFilesBuilder(DateTime currentTime) => Builder()
+            .Join<Book, Author>((l, r) => l.AuthorId == r.Id)
+            .Join<Book, Edition>((b, e) => b.Id == e.BookId)
+            .Where<Edition>(e => e.Monitored == true)
+            .Where(@"NOT EXISTS (SELECT 1 FROM ""BookFiles"" f WHERE f.""EditionId"" = ""Editions"".""Id"")")
+            .Where(BuildWantedReleasePredicate("\"Books\""), new { releaseCutoff = currentTime });
 
         // A semi-join answers "does this book have a monitored edition without files" without
         // materialising and sorting one row per edition just to count distinct books.
         private SqlBuilder BooksWithoutFilesCountBuilder(DateTime currentTime)
         {
-            var effectiveReleaseDate = BuildEffectiveReleaseDateExpression("\"Books\"");
-
             return Builder()
                 .Join<Book, Author>((l, r) => l.AuthorId == r.Id)
                 .Where("EXISTS (SELECT 1 FROM \"Editions\" \"CountEditions\" WHERE \"CountEditions\".\"BookId\" = \"Books\".\"Id\" AND \"CountEditions\".\"Monitored\" = true AND NOT EXISTS (SELECT 1 FROM \"BookFiles\" \"CountFiles\" WHERE \"CountFiles\".\"EditionId\" = \"CountEditions\".\"Id\"))")
-                .Where($"{effectiveReleaseDate} <= @currentTime", new { currentTime });
+                .Where(BuildWantedReleasePredicate("\"Books\""), new { releaseCutoff = currentTime });
         }
 
         public PagingSpec<Book> BooksWithoutFiles(PagingSpec<Book> pagingSpec)
@@ -590,6 +579,26 @@ namespace NzbDrone.Core.Books
                         {bookReference}.""ReleaseDate"")";
         }
 
+        private string BuildWantedReleasePredicate(string bookReference)
+        {
+            var selectedReleaseDate = BuildEffectiveReleaseDateExpression(bookReference);
+
+            // Match EditionPinPolicy: a manual edition choice prevents automatic substitution.
+            return $@"({selectedReleaseDate} <= @releaseCutoff
+                OR ({bookReference}.""AnyEditionOk"" = TRUE
+                    AND NOT EXISTS (
+                        SELECT 1 FROM ""Editions"" pin
+                        WHERE pin.""BookId"" = {bookReference}.""Id"" AND pin.""ManualAdd"" = TRUE)
+                    AND EXISTS (
+                        SELECT 1 FROM ""Editions"" candidate
+                        WHERE candidate.""BookId"" = {bookReference}.""Id""
+                          AND candidate.""ReadingFormatId"" = CASE {bookReference}.""MediaType""
+                              WHEN {(int)BookMediaType.Audiobook} THEN 2
+                              WHEN {(int)BookMediaType.Ebook} THEN 3
+                          END
+                          AND COALESCE(candidate.""ReleaseDate"", {bookReference}.""ReleaseDate"") <= @releaseCutoff)))";
+        }
+
         private static bool IsReleaseDateSort(string sortKey)
         {
             return string.Equals(sortKey, nameof(Book.ReleaseDate), StringComparison.OrdinalIgnoreCase) ||
@@ -598,7 +607,7 @@ namespace NzbDrone.Core.Books
 
         public List<BookSearchTarget> GetMissingBookSearchTargets(BookMediaType? mediaType, int? authorId)
         {
-            var builder = BooksWithoutFilesBuilder(DateTime.UtcNow)
+            var builder = BooksWithoutFilesCountBuilder(DateTime.UtcNow)
                 .Where<Book>(AuthorExtensions.GetBookMonitoringFilter(mediaType, monitored: true));
 
             if (authorId.HasValue)
@@ -693,7 +702,10 @@ namespace NzbDrone.Core.Books
 
         public PagingSpec<Book> BooksWhereCutoffUnmet(PagingSpec<Book> pagingSpec, List<QualitiesBelowCutoff> qualitiesBelowCutoff)
         {
-            pagingSpec.Records = GetPagedRecords(BooksWhereCutoffUnmetBuilder(qualitiesBelowCutoff), pagingSpec, PagedQuery);
+            var sortColumnOverride = IsReleaseDateSort(pagingSpec.SortKey)
+                ? BuildEffectiveReleaseDateExpression("\"Books\"")
+                : null;
+            pagingSpec.Records = GetPagedRecords(BooksWhereCutoffUnmetBuilder(qualitiesBelowCutoff), pagingSpec, PagedQuery, sortColumnOverride);
 
             var countTemplate = $"SELECT COUNT(*) FROM (SELECT /**select**/ FROM \"{TableMapping.Mapper.TableNameMapping(typeof(Book))}\" /**join**/ /**innerjoin**/ /**leftjoin**/ /**where**/ /**groupby**/ /**having**/) AS \"Inner\"";
             pagingSpec.TotalRecords = GetPagedRecordCount(BooksWhereCutoffUnmetBuilder(qualitiesBelowCutoff).Select(typeof(Book)), pagingSpec, countTemplate);
@@ -1105,8 +1117,8 @@ namespace NzbDrone.Core.Books
 
             if (wanted == true)
             {
-                whereConditions.Add(BuildEffectiveReleaseDateExpression("b") + " <= @wantedCutoff");
-                parameters.Add("wantedCutoff", DateTime.UtcNow);
+                whereConditions.Add(BuildWantedReleasePredicate("b"));
+                parameters.Add("releaseCutoff", DateTime.UtcNow);
             }
 
             var whereClause = whereConditions.Any()
@@ -1228,7 +1240,6 @@ namespace NzbDrone.Core.Books
             var normalizedMediaType = mediaType?.Trim().ToLowerInvariant();
             var tableName = TableMapping.Mapper.TableNameMapping(typeof(Book));
             var bookReference = $"\"{tableName}\"";
-            var effectiveReleaseDate = BuildEffectiveReleaseDateExpression(bookReference);
             var missingOrWanted = missing == true || wanted == true;
             var effectiveMonitored = missingOrWanted ? true : monitored;
 
@@ -1295,7 +1306,7 @@ namespace NzbDrone.Core.Books
 
             if (wanted == true)
             {
-                builder.Where($"{effectiveReleaseDate} <= @wantedCutoff", new { wantedCutoff = DateTime.UtcNow });
+                builder.Where(BuildWantedReleasePredicate(bookReference), new { releaseCutoff = DateTime.UtcNow });
             }
 
             return builder;

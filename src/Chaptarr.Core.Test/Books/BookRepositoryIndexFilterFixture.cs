@@ -335,6 +335,54 @@ INSERT INTO ""Editions"" (""Id"", ""BookId"", ""Monitored"", ""ReleaseDate"") VA
             });
         }
 
+        [TestCase(true, false, 3, true)]
+        [TestCase(false, false, 3, false)]
+        [TestCase(true, true, 3, false)]
+        [TestCase(true, false, 2, false)]
+        public void wanted_uses_a_released_alternative_only_for_automatic_editions_of_the_same_format(
+            bool automatic, bool manualEdition, int alternateFormat, bool expected)
+        {
+            WithRepository((sut, connectionString) =>
+            {
+                using (var connection = new SqliteConnection(connectionString))
+                {
+                    connection.Open();
+                    connection.Execute(@"
+INSERT INTO ""Authors"" (""Id"", ""EbookMonitored"") VALUES (40, 1);
+INSERT INTO ""Books"" (""Id"", ""AuthorId"", ""Title"", ""MediaType"", ""AudiobookMonitored"", ""EbookMonitored"", ""AnyEditionOk"", ""ReleaseDate"")
+VALUES (101, 40, 'Future selection', 1, 0, 1, @automatic, '2020-01-01');
+INSERT INTO ""Editions"" (""Id"", ""BookId"", ""Monitored"", ""ManualAdd"", ""ReadingFormatId"", ""ReleaseDate"") VALUES
+    (1010, 101, 1, @manualEdition, 3, '2099-01-01'),
+    (1011, 101, 0, 0, @alternateFormat, NULL);
+", new { automatic, manualEdition, alternateFormat });
+                }
+
+                var paging = new PagingSpec<Book>
+                {
+                    Page = 1,
+                    PageSize = 100,
+                    SortKey = "Books.Id",
+                    SortDirection = SortDirection.Ascending
+                };
+                paging.FilterExpressions.Add(book => book.AuthorId == 40);
+                var missing = sut.BooksWithoutFiles(paging);
+                var targets = sut.GetMissingBookSearchTargets(BookMediaType.Ebook, authorId: 40);
+                var wanted = sut.GetBooksPaged(0, 100, "title", "ASC", true, "ebook", null, null, wanted: true);
+                var ids = sut.GetBookIds(includeUnmonitored: true, mediaType: "ebook", wanted: true);
+                var baselineBuckets = sut.GetBookBuckets("title", "ASC", true, "ebook", null, null, wanted: true);
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(missing.TotalRecords, Is.EqualTo(expected ? 1 : 0));
+                    Assert.That(missing.Records.Any(book => book.Id == 101), Is.EqualTo(expected));
+                    Assert.That(targets.Any(target => target.BookId == 101), Is.EqualTo(expected));
+                    Assert.That(wanted.Records.Any(book => book.Id == 101), Is.EqualTo(expected));
+                    Assert.That(ids.Contains(101), Is.EqualTo(expected));
+                    Assert.That(baselineBuckets.TotalCount, Is.EqualTo(wanted.TotalCount));
+                });
+            });
+        }
+
         [Test]
         public void find_existing_should_return_partial_results_without_weakening_strict_get()
         {
@@ -548,6 +596,8 @@ INSERT INTO ""Editions"" (""Id"", ""BookId"", ""Monitored"", ""ReleaseDate"") VA
                     ""Id"" INTEGER PRIMARY KEY,
                     ""BookId"" INTEGER NOT NULL,
                     ""Monitored"" INTEGER NOT NULL,
+                    ""ManualAdd"" INTEGER NOT NULL DEFAULT 0,
+                    ""ReadingFormatId"" INTEGER NULL,
                     ""ReleaseDate"" TEXT NULL,
                     ""Title"" TEXT NULL,
                     ""Narrator"" TEXT NULL,

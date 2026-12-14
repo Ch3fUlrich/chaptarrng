@@ -10,6 +10,7 @@ The [review through upstream commit 0267bfc7](docs/maintainers/UPSTREAM_DEVELOP_
 
 ## Additional shipped adaptations
 
+- Include automatically selected books in Wanted when an edition of the same format is already available. A manual selection still waits for its own edition. [@robertlordhood](https://github.com/robertlordhood), [@Lauraisgreat97](https://github.com/Lauraisgreat97), and [@sebclark](https://github.com/sebclark) contributed the [Wanted release eligibility change](https://github.com/Chaptarr/chaptarr/commit/e76931eb34f7eb0623bb1ddc59ca803334103908) to upstream Chaptarr. ChaptarrNG independently adapted it to its book filters and edition pinning rules.
 - Cancel conversions started by manual import when no persisted conversion job matches the queue item. [@robertlordhood](https://github.com/robertlordhood) contributed the [conversion cancellation fix](https://github.com/Chaptarr/chaptarr/commit/3407002d) to upstream Chaptarr. ChaptarrNG independently integrated that behavior.
 - Use a microphone icon for the narrator search action. [@robertlordhood](https://github.com/robertlordhood) contributed the [narrator search icon](https://github.com/Chaptarr/chaptarr/commit/b121f344) to upstream Chaptarr. ChaptarrNG independently integrated that behavior.
 - Fix keyboard activation of checkboxes so Space toggles the control once. [@robertlordhood](https://github.com/robertlordhood) contributed the [checkbox keyboard fix](https://github.com/Chaptarr/chaptarr/commit/fbae8622) to upstream Chaptarr. ChaptarrNG independently integrated that behavior.
