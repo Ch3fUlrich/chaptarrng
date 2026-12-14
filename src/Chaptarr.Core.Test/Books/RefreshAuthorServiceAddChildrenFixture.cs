@@ -16,6 +16,7 @@ namespace Chaptarr.Core.Test.Books
         {
             private int _nextId = 100;
 
+            public List<Book> ExistingBooks { get; } = new List<Book>();
             public List<Book> InsertedBooks { get; } = new List<Book>();
             public int InsertManyCalls { get; private set; }
 
@@ -33,7 +34,7 @@ namespace Chaptarr.Core.Test.Books
 
             public Book GetBook(int bookId) => throw new NotImplementedException();
             public List<Book> GetBooks(IEnumerable<int> bookIds) => throw new NotImplementedException();
-            public List<Book> GetBooksByAuthor(int authorId) => throw new NotImplementedException();
+            public List<Book> GetBooksByAuthor(int authorId) => ExistingBooks.Where(book => book.AuthorId == authorId).ToList();
             public List<Book> GetNextBooksByAuthorId(IEnumerable<int> authorIds) => throw new NotImplementedException();
             public List<Book> GetLastBooksByAuthorId(IEnumerable<int> authorIds) => throw new NotImplementedException();
             public List<Book> GetBooksByAuthorId(int authorId) => throw new NotImplementedException();
@@ -240,6 +241,37 @@ namespace Chaptarr.Core.Test.Books
             Assert.That(_editionService.UpdateManyCalls, Is.EqualTo(0));
             Assert.That(_bookService.InsertedBooks, Is.Empty);
             Assert.That(_editionService.InsertedEditions, Is.Empty);
+        }
+
+        [Test]
+        public void should_skip_a_book_that_was_inserted_concurrently_with_the_same_provider_identity()
+        {
+            _bookService.ExistingBooks.Add(new Book
+            {
+                Id = 42,
+                AuthorId = 7,
+                MediaType = BookMediaType.Ebook,
+                HardcoverBookId = "hc:duplicate-work",
+                Title = "Already Imported"
+            });
+
+            var duplicate = new Book
+            {
+                AuthorId = 7,
+                MediaType = BookMediaType.Ebook,
+                HardcoverBookId = "HC:DUPLICATE-WORK",
+                Title = "Remote Snapshot",
+                Editions = new List<Edition>
+                {
+                    new Edition { ForeignEditionId = "hc:edition:duplicate", Title = "Remote Snapshot", ReadingFormatId = 3 }
+                }
+            };
+
+            _service.InvokeAddChildren(new List<Book> { duplicate });
+
+            Assert.That(_bookService.InsertManyCalls, Is.EqualTo(0));
+            Assert.That(_bookService.InsertedBooks, Is.Empty);
+            Assert.That(_editionService.InsertManyCalls, Is.EqualTo(0));
         }
     }
 }
