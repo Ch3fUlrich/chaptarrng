@@ -20,6 +20,7 @@ namespace NzbDrone.Core.DecisionEngine
         private readonly IDelayProfileService _delayProfileService;
         private readonly IQualityProfileService _qualityProfileService;
         private readonly Logger _logger;
+        private readonly (string Name, CompareDelegate Compare)[] _nativeComparers;
 
         public delegate int CompareDelegate(DownloadDecision x, DownloadDecision y);
         public delegate int CompareDelegate<TSubject, TValue>(DownloadDecision x, DownloadDecision y);
@@ -30,73 +31,7 @@ namespace NzbDrone.Core.DecisionEngine
             _delayProfileService = delayProfileService;
             _qualityProfileService = qualityProfileService;
             _logger = logger;
-        }
-
-        public int Compare(DownloadDecision x, DownloadDecision y)
-        {
-            _logger.Debug("Compare called - X: {0} ({1}), Y: {2} ({3})",
-                x.RemoteBook.Release.Title,
-                x.RemoteBook.Release.Size.SizeSuffix(),
-                y.RemoteBook.Release.Title,
-                y.RemoteBook.Release.Size.SizeSuffix());
-
-            if (UsesBookshelfLegacyReleasePriority(x, y))
-            {
-                return CompareBookshelfLegacyReleases(x, y).Result;
-            }
-
-            var comparers = new List<(string name, CompareDelegate comparer)>
-            {
-                ("Title Match", CompareTitleMatch),
-                ("Native Category", CompareNativeCategory),
-                ("Format Type", CompareFormatType),
-                ("Profile Preference", CompareProfilePreference),
-                ("Protocol", CompareProtocol),
-                ("Indexer Priority", CompareIndexerPriority),
-                ("Size", CompareSize),
-                ("Peers", ComparePeersIfTorrent),
-                ("Book Count", CompareBookCount),
-                ("Age", CompareAgeIfUsenet)
-            };
-
-            foreach (var (name, comparer) in comparers)
-            {
-                var result = comparer(x, y);
-                _logger.Debug("Comparison {0}: {1}", name, result);
-                if (result != 0)
-                {
-                    _logger.Debug("Comparison {0} decided winner (result: {1}) - FLIPPED SIGNS: positive=X wins, negative=Y wins", name, result);
-                    return result;
-                }
-            }
-
-            _logger.Debug("All comparisons tied, returning 0");
-            return 0;
-        }
-
-        public DownloadDecisionComparisonResult CompareWithReasons(DownloadDecision x, DownloadDecision y)
-        {
-            _logger.Debug("CompareWithReasons called - X: {0} ({1}), Y: {2} ({3})",
-                x.RemoteBook.Release.Title,
-                x.RemoteBook.Release.Size.SizeSuffix(),
-                y.RemoteBook.Release.Title,
-                y.RemoteBook.Release.Size.SizeSuffix());
-
-            if (UsesBookshelfLegacyReleasePriority(x, y))
-            {
-                var comparison = CompareBookshelfLegacyReleases(x, y);
-                var reason = comparison.Result == 0
-                    ? "Download allowed and meets all requirements"
-                    : GetBookshelfPriorityReason(comparison.ComparisonName, x, y, comparison.Result > 0 ? x : y);
-
-                return new DownloadDecisionComparisonResult(
-                    comparison.Result,
-                    new List<DownloadDecisionReason> { new DownloadDecisionReason("Primary", reason) });
-            }
-
-            var reasons = new List<DownloadDecisionReason>();
-
-            var comparers = new List<(string name, CompareDelegate comparer)>
+            _nativeComparers = new (string, CompareDelegate)[]
             {
                 ("Title Match", CompareTitleMatch),
                 ("Native Category", CompareNativeCategory),
@@ -104,31 +39,54 @@ namespace NzbDrone.Core.DecisionEngine
                 ("Profile Preference", CompareProfilePreference),
                 ("Protocol Preference", CompareProtocol),
                 ("Indexer Priority", CompareIndexerPriority),
-                ("File Size", CompareSize),
                 ("Torrent Health", ComparePeersIfTorrent),
                 ("Release Scope", CompareBookCount),
-                ("Usenet Age", CompareAgeIfUsenet)
+                ("Usenet Age", CompareAgeIfUsenet),
+                ("File Size", CompareSize)
             };
+        }
 
-            foreach (var (name, comparer) in comparers)
+        public int Compare(DownloadDecision x, DownloadDecision y)
+        {
+            return UsesBookshelfLegacyReleasePriority(x, y)
+                ? CompareBookshelfLegacyReleases(x, y).Result
+                : CompareNativeReleases(x, y).Result;
+        }
+
+        public DownloadDecisionComparisonResult CompareWithReasons(DownloadDecision x, DownloadDecision y)
+        {
+            var legacy = UsesBookshelfLegacyReleasePriority(x, y);
+            var (result, comparisonName) = legacy
+                ? CompareBookshelfLegacyReleases(x, y)
+                : CompareNativeReleases(x, y);
+
+            var reason = "Download allowed and meets all requirements";
+            if (result != 0)
             {
-                var result = comparer(x, y);
+                var winner = result > 0 ? x : y;
+                reason = legacy
+                    ? GetBookshelfPriorityReason(comparisonName, x, y, winner)
+                    : GetPrimaryReason(comparisonName, x, y, winner);
+            }
+
+            return new DownloadDecisionComparisonResult(
+                result,
+                new List<DownloadDecisionReason> { new DownloadDecisionReason("Primary", reason) });
+        }
+
+        private (int Result, string ComparisonName) CompareNativeReleases(DownloadDecision x, DownloadDecision y)
+        {
+            foreach (var (name, compare) in _nativeComparers)
+            {
+                var result = compare(x, y);
+                _logger.Debug("Comparison {0}: {1}", name, result);
                 if (result != 0)
                 {
-                    var comparisonWinner = result > 0 ? x : y;
-                    var reason = GetPrimaryReason(name, x, y, comparisonWinner);
-                    reasons.Add(new DownloadDecisionReason("Primary", reason));
-                    return new DownloadDecisionComparisonResult(result, reasons);
+                    return (result, name);
                 }
             }
 
-            // If we get here, all comparisons were tied - show generic fallback
-            if (!reasons.Any())
-            {
-                reasons.Add(new DownloadDecisionReason("Primary", "Download allowed and meets all requirements"));
-            }
-
-            return new DownloadDecisionComparisonResult(0, reasons);
+            return (0, null);
         }
 
         private bool UsesBookshelfLegacyReleasePriority(DownloadDecision x, DownloadDecision y)
@@ -569,20 +527,9 @@ namespace NzbDrone.Core.DecisionEngine
 
         private int CompareSize(DownloadDecision x, DownloadDecision y)
         {
-            // Larger files are better for audiobooks (higher quality, more complete content)
-            var xSize = x.RemoteBook.Release.Size;
-            var ySize = y.RemoteBook.Release.Size;
-
-            _logger.Debug("CompareSize - X: {0} ({1}), Y: {2} ({3})",
-                x.RemoteBook.Release.Title,
-                xSize.SizeSuffix(),
-                y.RemoteBook.Release.Title,
-                ySize.SizeSuffix());
-
-            // Direct comparison: larger size wins - FLIPPED
-            var result = xSize.CompareTo(ySize); // FLIPPED: X compared to Y makes larger X win
-            _logger.Debug("CompareSize result: {0} (positive means X wins, negative means Y wins)", result);
-            return result;
+            // Ignore small size differences within each format when all other factors tie.
+            return CompareBy(x.RemoteBook, y.RemoteBook, remoteBook => remoteBook.Release.Size.Round(
+                (remoteBook.GetPreferredMediaType() == BookMediaType.Ebook ? 1 : 200).Megabytes()));
         }
 
         private string GetComparisonDetails(string comparisonType, DownloadDecision x, DownloadDecision y, DownloadDecision winner)
