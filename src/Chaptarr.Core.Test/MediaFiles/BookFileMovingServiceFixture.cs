@@ -53,6 +53,7 @@ namespace Chaptarr.Core.Test.MediaFiles
 
         private class DiskProviderProxy : DispatchProxy
         {
+            public bool Writable { get; set; } = true;
             public HashSet<string> ExistingFolders { get; } = new(PathEqualityComparer.Instance);
             public HashSet<string> ExistingFiles { get; } = new(PathEqualityComparer.Instance);
             public Dictionary<string, string[]> DirectoriesByParent { get; } = new(PathEqualityComparer.Instance);
@@ -69,6 +70,11 @@ namespace Chaptarr.Core.Test.MediaFiles
                     return ExistingFiles.Contains(filePath);
                 }
 
+                if (targetMethod?.Name == nameof(IDiskProvider.FolderWritable))
+                {
+                    return Writable;
+                }
+
                 if (targetMethod?.Name == nameof(IDiskProvider.GetDirectories) && args?[0] is string parentPath)
                 {
                     return DirectoriesByParent.TryGetValue(parentPath, out var directories)
@@ -82,6 +88,39 @@ namespace Chaptarr.Core.Test.MediaFiles
                 }
 
                 throw new NotImplementedException($"Test proxy does not implement {typeof(IDiskProvider).Name}.{targetMethod?.Name}");
+            }
+        }
+
+        private class DiskTransferServiceProxy : DispatchProxy
+        {
+            public string SourcePath { get; private set; }
+            public string DestinationPath { get; private set; }
+
+            protected override object Invoke(MethodInfo targetMethod, object[] args)
+            {
+                if (targetMethod?.Name == nameof(IDiskTransferService.TransferFile))
+                {
+                    SourcePath = (string)args[0];
+                    DestinationPath = (string)args[1];
+                    return TransferMode.Move;
+                }
+
+                throw new NotImplementedException($"Test proxy does not implement {typeof(IDiskTransferService).Name}.{targetMethod?.Name}");
+            }
+        }
+
+        private class NoOpProxy<T> : DispatchProxy where T : class
+        {
+            protected override object Invoke(MethodInfo targetMethod, object[] args)
+            {
+                if (targetMethod.ReturnType == typeof(void))
+                {
+                    return null;
+                }
+
+                return targetMethod.ReturnType.IsValueType
+                    ? Activator.CreateInstance(targetMethod.ReturnType)
+                    : null;
             }
         }
 
@@ -525,6 +564,70 @@ namespace Chaptarr.Core.Test.MediaFiles
 
             var plan = service.GetOrganizeDestination(bookFile, author, false);
             Assert.Throws<SameFilenameException>(() => service.MoveBookFile(bookFile, author, plan));
+        }
+
+        [Test, Platform(Exclude = "Win", Reason = "Test uses Unix paths")]
+        public void should_attempt_the_move_when_writability_probe_fails()
+        {
+            const string rootFolder = "/library";
+            const string authorFolder = "/library/Test Author";
+            const string bookFolder = "/library/Test Author/Book";
+            const string sourcePath = "/library/Test Author/Book/original.mp3";
+            var fileNameBuilder = DispatchProxy.Create<IBuildFileNames, BuildFileNamesProxy>();
+            var fileNameProxy = (BuildFileNamesProxy)(object)fileNameBuilder;
+            fileNameProxy.AuthorFolderFactory = (author, _) => author.Name;
+            fileNameProxy.BookFileNameFactory = (_, _, _, _) => Path.Combine("Book", "renamed");
+
+            var diskProvider = DispatchProxy.Create<IDiskProvider, DiskProviderProxy>();
+            var diskProxy = (DiskProviderProxy)(object)diskProvider;
+            diskProxy.Writable = false;
+            diskProxy.ExistingFolders.UnionWith(new[] { rootFolder, authorFolder, bookFolder });
+            diskProxy.ExistingFiles.Add(sourcePath);
+
+            var diskTransferService = DispatchProxy.Create<IDiskTransferService, DiskTransferServiceProxy>();
+            var transferProxy = (DiskTransferServiceProxy)(object)diskTransferService;
+            var namingConfigService = DispatchProxy.Create<INamingConfigService, NamingConfigServiceProxy>();
+            var service = new BookFileMovingService(
+                DispatchProxy.Create<IEditionService, ThrowingProxy<IEditionService>>(),
+                DispatchProxy.Create<IUpdateBookFileService, NoOpProxy<IUpdateBookFileService>>(),
+                fileNameBuilder,
+                DispatchProxy.Create<IBuildAuthorPaths, ThrowingProxy<IBuildAuthorPaths>>(),
+                namingConfigService,
+                DispatchProxy.Create<IEbookColocationPlanner, NonColocatingPlannerProxy>(),
+                diskTransferService,
+                diskProvider,
+                DispatchProxy.Create<IRecycleBinProvider, ThrowingProxy<IRecycleBinProvider>>(),
+                DispatchProxy.Create<IRootFolderWatchingService, RootFolderWatchingServiceProxy>(),
+                DispatchProxy.Create<IMediaFileAttributeService, NoOpProxy<IMediaFileAttributeService>>(),
+                DispatchProxy.Create<IEventAggregator, ThrowingProxy<IEventAggregator>>(),
+                DispatchProxy.Create<IConfigService, NoOpProxy<IConfigService>>(),
+                DispatchProxy.Create<IFileMutationSafetyService, NoOpProxy<IFileMutationSafetyService>>(),
+                LogManager.GetCurrentClassLogger());
+            var author = new Author
+            {
+                Id = 1,
+                Name = "Test Author",
+                AudiobookRootFolderPath = rootFolder
+            };
+            var book = new Book { Id = 42, AuthorId = author.Id };
+            var bookFile = new BookFile
+            {
+                Path = sourcePath,
+                EditionId = 7,
+                Edition = new Edition { Id = 7, BookId = book.Id, Book = book },
+                Quality = new QualityModel(Quality.MP3),
+                MediaType = "audiobook"
+            };
+
+            var plan = service.GetOrganizeDestination(bookFile, author, false);
+            service.MoveBookFile(bookFile, author, plan);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(transferProxy.SourcePath, Is.EqualTo(sourcePath));
+                Assert.That(transferProxy.DestinationPath, Is.EqualTo(Path.Combine(bookFolder, "renamed.mp3")));
+                Assert.That(bookFile.Path, Is.EqualTo(transferProxy.DestinationPath));
+            });
         }
 
         [Test]

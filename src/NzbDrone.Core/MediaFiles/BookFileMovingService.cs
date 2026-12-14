@@ -533,14 +533,20 @@ namespace NzbDrone.Core.MediaFiles
                 throw new SameFilenameException("File not moved, source and destination are the same", bookFilePath);
             }
 
-            var destinationFolder = Path.GetDirectoryName(destinationFilePath);
-            if (!destinationFolder.IsNullOrWhiteSpace() && !_diskProvider.FolderWritable(destinationFolder))
-            {
-                throw BuildFolderWriteAccessException(destinationFilePath, destinationFolder);
-            }
-
             _rootFolderWatchingService.ReportFileSystemChangeBeginning(bookFilePath, destinationFilePath);
-            var actualTransferMode = _diskTransferService.TransferFile(bookFilePath, destinationFilePath, mode);
+            TransferMode actualTransferMode;
+            try
+            {
+                // Let the requested filesystem operation determine access. A create/delete probe
+                // can fail on mounts with different write and delete semantics even when this
+                // move is allowed, and it cannot identify whether source or destination access
+                // caused a later failure.
+                actualTransferMode = _diskTransferService.TransferFile(bookFilePath, destinationFilePath, mode);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                throw BuildFileTransferAccessException(bookFilePath, destinationFilePath, ex);
+            }
 
             bookFile.Path = destinationFilePath;
             _fileMutationSafetyService.PrepareImportDestination(bookFile, actualTransferMode);
@@ -693,11 +699,6 @@ namespace NzbDrone.Core.MediaFiles
                 return;
             }
 
-            if (!_diskProvider.FolderWritable(parentFolder))
-            {
-                throw BuildFolderCreateAccessException(directoryName, parentFolder);
-            }
-
             try
             {
                 _diskProvider.CreateFolder(directoryName);
@@ -711,7 +712,7 @@ namespace NzbDrone.Core.MediaFiles
                 _logger.Error(ex, "Unable to create directory: {0}", directoryName);
                 if (!_diskProvider.FolderExists(directoryName))
                 {
-                    throw;
+                    throw BuildFolderCreateAccessException(directoryName, parentFolder, ex);
                 }
             }
 
@@ -723,25 +724,23 @@ namespace NzbDrone.Core.MediaFiles
             var user = ProcessUserInfo.GetUserNameWithIds();
             var dockerEnv = ProcessUserInfo.GetDockerUserEnvSummary();
             var dockerHint = dockerEnv == null ? string.Empty : $" ({dockerEnv})";
-            var message = $"Cannot create media folder '{directoryName}' because parent folder '{parentFolder}' is not writable by the Chaptarr process '{user}'{dockerHint}. " +
-                          "Fix the host folder ownership/permissions or run Chaptarr with matching PUID/PGID. " +
-                          "If you tested this from a Docker shell, make sure you tested as the app user, not root.";
+            var reason = innerException == null ? string.Empty : $" The filesystem reported: {innerException.Message}";
+            var message = $"Chaptarr could not create media folder '{directoryName}' under '{parentFolder}' as process '{user}'{dockerHint}.{reason}";
 
             return innerException == null
                 ? new UnauthorizedAccessException(message)
                 : new UnauthorizedAccessException(message, innerException);
         }
 
-        private static UnauthorizedAccessException BuildFolderWriteAccessException(string destinationFilePath, string destinationFolder)
+        private static UnauthorizedAccessException BuildFileTransferAccessException(string sourceFilePath, string destinationFilePath, UnauthorizedAccessException innerException)
         {
             var user = ProcessUserInfo.GetUserNameWithIds();
             var dockerEnv = ProcessUserInfo.GetDockerUserEnvSummary();
             var dockerHint = dockerEnv == null ? string.Empty : $" ({dockerEnv})";
-            var message = $"Cannot import media file '{destinationFilePath}' because destination folder '{destinationFolder}' is not writable by the Chaptarr process '{user}'{dockerHint}. " +
-                          "Fix the host folder ownership/permissions or run Chaptarr with matching PUID/PGID. " +
-                          "If you tested this from a Docker shell, make sure you tested as the app user, not root.";
+            var message = $"Chaptarr could not move media file from '{sourceFilePath}' to '{destinationFilePath}' as process '{user}'{dockerHint}. " +
+                          $"The filesystem reported: {innerException.Message} Check access to both the source and destination paths.";
 
-            return new UnauthorizedAccessException(message);
+            return new UnauthorizedAccessException(message, innerException);
         }
 
     }
