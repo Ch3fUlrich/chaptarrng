@@ -603,7 +603,7 @@ jobs:
 
     - name: Attest standalone release artifacts
       id: attest
-      uses: actions/attest@badbb428b0055a04f53d6ce00bda98cf1c04e56e
+      uses: actions/attest@883316c9a633211613c50ae9d2fc9d0aadbc7fb6
       with:
         subject-path: ${{ runner.temp }}/release-assets/*
         predicate-type: https://github.com/snapetech-org/chaptarrng/release/v1
