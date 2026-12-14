@@ -76,11 +76,16 @@ namespace NzbDrone.Core.Indexers.Newznab
             var configuredCategories = (Settings.Categories ?? Enumerable.Empty<int>()).Distinct().ToList();
             var searchCategories = SearchMediaTypeHelper.FilterCategoriesForMediaType(configuredCategories, requestedMediaType);
 
-            if (requestedMediaType.HasValue && configuredCategories.Count > 0 && searchCategories.Count == 0)
+            if (searchCategories.Count == 0)
             {
-                _logger.Warn("Newznab indexer '{0}' has no {1} categories selected; this search will send no indexer requests",
-                    _indexerName,
-                    requestedMediaType.Value.ToString().ToLowerInvariant());
+                if (requestedMediaType.HasValue)
+                {
+                    _logger.Log(searchCriteria.InteractiveSearch ? LogLevel.Warn : LogLevel.Debug,
+                        "Skipping {0} search on indexer '{1}': configured categories [{2}] contain no categories for this format. No request was sent.",
+                        requestedMediaType.Value.ToString().ToLowerInvariant(), _indexerName, string.Join(", ", configuredCategories));
+                }
+
+                return pageableRequests;
             }
 
             if (SupportsBookSearch)

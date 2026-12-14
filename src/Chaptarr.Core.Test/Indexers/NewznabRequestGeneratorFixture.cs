@@ -187,7 +187,7 @@ namespace Chaptarr.Core.Test.Indexers
 
             var generator = CreateGenerator(logger: logFactory.GetLogger("NewznabRequestGeneratorFixture"), indexerName: "Ebook Only Indexer");
             generator.Settings.Categories = new[] { 7000, 7020 };
-            var criteria = Criteria("The Book of Lost Things", interactive: false);
+            var criteria = Criteria("The Book of Lost Things", interactive: true);
             criteria.Books = new List<Book> { new Book { MediaType = BookMediaType.Audiobook } };
 
             var requests = generator.GetSearchRequests(criteria);
