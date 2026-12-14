@@ -1953,8 +1953,10 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
 	            Assert.That(match.BookId, Is.EqualTo(2748));
 	        }
 
-	        [Test]
-	        public void should_ignore_generic_noise_trailing_parenthetical()
+	        [TestCase("(Unabridged)")]
+	        [TestCase("［Unabridged］")]
+	        [TestCase("【典藏版】")]
+	        public void should_ignore_generic_noise_trailing_parenthetical(string qualifier)
 	        {
 	            var logger = LogManager.GetCurrentClassLogger();
 	            var containment = new ContainmentValidator(new TagNormalizer(), logger);
@@ -1966,8 +1968,8 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
 	                {
 	                    EditionId = 9001,
 	                    BookId = 9001,
-	                    EditionTitle = "Harry Potter and the Philosopher's Stone (Unabridged)",
-	                    BookTitle = "Harry Potter and the Philosopher's Stone (Unabridged)",
+	                    EditionTitle = $"Harry Potter and the Philosopher's Stone {qualifier}",
+	                    BookTitle = $"Harry Potter and the Philosopher's Stone {qualifier}",
 	                    AuthorId = 25,
 	                    AuthorName = "J.K. Rowling",
 	                }

@@ -661,7 +661,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 14691,
+          "line": 14700,
           "sourceLine": "\"This logical field proved the identifier candidate's book or edition title.\"));",
           "sourceLineSha256": "6ad524ff803083fcd99bbe3d08b56132ee3e2be5cbb289f4b314346261ff5713",
           "category": "match-provenance-detail",
@@ -669,7 +669,7 @@
         },
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 14700,
+          "line": 14709,
           "sourceLine": "Detail = \"This logical field proved the identifier candidate's book or edition title.\"",
           "sourceLineSha256": "f253f4a1d204d5e92596fe2d917dcaea41f58b7c8e2e3273c8025f3cfa5bc37f",
           "category": "match-provenance-detail",
@@ -935,7 +935,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9620,
+          "line": 9629,
           "sourceLine": "Detail = \"No embedded tag value supplied author evidence; the folder path supplied it.\"",
           "sourceLineSha256": "a12f6087f18a587daf374a86dd8d67d7f73a17999fe1b3f86eddcf5392e80598",
           "category": "match-provenance-detail",
@@ -943,7 +943,7 @@
         },
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 10324,
+          "line": 10333,
           "sourceLine": "Detail = \"No embedded tag value supplied author evidence; the folder path supplied it.\"",
           "sourceLineSha256": "a12f6087f18a587daf374a86dd8d67d7f73a17999fe1b3f86eddcf5392e80598",
           "category": "match-provenance-detail",
@@ -1515,7 +1515,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9922,
+          "line": 9931,
           "sourceLine": "? \"Near-exact title evidence accepted by the active matcher mode.\"",
           "sourceLineSha256": "a213dbb070a10510d50c32dcdced3012a6a3dbba249f21108220d5b3d2c3338a",
           "category": "match-provenance-detail",
@@ -2077,7 +2077,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 14603,
+          "line": 14612,
           "sourceLine": "\"An exact ASIN/Audible ASIN lookup selected this edition candidate.\"))",
           "sourceLineSha256": "2171230e57725cc331c963b2e156c93aca06b96ba7d812d789e60f0124efd565",
           "category": "match-provenance-detail",
@@ -2085,7 +2085,7 @@
         },
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 14616,
+          "line": 14625,
           "sourceLine": "Detail = \"An exact ASIN/Audible ASIN lookup selected this edition candidate.\"",
           "sourceLineSha256": "83818cd8d8f8e14a6623044a2022881a25b6a437e7ba876a9d513dec003f4457",
           "category": "match-provenance-detail",
@@ -2811,7 +2811,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9783,
+          "line": 9792,
           "sourceLine": "Detail = \"No usable narrator evidence was present for this edition.\"",
           "sourceLineSha256": "5c8e4aebeed5c59508ca9f26a606131d3c655348f50c6969c6bbfebaaa3c73dc",
           "category": "match-provenance-detail",
@@ -3186,7 +3186,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9843,
+          "line": 9852,
           "sourceLine": "Detail = \"Publisher tokens corroborated this edition.\"",
           "sourceLineSha256": "04cbb0cc480fb3fcfe3aaf5618b88916fbd534f9020e302f2ea3543077946be6",
           "category": "match-provenance-detail",
@@ -3907,7 +3907,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9794,
+          "line": 9803,
           "sourceLine": "Detail = \"Multiple audiobook editions were available, but the file supplied no usable narrator or full-book duration evidence to distinguish them. Chaptarr selected a native audiobook using its normal deterministic edition order.\"",
           "sourceLineSha256": "c3973348a931b5c2efffe1e66b3970266a2d013524f499f7f9ceba8d1af5fd37",
           "category": "match-provenance-detail",
@@ -4519,7 +4519,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9742,
+          "line": 9751,
           "sourceLine": ": \"The file has no usable duration.\"",
           "sourceLineSha256": "fb3c839a42830d6cd24a0ad037d0720a2cfd8bfadd5b07e642331fc642e17459",
           "category": "match-provenance-detail",
@@ -5096,7 +5096,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 10298,
+          "line": 10307,
           "sourceLine": "\"Embedded author evidence corroborated the path-selected candidate.\"));",
           "sourceLineSha256": "300359a1804d08858dc0375bec0a12221e9fe5df1bcbebaeb16f76685f4ec935",
           "category": "match-provenance-detail",
@@ -5104,7 +5104,7 @@
         },
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 10307,
+          "line": 10316,
           "sourceLine": "Detail = \"Embedded author evidence corroborated the path-selected candidate.\"",
           "sourceLineSha256": "02ca53b0201d1077151a8a67e42a5a22ecb6f690d866beb7b7909261cd0acdd2",
           "category": "match-provenance-detail",
@@ -5865,7 +5865,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 10273,
+          "line": 10282,
           "sourceLine": "\"Embedded title evidence corroborated the candidate selected from the folder and filename.\"));",
           "sourceLineSha256": "837de0c9d33f2c0275bb61c9e0c2c8d4cc36578ba42d43a3dba2a760593bb08d",
           "category": "match-provenance-detail",
@@ -5873,7 +5873,7 @@
         },
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 10282,
+          "line": 10291,
           "sourceLine": "Detail = \"Embedded title evidence corroborated the candidate selected from the folder and filename.\"",
           "sourceLineSha256": "a3c12a9e456c1941ded6ae8a3c34028754b04353ff6a1576dfb0c56185e16a64",
           "category": "match-provenance-detail",
@@ -6253,7 +6253,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 14662,
+          "line": 14671,
           "sourceLine": "\"This logical field proved the identifier candidate's author.\"));",
           "sourceLineSha256": "2e19371737012d16353816706e7878de48f84374791614f1dee2f42f93edda66",
           "category": "match-provenance-detail",
@@ -6261,7 +6261,7 @@
         },
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 14671,
+          "line": 14680,
           "sourceLine": "Detail = \"This logical field proved the identifier candidate's author.\"",
           "sourceLineSha256": "377a16d492336a228b83a4be5b010237f380f95adba00bc67d69200f8dba94b1",
           "category": "match-provenance-detail",
@@ -6652,7 +6652,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9686,
+          "line": 9695,
           "sourceLine": "? \"This field's position conflicted, so Strict did not use that field as title proof.\"",
           "sourceLineSha256": "cc6dda94c6dd952298726568bbc102b06adf3bcf46802c28b8849e753f4c8cf9",
           "category": "match-provenance-detail",
@@ -8854,7 +8854,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9923,
+          "line": 9932,
           "sourceLine": ": \"This logical field supplied title containment proof.\";",
           "sourceLineSha256": "bd70e07e71180a3901bfdd95ce5a29a8ea516ab967c00ab0261cb47004f258ce",
           "category": "match-provenance-detail",
@@ -9445,7 +9445,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9646,
+          "line": 9655,
           "sourceLine": "Detail = \"Series-name tokens corroborated this book.\"",
           "sourceLineSha256": "55f239d843fbd5dcebcd3304f67f0a9c6c568f3ec7a3fa5a80ff15361b2ddb21",
           "category": "match-provenance-detail",
@@ -10542,7 +10542,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9859,
+          "line": 9868,
           "sourceLine": ": \"A representative non-native edition was selected because no better native edition was proven.\"",
           "sourceLineSha256": "c7c9765a8ea55c200341cbe9b1ec79cfd9ef34adf0738a4ba4e0cd7b69ac3345",
           "category": "match-provenance-detail",
@@ -11285,7 +11285,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9948,
+          "line": 9957,
           "sourceLine": "\"Author identity was present in matchable metadata.\"));",
           "sourceLineSha256": "ed6be79d126a9660ff2bf3ab427ad0415ef2838669cd367faec28db3972618c3",
           "category": "match-provenance-detail",
@@ -12252,7 +12252,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9759,
+          "line": 9768,
           "sourceLine": "Detail = \"Narrator evidence corroborated this edition.\"",
           "sourceLineSha256": "3d61f53ce08ed37677fa38f2ad095147672e3373582a89cfa42c7f97a1c92994",
           "category": "match-provenance-detail",
@@ -12514,7 +12514,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 14632,
+          "line": 14641,
           "sourceLine": "\"The identifier candidate belongs to the caller-restricted author.\"));",
           "sourceLineSha256": "d4d64d9f8106b6e6bf4c0d70d808d8506af6bf64876325521d6cb770662b26db",
           "category": "match-provenance-detail",
@@ -12522,7 +12522,7 @@
         },
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 14641,
+          "line": 14650,
           "sourceLine": "Detail = \"The identifier candidate belongs to the caller-restricted author.\"",
           "sourceLineSha256": "e6d3e38629baf776d32bd79b1ae7ac842be90a8b2caf365f9b8fb9b9db799a0e",
           "category": "match-provenance-detail",
@@ -12841,7 +12841,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9920,
+          "line": 9929,
           "sourceLine": "? \"This logical field supplied book-title containment proof.\"",
           "sourceLineSha256": "c3aed73fa35818616c0d066ceb5f16c5bb91ac480a01f43f607cd6339c022882",
           "category": "match-provenance-detail",
@@ -12864,7 +12864,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9771,
+          "line": 9780,
           "sourceLine": "Detail = \"Narrator tokens corroborated this edition.\"",
           "sourceLineSha256": "cfe20f07cc7f071d1705645c8045ba34d83946da132b9fdc978a942d55ac47c1",
           "category": "match-provenance-detail",
@@ -12952,7 +12952,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9672,
+          "line": 9681,
           "sourceLine": ": \"Matching series position corroborated the title-eligible candidate.\"",
           "sourceLineSha256": "559ba76142d2ca743460e6beb9f97de72eee56a6f5daa50f0354ba045719b6d3",
           "category": "match-provenance-detail",
@@ -13021,7 +13021,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9701,
+          "line": 9710,
           "sourceLine": "Detail = \"No usable field-bound series-position evidence was present.\"",
           "sourceLineSha256": "efcdbb9ad417c301486496ca8b866c0ccfb93406996825ca1b1c7eb748f519bf",
           "category": "match-provenance-detail",
@@ -13136,7 +13136,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9687,
+          "line": 9696,
           "sourceLine": ": \"The position conflicted, but this mode did not let position override stronger title proof.\"",
           "sourceLineSha256": "18243f43ae276e21265d9abb8af02c3186c6f5e99e95acf9fe7ac9a0b9e57640",
           "category": "match-provenance-detail",
@@ -13207,7 +13207,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9632,
+          "line": 9641,
           "sourceLine": "Detail = \"Author tokens corroborated this candidate.\"",
           "sourceLineSha256": "c9ecdd1e1957d67feac49eddcb53d9ded2660ff30d930ea3795808cd76b9666c",
           "category": "match-provenance-detail",
@@ -13405,7 +13405,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9812,
+          "line": 9821,
           "sourceLine": ": \"Publication year conflicted with this edition; stronger book identity evidence won.\"",
           "sourceLineSha256": "d5950e87065e2bb97472b9494e22745cff38bc637ec6b958da550d9f86e580a1",
           "category": "match-provenance-detail",
@@ -13946,7 +13946,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9830,
+          "line": 9839,
           "sourceLine": "? \"The catalog edition has no usable publication year.\"",
           "sourceLineSha256": "0028183d178bb361f8863366711c8bd2b6637c46efed3b9dcd6681cef22b999b",
           "category": "match-provenance-detail",
@@ -14165,7 +14165,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9741,
+          "line": 9750,
           "sourceLine": "? \"The catalog edition has no usable duration.\"",
           "sourceLineSha256": "62d977ec1b48150055e4d7116dec7e03884646a9ccd6e8b5457d9ee22ff5a9af",
           "category": "match-provenance-detail",
@@ -15052,7 +15052,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9858,
+          "line": 9867,
           "sourceLine": "? \"Edition format matches the discovered file type.\"",
           "sourceLineSha256": "e330537cc6b58ae04184b87b9c316497b5c330e6ded957014b8f2cd85309f092",
           "category": "match-provenance-detail",
@@ -15307,7 +15307,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9671,
+          "line": 9680,
           "sourceLine": "? \"Matching series position was eligible to break a title tie.\"",
           "sourceLineSha256": "9e48ff9c9da1f91119e01b05800529151f076b262424190d096b5d599ba08ace",
           "category": "match-provenance-detail",
@@ -15330,7 +15330,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9965,
+          "line": 9974,
           "sourceLine": "\"The same normalized author span appeared in this physical field throughout the group.\"));",
           "sourceLineSha256": "e3df10fdbad036a412a1fa5ae17ffd0953418f90df5bd407b785b479f6ae126f",
           "category": "match-provenance-detail",
@@ -15714,7 +15714,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 14431,
+          "line": 14440,
           "sourceLine": "Detail = \"This field was excluded from fuzzy/content matching by the shared tag policy.\"",
           "sourceLineSha256": "0890ca3a6dfd18e6e4dc0d2ce31a3aedcd7c5f292d089bda411dfa1ebf553657",
           "category": "match-provenance-detail",
@@ -15722,7 +15722,7 @@
         },
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 14751,
+          "line": 14760,
           "sourceLine": "Detail = \"This field was excluded from fuzzy/content matching by the shared tag policy.\"",
           "sourceLineSha256": "0890ca3a6dfd18e6e4dc0d2ce31a3aedcd7c5f292d089bda411dfa1ebf553657",
           "category": "match-provenance-detail",
@@ -16048,7 +16048,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9811,
+          "line": 9820,
           "sourceLine": "? \"Publication year corroborated this edition.\"",
           "sourceLineSha256": "6d522d2acd0a80c92390135efdae1926ccb1748c0c66d6dcb96c5fb627ee02c4",
           "category": "match-provenance-detail",
@@ -16319,7 +16319,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9720,
+          "line": 9729,
           "sourceLine": ": $\"Difference {difference} seconds; matching tolerance {allowed} seconds.\"",
           "sourceLineSha256": "10d6e05c5e701ecd41f77fae1ad7d175f0f7b08fd3457e4d700b934f31965308",
           "category": "match-provenance-detail",
@@ -16452,7 +16452,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9874,
+          "line": 9883,
           "sourceLine": "Detail = \"These nearby tokens were tolerated by the active matcher mode.\"",
           "sourceLineSha256": "6aa3cfc1bef1e147499fda5a5215b8e42c3d54990e04f2be6629d06b77e4a1f3",
           "category": "match-provenance-detail",
@@ -16754,7 +16754,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9831,
+          "line": 9840,
           "sourceLine": ": \"No usable publication year was found in the matchable metadata.\"",
           "sourceLineSha256": "d212256cc9d597f2957745772ccfa824efaf236ee4777c786a6681a0ed318f22",
           "category": "match-provenance-detail",
@@ -17285,7 +17285,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 10152,
+          "line": 10161,
           "sourceLine": "\"This text was considered but did not support or contradict the selected match.\");",
           "sourceLineSha256": "9d704e8d7fa9c69fc42dfadf5f914e003ed643bb8ff9a6db7a6928f3236e723d",
           "category": "match-provenance-detail",
@@ -17794,7 +17794,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/BookImport/FileMatchingService.cs",
-          "line": 9719,
+          "line": 9728,
           "sourceLine": "? \"This file is a multipart track, so its duration was not compared with the full-book edition duration.\"",
           "sourceLineSha256": "eeefe58013154bcb20f80f9e76973ad7532581f090d4ff6a400a7360dc425763",
           "category": "match-provenance-detail",

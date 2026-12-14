@@ -6368,6 +6368,15 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 return (bestStart, bestEnd);
             }
 
+            private static readonly Dictionary<char, char> TrailingQualifierOpeners = new()
+            {
+                [')'] = '(',
+                [']'] = '[',
+                ['）'] = '（',
+                ['］'] = '［',
+                ['】'] = '【'
+            };
+
             private string StripTrailingParentheticals(string title)
             {
                 if (string.IsNullOrWhiteSpace(title))
@@ -6376,9 +6385,9 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 }
 
                 var remaining = title.Trim();
-                while (remaining.EndsWith(")", StringComparison.Ordinal))
+                while (remaining.Length > 0 && TrailingQualifierOpeners.TryGetValue(remaining[^1], out var opener))
                 {
-                    var open = remaining.LastIndexOf('(');
+                    var open = remaining.LastIndexOf(opener);
                     if (open <= 0)
                     {
                         break;
