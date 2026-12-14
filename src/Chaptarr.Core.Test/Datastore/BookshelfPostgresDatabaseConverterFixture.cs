@@ -232,7 +232,10 @@ namespace Chaptarr.Core.Test.Datastore
             Assert.That(ReadScalarInt(sourceConnectionString, "SELECT COUNT(*) FROM \"Books\" WHERE \"Id\" = 30 AND \"MediaType\" = 0 AND \"AudiobookMonitored\" = TRUE;"), Is.EqualTo(1));
             Assert.That(ReadScalarInt(sourceConnectionString, "SELECT COUNT(*) FROM \"Editions\" WHERE \"Id\" = 40 AND \"BookId\" = 30 AND \"Monitored\" = TRUE;"), Is.EqualTo(1));
             Assert.That(ReadScalarInt(sourceConnectionString, "SELECT COUNT(*) FROM \"BookFiles\" WHERE \"Id\" = 50 AND \"EditionId\" = 40 AND \"Path\" = '/library/Fixture Author/book.m4b';"), Is.EqualTo(1));
-            Assert.That(ReadScalarInt(sourceConnectionString, "SELECT COUNT(*) FROM \"BookFiles\" WHERE \"Id\" = 50 AND \"LastRemoteSearchTime\"::timestamp without time zone = TIMESTAMP '2026-01-04 05:06:07';"), Is.EqualTo(1),
+            Assert.That(ReadScalarInt(sourceConnectionString, """
+                SELECT COUNT(*) FROM "BookFiles"
+                WHERE "Id" = 50 AND "LastRemoteSearchTime" = TIMESTAMPTZ '2026-01-04 05:06:07+00';
+                """), Is.EqualTo(1),
                 "successful catalog-search timestamps must survive PostgreSQL source conversion");
             Assert.That(ReadScalarLong(sourceConnectionString, "SELECT nextval(pg_get_serial_sequence('\"BookFiles\"', 'Id'));"), Is.GreaterThan(50));
 
