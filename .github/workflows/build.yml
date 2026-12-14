@@ -26,6 +26,10 @@ on:
       release_sha:
         required: true
         type: string
+      intel_macos_runner:
+        required: false
+        type: string
+        default: macos-15-intel
   workflow_dispatch:
     inputs:
       action:
@@ -177,7 +181,8 @@ jobs:
     runs-on: >-
       ${{ inputs.runner_pool == 'public' &&
           (matrix.platform == 'windows-x64' && 'windows-2025' ||
-           matrix.platform == 'macos-intel' && 'macos-15-intel' ||
+           matrix.platform == 'macos-intel' &&
+             (inputs.intel_macos_runner == 'macos-26-intel' && 'macos-26-intel' || 'macos-15-intel') ||
            'ubuntu-22.04') ||
           (matrix.platform == 'windows-x64' && fromJSON(format('{{"group":"packer-windows","labels":["self-hosted","Windows","X64","on-demand","packer-windows","ChaptarrNG","gha-{0}-{1}-build"]}}', github.run_id, strategy.job-index)) ||
            matrix.platform == 'macos-intel' && fromJSON(format('{{"group":"private-apple-builds","labels":["self-hosted","macOS","X64","private-apple","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-build"]}}', github.run_id, strategy.job-index)) ||

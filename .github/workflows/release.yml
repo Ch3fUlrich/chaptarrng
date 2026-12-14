@@ -26,6 +26,14 @@ on:
         description: Exact existing stable release tag to validate and build
         required: true
         type: string
+      intel_macos_runner:
+        description: Select the standard hosted Intel macOS runner for build and installed acceptance
+        required: false
+        type: choice
+        default: macos-15-intel
+        options:
+          - macos-15-intel
+          - macos-26-intel
       runtime_packs_run_id:
         description: Optional successful trusted standalone validation run with unchanged runtime-pack inputs
         required: false
@@ -132,6 +140,7 @@ jobs:
       runner_pool: public
       release_tag: ${{ needs.preflight.outputs.release_tag }}
       release_sha: ${{ needs.preflight.outputs.release_sha }}
+      intel_macos_runner: ${{ inputs.intel_macos_runner }}
 
   security:
     if: needs.preflight.outputs.release_requested == 'true'
@@ -802,7 +811,7 @@ jobs:
       matrix:
         include:
           - rid: osx-x64
-            runner: macos-15-intel
+            runner: ${{ inputs.intel_macos_runner == 'macos-26-intel' && 'macos-26-intel' || 'macos-15-intel' }}
             extension: tar.gz
             predecessor_sha256: 4f660a1367e28c01660c2e082c4f1778f652cca34affc0dba55d3f47ef67f747
           - rid: osx-arm64

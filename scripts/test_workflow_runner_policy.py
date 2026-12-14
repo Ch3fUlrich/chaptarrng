@@ -351,8 +351,12 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         desktop = job_block(release, "installed-release-desktop")
         for rid in ("osx-x64", "osx-arm64", "win-x64", "win-x86"):
             self.assertIn(f"rid: {rid}", desktop)
-        for runner in ("macos-15-intel", "macos-26", "windows-2022"):
+        for runner in ("macos-26", "windows-2022"):
             self.assertIn(f"runner: {runner}", desktop)
+        intel_route = "inputs.intel_macos_runner == 'macos-26-intel' && 'macos-26-intel' || 'macos-15-intel'"
+        self.assertIn(f"rid: osx-x64\n            runner: ${{{{ {intel_route} }}}}", desktop)
+        self.assertIn(intel_route, job_block(WORKFLOW.read_text(encoding="utf-8"), "build"))
+        self.assertIn("intel_macos_runner: ${{ inputs.intel_macos_runner }}", job_block(release, "validate"))
         self.assertNotIn("runner: macos-14\n", desktop)
         self.assertIn("test-bookshelf-standalone-handoff.py", desktop)
         self.assertIn("integration/standalone-handoff/windows.py", desktop)
