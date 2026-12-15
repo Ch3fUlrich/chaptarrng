@@ -4952,7 +4952,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Config/HardcoverConfigController.cs",
-          "line": 90,
+          "line": 84,
           "sourceLine": "return BadRequest(new ApiErrorResource { Error = \"API token is required\" });",
           "sourceLineSha256": "2af758610bc88907c8c0d3fb394dffc29845be7e7848392c7ca929fc58e3d944",
           "category": "api-response-resource",
@@ -14386,7 +14386,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MetadataSource/Hardcover/HardcoverMetadataProxy.cs",
-          "line": 1549,
+          "line": 1561,
           "sourceLine": "throw new BadRequestException($\"Invalid Hardcover {type} id: {value}\");",
           "sourceLineSha256": "c4f9ceeef971ea6d5bcd53fbf6280877db621683230c305f056b70fa3110b7c8",
           "category": "api-error",
@@ -14906,7 +14906,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Config/HardcoverConfigController.cs",
-          "line": 143,
+          "line": 131,
           "sourceLine": "return StatusCode(500, new ApiErrorResource { Error = \"Failed to clear API token\" });",
           "sourceLineSha256": "dcbf2878151dd071e29a0fa2b2b94e74e11c57718f93829aad3e0d298cd26d88",
           "category": "api-response-resource",
@@ -17959,7 +17959,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Config/HardcoverConfigController.cs",
-          "line": 120,
+          "line": 108,
           "sourceLine": "return StatusCode(500, new ApiErrorResource { Error = \"Failed to save API token. Please try again.\" });",
           "sourceLineSha256": "1b1929e450a8aff8d38c7dcaa050896b8fc493b35b72995433af60218132fac1",
           "category": "api-response-resource",

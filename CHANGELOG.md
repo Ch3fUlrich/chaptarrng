@@ -10,6 +10,8 @@ history grouped from conventional commits.
 
 #### Fixed
 
+- Connect Hardcover in Quickstart with catalog access alone. ChaptarrNG checks the catalog before saving the token and displays the account name and avatar when profile access is available.
+- Move books on Unix without trying to change source file permissions first. This lets ChaptarrNG move read-only files owned by a downloader when the directories permit it.
 - Rebuild missing native Hardcover series memberships on author refresh for both audiobooks and ebooks, including existing series with no saved links. [Issue #303](https://github.com/snapetech-org/chaptarrng/issues/303).
 - Ignore library and edit timestamps when matching editions, preserve saved tags when grouped manual import cannot reread a file, and keep Retry Match from overwriting a concurrent file link. [@robertlordhood](https://github.com/robertlordhood) contributed the [timestamp filter](https://github.com/Chaptarr/chaptarr/commit/a38c87a592e3a44e09708c554165981158d2dd3c), [tag preservation](https://github.com/Chaptarr/chaptarr/commit/03740d3e0b962c7e416da2c977ddb4703483a95e), and [retry write changes](https://github.com/Chaptarr/chaptarr/commit/a0ae2109520098eb09f06f8a4665766244de46ad) to upstream Chaptarr. ChaptarrNG independently adapted them for its matching and remote-search tracking.
 - Repair missing Hardcover series links for existing authors when an author refresh can match a placeholder to a stored book. [Issue #285](https://github.com/snapetech-org/chaptarrng/issues/285).

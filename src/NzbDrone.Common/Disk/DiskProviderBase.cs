@@ -252,7 +252,10 @@ namespace NzbDrone.Common.Disk
             path = ResolveExistingFilePathForWrite(path, "delete file", allowMissing: true);
             Logger.Trace("Deleting file: {0}", CleanseLogMessage.Cleanse(path));
 
-            RemoveReadOnly(path);
+            if (OsInfo.IsWindows)
+            {
+                RemoveReadOnly(path);
+            }
 
             _fileSystem.File.Delete(path);
         }
@@ -312,7 +315,13 @@ namespace NzbDrone.Common.Disk
 
             PrepareDestinationForWrite(destination, overwrite, "move file", source);
 
-            RemoveReadOnly(source);
+            // Unix rename and unlink operate on directory entries. Changing the inode's
+            // mode can fail for downloader-owned files and affects all their hardlinks.
+            if (OsInfo.IsWindows)
+            {
+                RemoveReadOnly(source);
+            }
+
             MoveFileInternal(source, destination);
         }
 
@@ -357,7 +366,10 @@ namespace NzbDrone.Common.Disk
 
             var files = GetFiles(path, recursive).ToList();
 
-            files.ForEach(RemoveReadOnly);
+            if (OsInfo.IsWindows)
+            {
+                files.ForEach(RemoveReadOnly);
+            }
 
             var attempts = 0;
 

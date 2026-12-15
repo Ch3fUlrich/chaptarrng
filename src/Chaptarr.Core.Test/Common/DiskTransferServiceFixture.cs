@@ -69,6 +69,53 @@ namespace Chaptarr.Core.Test.Common
             });
         }
 
+        [Test]
+        [Platform("Linux")]
+        public void move_should_preserve_unix_file_mode_in_writable_directories()
+        {
+            var source = Directory.CreateDirectory(Path.Combine(_tempDir, "downloads")).FullName;
+            var target = Directory.CreateDirectory(Path.Combine(_tempDir, "library")).FullName;
+            var original = Path.Combine(source, "book.m4b");
+            var moved = Path.Combine(target, "book.m4b");
+            File.WriteAllText(original, "audiobook");
+            const UnixFileMode mode = UnixFileMode.UserRead | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
+            File.SetUnixFileMode(original, mode);
+            var disk = new HardlinkFailingDiskProvider(source, target);
+            var subject = new DiskTransferService(disk, LogManager.GetCurrentClassLogger());
+
+            Assert.That(subject.TransferFile(original, moved, TransferMode.Move), Is.EqualTo(TransferMode.Move));
+            Assert.That(File.Exists(original), Is.False);
+            Assert.That(File.ReadAllText(moved), Is.EqualTo("audiobook"));
+            Assert.That(File.GetUnixFileMode(moved), Is.EqualTo(mode));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        [Platform("Linux")]
+        public void unlink_should_leave_read_only_symlink_target_unchanged(bool removeFolder)
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(_tempDir, "downloads")).FullName;
+            var original = Path.Combine(_tempDir, "book.m4b");
+            var link = Path.Combine(folder, "link.m4b");
+            File.WriteAllText(original, "audiobook");
+            File.SetUnixFileMode(original, UnixFileMode.UserRead);
+            File.CreateSymbolicLink(link, original);
+            var disk = new HardlinkFailingDiskProvider(folder, _tempDir);
+
+            if (removeFolder)
+            {
+                disk.DeleteFolder(folder, true);
+            }
+            else
+            {
+                disk.DeleteFile(link);
+            }
+
+            Assert.That(File.Exists(link), Is.False);
+            Assert.That(File.ReadAllText(original), Is.EqualTo("audiobook"));
+            Assert.That(File.GetUnixFileMode(original), Is.EqualTo(UnixFileMode.UserRead));
+        }
+
         [TestCase(".")]
         [TestCase("..")]
         public void folder_copy_uses_the_selected_directory_after_normalization(string component)

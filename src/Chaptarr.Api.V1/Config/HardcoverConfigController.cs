@@ -1,14 +1,14 @@
 using System;
 using System.Net;
-using System.Text;
-using System.Threading.Tasks;
 using Chaptarr.Api.V1;
 using Chaptarr.Http;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using NLog;
-using NzbDrone.Core.Configuration;
 using NzbDrone.Common.Http;
+using NzbDrone.Core.Configuration;
+using NzbDrone.Core.ImportLists.Hardcover.Library;
 
 namespace Chaptarr.Api.V1.Config
 {
@@ -17,12 +17,14 @@ namespace Chaptarr.Api.V1.Config
     {
         private readonly IConfigService _configService;
         private readonly IHttpClient _httpClient;
+        private readonly IHardcoverIdentityService _identityService;
         private readonly Logger _logger;
 
-        public HardcoverConfigController(IConfigService configService, IHttpClient httpClient)
+        public HardcoverConfigController(IConfigService configService, IHttpClient httpClient, IHardcoverIdentityService identityService)
         {
             _configService = configService;
             _httpClient = httpClient;
+            _identityService = identityService;
             _logger = LogManager.GetCurrentClassLogger();
         }
 
@@ -45,26 +47,17 @@ namespace Chaptarr.Api.V1.Config
             var username = _configService.HardcoverUsername ?? "";
             var avatarUrl = _configService.HardcoverUserImageUrl ?? "";
 
-            // Backfill username/avatar for existing installs that configured Hardcover before these fields existed.
-            // Avoid a network request on every GET when the effective token comes from the environment.
+            // Only backfill pre-profile installations. Empty saved fields are valid for
+            // catalog-only tokens and must not trigger a request on every settings read.
             if (enabled && hasToken && string.IsNullOrWhiteSpace(environmentToken) &&
-                (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(avatarUrl)))
+                ((username.Length == 0 && !_configService.IsDefined(nameof(IConfigService.HardcoverUsername))) ||
+                 (avatarUrl.Length == 0 && !_configService.IsDefined(nameof(IConfigService.HardcoverUserImageUrl)))) &&
+                _identityService.TryGetIdentity(null, token, out var identity))
             {
-                var validation = ValidateHardcoverToken(token);
-                if (validation.IsValid && validation.UserInfo != null && !string.IsNullOrEmpty(validation.UserInfo.Username))
-                {
-                    if (string.IsNullOrEmpty(username))
-                    {
-                        username = validation.UserInfo.Username;
-                        _configService.HardcoverUsername = username;
-                    }
-
-                    if (string.IsNullOrEmpty(avatarUrl) && !string.IsNullOrEmpty(validation.UserInfo.AvatarUrl))
-                    {
-                        avatarUrl = validation.UserInfo.AvatarUrl;
-                        _configService.HardcoverUserImageUrl = avatarUrl;
-                    }
-                }
+                username = identity.Username;
+                avatarUrl = identity.AvatarUrl ?? "";
+                _configService.HardcoverUsername = username;
+                _configService.HardcoverUserImageUrl = avatarUrl;
             }
 
             return Ok(new HardcoverConfigResource
@@ -85,29 +78,24 @@ namespace Chaptarr.Api.V1.Config
         {
             try
             {
-                if (string.IsNullOrWhiteSpace(request?.Token))
+                var token = NormalizeHardcoverToken(request?.Token);
+                if (string.IsNullOrWhiteSpace(token))
                 {
                     return BadRequest(new ApiErrorResource { Error = "API token is required" });
                 }
 
-                var token = NormalizeHardcoverToken(request.Token);
-
-                // Validate token and get user info
-                var validation = ValidateHardcoverToken(token);
-                if (!validation.IsValid)
+                var failure = ValidateCatalogAccess(token);
+                if (failure != null)
                 {
-                    if (validation.IsServiceUnavailable)
-                    {
-                        return StatusCode((int)HttpStatusCode.ServiceUnavailable, new ApiErrorResource { Error = validation.ErrorMessage });
-                    }
-
-                    return BadRequest(new ApiErrorResource { Error = validation.ErrorMessage });
+                    return failure;
                 }
 
-                // Save the token and username securely
+                // Profile access is a separate, optional scope. Never display the old
+                // account's identity when replacing its token with a catalog-only one.
+                _identityService.TryGetIdentity(null, token, out var identity);
                 _configService.HardcoverApiToken = token;
-                _configService.HardcoverUsername = validation.UserInfo.Username;
-                _configService.HardcoverUserImageUrl = validation.UserInfo.AvatarUrl ?? "";
+                _configService.HardcoverUsername = identity?.Username ?? "";
+                _configService.HardcoverUserImageUrl = identity?.AvatarUrl ?? "";
                 _configService.HardcoverEnabled = true;
 
                 _logger.Info("Hardcover API token configured successfully");
@@ -144,107 +132,60 @@ namespace Chaptarr.Api.V1.Config
             }
         }
 
-        private HardcoverTokenValidationResult ValidateHardcoverToken(string token)
+        private ObjectResult ValidateCatalogAccess(string token)
         {
+            const string unavailable = "Unable to verify Hardcover catalog access. Please try again later.";
+            const string rejected = "Hardcover rejected the API token. Please verify it and try again.";
+            const string denied = "Hardcover denied catalog access. Check that the token allows read:catalog:data.";
+
             try
             {
-                // Simple validation query - get user info to test authentication
-                var query = JsonConvert.SerializeObject(new
-                {
-                    query = "query Test { me { username image { url } } }"
-                });
-
                 var request = new HttpRequestBuilder("https://api.hardcover.app/v1/graphql")
                     .Post()
+                    .Accept(HttpAccept.Json)
                     .SetHeader("Content-Type", "application/json")
-                    .SetHeader("Accept", "application/json")
-                    .SetHeader("User-Agent", ExternalImageRequestHeaders.GetRandomUserAgent())
+                    .SetHeader("User-Agent", "ChaptarrNG (Hardcover metadata)")
                     .SetHeader("Authorization", $"Bearer {token}")
                     .Build();
 
                 request.SuppressHttpError = true;
                 request.LogHttpError = false;
+                request.LogRequest = false;
+                request.AllowAutoRedirect = false;
                 request.RequestTimeout = TimeSpan.FromSeconds(8);
-                request.SetContent(query);
-                _logger.Debug("Hardcover token validation request sent to {0}", request.Url);
+                request.SetContent(JsonConvert.SerializeObject(new { query = "query CheckCatalog { books(limit: 1) { id } }" }));
 
-                // Short timeout for validation
                 var response = _httpClient.Execute(request);
-
-                _logger.Debug("Hardcover token validation response status: {0}", response.StatusCode);
-
                 if (response.StatusCode == HttpStatusCode.Unauthorized)
                 {
-                    return HardcoverTokenValidationResult.InvalidToken("Hardcover rejected the API token. Please verify it and try again.");
+                    return BadRequest(new ApiErrorResource { Error = rejected });
                 }
 
-                if (response.StatusCode == HttpStatusCode.Forbidden)
+                if (response.StatusCode == HttpStatusCode.Forbidden && !string.IsNullOrWhiteSpace(response.Content) &&
+                    (string)JObject.Parse(response.Content)["error"] == "insufficient_scope")
                 {
-                    return HardcoverTokenValidationResult.InvalidToken(
-                        "Hardcover denied profile access. Create a personal API token with the read:me:content scope and try again.");
+                    return BadRequest(new ApiErrorResource { Error = denied });
                 }
 
-                if ((int)response.StatusCode >= 500)
+                if (response.StatusCode == HttpStatusCode.OK && !string.IsNullOrWhiteSpace(response.Content))
                 {
-                    return HardcoverTokenValidationResult.ServiceUnavailable("Hardcover's API is currently unavailable. Please try again later.");
-                }
-
-                // Check if we got a successful response
-                if (response.HasHttpError)
-                {
-                    _logger.Debug($"Hardcover token validation failed with status: {response.StatusCode}");
-                    return HardcoverTokenValidationResult.ServiceUnavailable($"Hardcover token validation failed with status: {response.StatusCode}");
-                }
-
-                if (string.IsNullOrWhiteSpace(response.Content))
-                {
-                    return HardcoverTokenValidationResult.ServiceUnavailable("Hardcover returned an empty response while validating the token. Please try again later.");
-                }
-
-                // Try to parse the response and extract username
-                try
-                {
-                    var responseData = JsonConvert.DeserializeObject(response.Content);
-                    dynamic data = responseData;
-
-                    if (data?.errors != null && data.errors.Count > 0)
+                    var result = JObject.Parse(response.Content);
+                    if ((result["errors"] == null || result["errors"] is JArray { Count: 0 }) &&
+                        result["data"] is JObject data && data["books"] is JArray { Count: > 0 } books &&
+                        books[0] is JObject book && book["id"]?.Type == JTokenType.Integer)
                     {
-                        string errorMessage = data.errors[0]?.message;
-                        if (!string.IsNullOrWhiteSpace(errorMessage) && errorMessage.Contains("unauth", StringComparison.OrdinalIgnoreCase))
-                        {
-                            return HardcoverTokenValidationResult.InvalidToken("Invalid API token. Please check your token and try again.");
-                        }
+                        return null;
+                    }
+                }
 
-                        return HardcoverTokenValidationResult.ServiceUnavailable("Hardcover returned an error while validating the token. Please try again later.");
-                    }
-                    
-                    // Extract username from response: data.me[0].username
-                    if (data?.data?.me != null && data.data.me.Count > 0 && data.data.me[0].username != null)
-                    {
-                        string username = data.data.me[0].username;
-                        string avatarUrl = data.data.me[0].image?.url;
-	                        _logger.Debug($"Hardcover token validation successful for user: {username}");
-                        return HardcoverTokenValidationResult.Success(new HardcoverUserInfo
-                        {
-                            Username = username,
-                            AvatarUrl = avatarUrl
-                        });
-                    }
-                    
-	                    _logger.Debug("Hardcover token validation failed - no username in response");
-                    return HardcoverTokenValidationResult.InvalidToken("Invalid API token. Please check your token and try again.");
-                }
-                catch (JsonException ex)
-                {
-	                    _logger.Debug($"Hardcover token validation failed - invalid JSON response: {ex.Message}");
-                    return HardcoverTokenValidationResult.ServiceUnavailable("Hardcover returned an invalid response while validating the token. Please try again later.");
-                }
+                _logger.Debug("Hardcover catalog verification failed with status {0}", response.StatusCode);
             }
             catch (Exception ex)
             {
-                _logger.Warn(ex, "Hardcover token validation failed with exception");
-                return HardcoverTokenValidationResult.ServiceUnavailable("Unable to connect to Hardcover's API. Please try again later.");
+                _logger.Debug("Hardcover catalog verification failed ({0})", ex.GetType().Name);
             }
+
+            return StatusCode((int)HttpStatusCode.ServiceUnavailable, new ApiErrorResource { Error = unavailable });
         }
 
         private static string NormalizeHardcoverToken(string token)
@@ -263,53 +204,6 @@ namespace Chaptarr.Api.V1.Config
             }
 
             return normalized;
-        }
-
-        private class HardcoverTokenValidationResult
-        {
-            public bool IsValid { get; private set; }
-            public bool IsServiceUnavailable { get; private set; }
-            public string ErrorMessage { get; private set; }
-            public HardcoverUserInfo UserInfo { get; private set; }
-
-            public static HardcoverTokenValidationResult Success(HardcoverUserInfo userInfo)
-            {
-                return new HardcoverTokenValidationResult
-                {
-                    IsValid = true,
-                    IsServiceUnavailable = false,
-                    ErrorMessage = null,
-                    UserInfo = userInfo
-                };
-            }
-
-            public static HardcoverTokenValidationResult InvalidToken(string errorMessage)
-            {
-                return new HardcoverTokenValidationResult
-                {
-                    IsValid = false,
-                    IsServiceUnavailable = false,
-                    ErrorMessage = errorMessage,
-                    UserInfo = null
-                };
-            }
-
-            public static HardcoverTokenValidationResult ServiceUnavailable(string errorMessage)
-            {
-                return new HardcoverTokenValidationResult
-                {
-                    IsValid = false,
-                    IsServiceUnavailable = true,
-                    ErrorMessage = errorMessage,
-                    UserInfo = null
-                };
-            }
-        }
-
-        private class HardcoverUserInfo
-        {
-            public string Username { get; set; }
-            public string AvatarUrl { get; set; }
         }
     }
 
