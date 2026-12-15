@@ -528,6 +528,7 @@ jobs:
           throw 'Rendered Chocolatey package identity or version is incorrect.'
         }
         choco pack $nuspec --outputdirectory $packageDir
+        if ($LASTEXITCODE -ne 0) { throw 'Chocolatey could not pack ChaptarrNG.' }
         $nupkg = Get-ChildItem $packageDir -Filter 'chaptarrng.*.nupkg' | Select-Object -First 1
         if (-not $nupkg) { throw 'Chocolatey did not produce the ChaptarrNG package.' }
 
@@ -559,8 +560,28 @@ jobs:
           throw 'Rendered legacy Chocolatey package identity or version is incorrect.'
         }
         choco pack $legacyNuspec --outputdirectory $legacyPackageDir
+        if ($LASTEXITCODE -ne 0) { throw 'Chocolatey could not pack the BookshelfNG handoff.' }
         $legacyNupkg = Get-ChildItem $legacyPackageDir -Filter 'bookshelfng.*.nupkg' | Select-Object -First 1
         if (-not $legacyNupkg) { throw 'Chocolatey did not produce the legacy BookshelfNG package bridge.' }
+
+        foreach ($package in @($nupkg, $legacyNupkg)) {
+          $zip = [IO.Compression.ZipFile]::OpenRead($package.FullName)
+          try {
+            $entry = $zip.Entries | Where-Object { $_.FullName -like '*.nuspec' } | Select-Object -First 1
+            $reader = [IO.StreamReader]::new($entry.Open())
+            try { [xml]$packed = $reader.ReadToEnd() } finally { $reader.Dispose() }
+          } finally {
+            $zip.Dispose()
+          }
+          $metadata = $packed.package.metadata
+          $nssm = $metadata.dependencies.dependency | Where-Object { $_.id -eq 'nssm' }
+          if ($metadata.releaseNotes -ne "https://github.com/snapetech-org/chaptarrng/releases/tag/v$env:VERSION" -or
+              $metadata.iconUrl -notlike 'https://cdn.jsdelivr.net/*' -or
+              $metadata.projectSourceUrl -ne "$($metadata.projectUrl)/tree/main" -or
+              ($nssm.version -replace '\s') -notin @('2.24.101', '[2.24.101,)')) {
+            throw "Chocolatey metadata lost release notes, icon, source tree or the NSSM minimum in $($package.Name)"
+          }
+        }
 
         $source = "$packageDir;https://community.chocolatey.org/api/v2/"
         choco install chaptarrng --source "$source" --yes --no-progress

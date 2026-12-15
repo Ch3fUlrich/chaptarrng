@@ -12,12 +12,12 @@
     <packageSourceUrl>https://github.com/snapetech-org/chaptarrng/tree/main/packaging/legacy/chocolatey</packageSourceUrl>
     <projectSourceUrl>https://github.com/snapetech-org/chaptarrng/tree/main</projectSourceUrl>
     <mailingListUrl>https://github.com/snapetech-org/chaptarrng/discussions</mailingListUrl>
-    <releaseNotes>https://github.com/snapetech-org/chaptarrng/releases</releaseNotes>
+    <releaseNotes>https://github.com/snapetech-org/chaptarrng/releases/tag/v__VERSION__</releaseNotes>
     <docsUrl>https://github.com/snapetech-org/chaptarrng/blob/main/docs/MIGRATE_FROM_BOOKSHELFNG.md</docsUrl>
     <bugTrackerUrl>https://github.com/snapetech-org/chaptarrng/issues</bugTrackerUrl>
     <licenseUrl>https://github.com/snapetech-org/chaptarrng/blob/main/LICENSE</licenseUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
-    <description>Updates an installed BookshelfNG Chocolatey package to the standard ChaptarrNG application. It keeps the bookshelfng package ID, Windows service name, and data directory while ChaptarrNG converts supported BookshelfNG SQLite data on startup and retains a source backup.</description>
+    <description>Updates an installed BookshelfNG Chocolatey package to the standard ChaptarrNG application. It keeps the bookshelfng package ID, Windows service name, and data directory while ChaptarrNG converts supported BookshelfNG SQLite data on startup and retains a source backup. The default /MigrationMode=automatic is unattended. Choose /MigrationMode=ask for an interactive confirmation or /MigrationMode=manual to stop before switching a legacy installation with migration data. Use /ProviderMode=Hardcover or /ProviderMode=Goodreads to override the retained metadata provider.</description>
     <summary>Migration update for existing BookshelfNG Chocolatey installs</summary>
     <tags>books audiobook ebook library bookshelfng chaptarrng migration</tags>
     <dependencies>
