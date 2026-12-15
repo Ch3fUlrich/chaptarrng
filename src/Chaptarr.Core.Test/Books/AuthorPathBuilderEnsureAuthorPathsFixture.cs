@@ -8,6 +8,7 @@ using NzbDrone.Core.Books;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Organizer;
+using NzbDrone.Core.Qualities;
 using NzbDrone.Core.RootFolders;
 using NUnit.Framework;
 
@@ -85,6 +86,23 @@ namespace Chaptarr.Core.Test.Books
 
                 return possibleRootFolder.Path;
             }
+        }
+
+        [Test]
+        public void unknown_text_uses_the_saved_ebook_path_even_under_a_shared_root()
+        {
+            var author = new Author
+            {
+                Name = "Reader",
+                EbookRootFolderPath = "/library",
+                AudiobookRootFolderPath = "/library",
+                EbookPath = "/library/Books/Reader",
+                AudiobookPath = "/library/Audio/Reader"
+            };
+            var builder = new AuthorPathBuilder(new StubBuildFileNames(), new StubRootFolderService(null));
+
+            Assert.That(builder.BuildPathForQuality(author, Quality.Unknown, false), Is.EqualTo(author.EbookPath));
+            Assert.That(builder.BuildPathForQuality(author, Quality.UnknownAudio, false), Is.EqualTo(author.AudiobookPath));
         }
 
         [Test]

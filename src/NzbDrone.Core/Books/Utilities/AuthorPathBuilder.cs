@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Organizer;
+using NzbDrone.Core.Qualities;
 using NzbDrone.Core.RootFolders;
 
 namespace NzbDrone.Core.Books
@@ -9,7 +10,7 @@ namespace NzbDrone.Core.Books
     public interface IBuildAuthorPaths
     {
         string BuildPath(Author author, bool useExistingRelativeFolder);
-        string BuildPathForQuality(Author author, NzbDrone.Core.Qualities.Quality quality, bool useExistingRelativeFolder);
+        string BuildPathForQuality(Author author, Quality quality, bool useExistingRelativeFolder);
         void EnsureAuthorPaths(Author author, bool useExistingRelativeFolder);
     }
 
@@ -171,7 +172,7 @@ namespace NzbDrone.Core.Books
             return Path.Combine(rootFolder, _fileNameBuilder.GetAuthorFolder(author, mediaType: mediaType));
         }
 
-        public string BuildPathForQuality(Author author, NzbDrone.Core.Qualities.Quality quality, bool useExistingRelativeFolder)
+        public string BuildPathForQuality(Author author, Quality quality, bool useExistingRelativeFolder)
         {
             var rootFolder = author.GetRootFolderForQuality(quality);
 
@@ -180,8 +181,8 @@ namespace NzbDrone.Core.Books
                 throw new ArgumentException($"No root folder configured for quality type: {quality.Name}", nameof(author));
             }
 
-            // Check if it's an ebook or audiobook quality
-            var isEbook = quality.Id == 1 || quality.Id == 2 || quality.Id == 3 || quality.Id == 4;
+            // Match the root and BookFile classification, including Unknown Text.
+            var isEbook = QualityMediaTypeHelper.IsEbookFileQuality(quality);
 
             // Use the discovered path for the specific media type if available
             if (isEbook && !string.IsNullOrWhiteSpace(author.EbookPath) &&

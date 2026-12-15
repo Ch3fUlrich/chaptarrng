@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using Moq;
 using NLog;
 using NUnit.Framework;
 using NzbDrone.Common;
@@ -236,6 +237,41 @@ namespace Chaptarr.Core.Test.MediaFiles
                 DispatchProxy.Create<IConfigService, ThrowingProxy<IConfigService>>(),
                 DispatchProxy.Create<IFileMutationSafetyService, ThrowingProxy<IFileMutationSafetyService>>(),
                 LogManager.GetCurrentClassLogger());
+        }
+
+        [Test]
+        [Platform("Linux")]
+        public void a_file_blocking_a_directory_is_an_io_failure_even_when_the_parent_is_writable()
+        {
+            var root = Directory.CreateTempSubdirectory("chaptarr-blocked-");
+            try
+            {
+                var existing = Path.Combine(root.FullName, "Book");
+                File.WriteAllText(existing, "original");
+                var disk = new Mock<IDiskProvider>();
+                disk.Setup(d => d.FolderExists(It.IsAny<string>())).Returns<string>(Directory.Exists);
+                disk.Setup(d => d.CreateFolder(It.IsAny<string>())).Callback<string>(path => Directory.CreateDirectory(path));
+                var service = CreateService(null, null, disk.Object);
+                var file = new BookFile
+                {
+                    Path = Path.Combine(root.FullName, "input.mp3"),
+                    Edition = new Edition { Book = new Book() },
+                    Quality = new QualityModel(Quality.MP3)
+                };
+                var plan = new BookFileMovePlan
+                {
+                    CanOrganize = true,
+                    DestinationAuthorFolderPath = root.FullName,
+                    DestinationPath = Path.Combine(existing, "output.mp3")
+                };
+
+                Assert.Catch<IOException>(() => service.MoveBookFile(file, new Author { AudiobookRootFolderPath = root.FullName }, plan));
+                Assert.That(File.ReadAllText(existing), Is.EqualTo("original"));
+            }
+            finally
+            {
+                root.Delete(true);
+            }
         }
 
         [Test]

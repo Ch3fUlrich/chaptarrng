@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using NLog;
 using NzbDrone.Common.Cache;
@@ -153,6 +155,11 @@ namespace NzbDrone.Core.Organizer
                 }
             }
 
+            for (var i = 0; i < components.Count - 1; i++)
+            {
+                components[i] = FitGeneratedComponent(components[i]);
+            }
+
             // When renaming is disabled, we still organize into the configured folder structure,
             // but we preserve the original filename for the final path component.
             if (!renameBooks)
@@ -194,7 +201,67 @@ namespace NzbDrone.Core.Organizer
                 components[^1] = $"{components[^1]} {marker}";
             }
 
+            if (components.Count > 0)
+            {
+                components[^1] = FitGeneratedComponent(components[^1], Path.GetExtension(bookFile.Path));
+            }
+
             return Path.Combine(components.ToArray());
+        }
+
+        // Linux filesystems commonly limit each name to 255 bytes, including the extension.
+        // Retain the end (often a volume or track number) and distinguish similar long names.
+        private static string FitGeneratedComponent(string value, string extension = null)
+        {
+            if (!OperatingSystem.IsLinux())
+            {
+                return value;
+            }
+
+            var budget = 255 - Encoding.UTF8.GetByteCount(extension ?? string.Empty);
+            if (Encoding.UTF8.GetByteCount(value) <= budget)
+            {
+                return value;
+            }
+
+            // Only shorten names that already exceed the limit. Leave room on a shortened
+            // file for the same-directory backup used during upgrades and hardlink splits.
+            if (extension != null)
+            {
+                budget -= ".chaptarr-upgrade~".Length + 32;
+            }
+
+            var digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)), 0, 8);
+            var marker = $"~{digest}~";
+            if (budget <= marker.Length)
+            {
+                throw new NamingFormatException("File extension is too long for a generated book name");
+            }
+
+            var remaining = budget - marker.Length;
+            var tail = value.Length;
+            var tailBudget = Math.Min(48, remaining / 3);
+            while (tail > 0 && Rune.DecodeLastFromUtf16(value.AsSpan(0, tail), out var rune, out var consumed) == System.Buffers.OperationStatus.Done &&
+                   rune.Utf8SequenceLength <= tailBudget)
+            {
+                tail -= consumed;
+                tailBudget -= rune.Utf8SequenceLength;
+                remaining -= rune.Utf8SequenceLength;
+            }
+
+            var head = 0;
+            foreach (var character in value.EnumerateRunes())
+            {
+                if (character.Utf8SequenceLength > remaining)
+                {
+                    break;
+                }
+
+                remaining -= character.Utf8SequenceLength;
+                head += character.Utf16SequenceLength;
+            }
+
+            return value[..head] + marker + value[tail..];
         }
 
         public string BuildBookFilePath(Author author, Edition edition, string fileName, string extension)
@@ -282,7 +349,7 @@ namespace NzbDrone.Core.Organizer
 
                 if (component.IsNotNullOrWhiteSpace())
                 {
-                    components.Add(component);
+                    components.Add(FitGeneratedComponent(component));
                 }
             }
 

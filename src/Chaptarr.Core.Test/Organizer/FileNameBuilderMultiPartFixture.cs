@@ -45,6 +45,46 @@ namespace Chaptarr.Core.Test.Organizer
             public List<CustomFormat> ParseCustomFormat(LocalBook localBook) => new();
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        [Platform("Linux")]
+        public void long_multibyte_titles_fit_on_disk_without_merging_distinct_books(bool rename)
+        {
+            var builder = new FileNameBuilder(new StubNamingConfigService(), new StubQualityDefinitionService(),
+                new CacheManager(), new StubCustomFormatCalculationService(), LogManager.GetCurrentClassLogger(), null);
+            var author = new Author { Name = "Test Author" };
+            var edition = new Edition { Title = new string('界', 90), Book = new Book { Author = author } };
+            var file = new BookFile { Path = "/downloads/input.m4b", Quality = new QualityModel(Quality.M4B) };
+            var naming = NamingConfig.Default;
+            naming.RenameBooks = rename;
+            string Build() => builder.BuildBookFileName(author, edition, file, naming, new List<CustomFormat>()) + ".m4b";
+            var relative = Build();
+            Assert.That(Build(), Is.EqualTo(relative));
+            edition.Title += "2";
+            Assert.That(Path.GetDirectoryName(Build()), Is.Not.EqualTo(Path.GetDirectoryName(relative)));
+            Assert.That(relative, Does.Not.Contain("�"));
+            if (!rename)
+            {
+                Assert.That(Path.GetFileName(relative), Is.EqualTo("input.m4b"));
+            }
+
+            var root = Directory.CreateTempSubdirectory("chaptarr-title-");
+            try
+            {
+                var destination = Path.Combine(root.FullName, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                File.WriteAllText(destination, "book");
+                var staged = $"{destination}.chaptarr-upgrade~{Guid.NewGuid():N}";
+                File.Move(destination, staged);
+                File.Move(staged, destination);
+                Assert.That(File.ReadAllText(destination), Is.EqualTo("book"));
+            }
+            finally
+            {
+                root.Delete(true);
+            }
+        }
+
         [TestCase(false, true, "{Book Title}/{Book Title}", "The Edition/input")]
         [TestCase(true, true, "{Book Title}/{Book Title}", "The Edition/The Edition")]
         [TestCase(false, false, "{Book Title}/{Book Title}", "The Edition/input")]

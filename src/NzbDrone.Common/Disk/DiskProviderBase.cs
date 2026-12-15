@@ -163,20 +163,22 @@ namespace NzbDrone.Common.Disk
 
             try
             {
-                // Use a unique test file name to avoid false negatives when a stale test file exists
-                // with different ownership/permissions (e.g. previously created by a different UID).
-                var testPath = Path.Combine(path, $"chaptarr_write_test_{Guid.NewGuid():N}.txt");
-                var testContent = $"This file was created to verify if '{path}' is writable. It should've been automatically deleted. Feel free to delete it.";
-
-                // File.WriteAllText is broken on net core when writing to some CIFS mounts.
-                // Use a FileStream-based workaround, but avoid exclusive locks for maximum compatibility.
-                using (var fs = new FileStream(testPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite))
-                using (var writer = new StreamWriter(fs))
+                // Keep the probe short on deep mounts. CreateNew prevents collisions from
+                // overwriting an existing file, and cleanup only runs after a successful open.
+                var testPath = Path.Combine(path, Path.GetRandomFileName() + ".tmp");
+                var stream = new FileStream(testPath, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite);
+                try
                 {
-                    writer.Write(testContent);
+                    using (stream)
+                    {
+                        stream.WriteByte(1);
+                    }
+                }
+                finally
+                {
+                    _fileSystem.File.Delete(testPath);
                 }
 
-                _fileSystem.File.Delete(testPath);
                 return true;
             }
             catch (Exception e)

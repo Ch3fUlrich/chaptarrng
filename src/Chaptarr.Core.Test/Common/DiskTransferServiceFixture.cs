@@ -37,6 +37,24 @@ namespace Chaptarr.Core.Test.Common
         }
 
         [Test]
+        [Platform("Linux")]
+        public void writable_folder_near_linux_path_limit_should_accept_a_short_book_name()
+        {
+            var folder = _tempDir;
+            while (System.Text.Encoding.UTF8.GetByteCount(folder) < 4050)
+            {
+                folder = Path.Combine(folder, new string('a', Math.Min(200, 4050 - System.Text.Encoding.UTF8.GetByteCount(folder))));
+            }
+
+            Directory.CreateDirectory(folder);
+            var book = Path.Combine(folder, "book.m4b");
+            File.WriteAllText(book, "test");
+            var disk = new HardlinkFailingDiskProvider(folder, _tempDir);
+            Assert.That(disk.FolderWritable(folder), Is.True);
+            Assert.That(Directory.GetFiles(folder), Is.EquivalentTo(new[] { book }));
+        }
+
+        [Test]
         public void hardlink_or_copy_should_log_info_when_hardlink_falls_back_to_copy()
         {
             var memoryTarget = ConfigureLogging();

@@ -707,29 +707,23 @@ namespace NzbDrone.Core.MediaFiles
             {
                 throw BuildFolderCreateAccessException(directoryName, parentFolder, ex);
             }
-            catch (IOException ex)
+            catch (IOException) when (_diskProvider.FolderExists(directoryName))
             {
-                _logger.Error(ex, "Unable to create directory: {0}", directoryName);
-                if (!_diskProvider.FolderExists(directoryName))
-                {
-                    throw BuildFolderCreateAccessException(directoryName, parentFolder, ex);
-                }
+                // Another import created the directory. Otherwise propagate the original
+                // I/O failure (name too long, file collision, full volume, etc.).
             }
 
             _mediaFileAttributeService.SetFolderPermissions(directoryName);
         }
 
-        private static UnauthorizedAccessException BuildFolderCreateAccessException(string directoryName, string parentFolder, Exception innerException = null)
+        private static UnauthorizedAccessException BuildFolderCreateAccessException(string directoryName, string parentFolder, UnauthorizedAccessException innerException)
         {
             var user = ProcessUserInfo.GetUserNameWithIds();
             var dockerEnv = ProcessUserInfo.GetDockerUserEnvSummary();
             var dockerHint = dockerEnv == null ? string.Empty : $" ({dockerEnv})";
-            var reason = innerException == null ? string.Empty : $" The filesystem reported: {innerException.Message}";
-            var message = $"Chaptarr could not create media folder '{directoryName}' under '{parentFolder}' as process '{user}'{dockerHint}.{reason}";
+            var message = $"Chaptarr could not create media folder '{directoryName}' under '{parentFolder}' as process '{user}'{dockerHint}. The filesystem reported: {innerException.Message}";
 
-            return innerException == null
-                ? new UnauthorizedAccessException(message)
-                : new UnauthorizedAccessException(message, innerException);
+            return new UnauthorizedAccessException(message, innerException);
         }
 
         private static UnauthorizedAccessException BuildFileTransferAccessException(string sourceFilePath, string destinationFilePath, UnauthorizedAccessException innerException)

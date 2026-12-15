@@ -10,6 +10,7 @@ history grouped from conventional commits.
 
 #### Fixed
 
+- Route Unknown Text imports to the saved ebook folder, shorten oversized generated Linux names, and preserve the filesystem error when folder creation fails. Use a shorter write test for deep library paths.
 - Connect Hardcover in Quickstart with catalog access alone. ChaptarrNG checks the catalog before saving the token and displays the account name and avatar when profile access is available.
 - Move books on Unix without trying to change source file permissions first. This lets ChaptarrNG move read-only files owned by a downloader when the directories permit it.
 - Rebuild missing native Hardcover series memberships on author refresh for both audiobooks and ebooks, including existing series with no saved links. [Issue #303](https://github.com/snapetech-org/chaptarrng/issues/303).
