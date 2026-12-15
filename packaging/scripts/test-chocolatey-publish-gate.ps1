@@ -1,5 +1,17 @@
 $ErrorActionPreference = 'Stop'
 
+$tools = Join-Path $PSScriptRoot '../chocolatey/tools'
+foreach ($name in 'chocolateyinstall.ps1.in', 'chocolateyuninstall.ps1') {
+  $script = Get-Content -LiteralPath (Join-Path $tools $name)
+  if ($script.Count -ge 100) { throw "$name must stay below 100 lines for Chocolatey moderation." }
+}
+$installer = Get-Content -Raw -LiteralPath (Join-Path $tools 'chocolateyinstall.ps1.in')
+if ($installer -notmatch 'Install-ChocolateyZipPackage' -or
+    $installer -notmatch "Checksum\s*=\s*'__ARCHIVE_SHA256__'" -or
+    $installer -notmatch "ChecksumType\s*=\s*'sha256'") {
+  throw 'The standard package must use the Chocolatey ZIP helper with a pinned SHA-256.'
+}
+
 $publisher = Join-Path $PSScriptRoot 'publish-chocolatey-packages.ps1'
 $tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("chaptarr-chocolatey-gate-{0}" -f [guid]::NewGuid().ToString('N'))
 $originalRunnerTemp = $env:RUNNER_TEMP

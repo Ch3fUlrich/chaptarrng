@@ -1,129 +1,80 @@
 $ErrorActionPreference = 'Stop'
+$root = Join-Path $env:ProgramFiles 'ChaptarrNG'
+$app = Join-Path $root 'app'
+$bin = Join-Path $app 'bin'
+$data = Join-Path $env:ProgramData 'ChaptarrNG\data'
+$stage = Join-Path $root 'app.new'
+$backup = Join-Path $root 'app.previous'
+$nssm = (Get-Command nssm.exe -ErrorAction Stop).Source
 
-$installRoot = Join-Path $env:ProgramFiles 'ChaptarrNG'
-$appDir = Join-Path $installRoot 'app'
-$stageDir = Join-Path $installRoot 'app.new'
-$backupDir = Join-Path $installRoot 'app.previous'
-$binDir = Join-Path $appDir 'bin'
-$dataDir = Join-Path $env:ProgramData 'ChaptarrNG\data'
-$exePath = Join-Path $binDir 'Chaptarr.Console.exe'
-$archivePath = Join-Path $installRoot 'ChaptarrNG-__VERSION__-win-x64.zip'
-$archiveUrl = 'https://github.com/snapetech/chaptarrng/releases/download/v__VERSION__/ChaptarrNG-__VERSION__-win-x64.zip'
-
-$nssm = Get-Command nssm.exe -ErrorAction Stop
-
-function Expand-ChaptarrPackageArchive {
-  param(
-    [Parameter(Mandatory = $true)][string]$Path,
-    [Parameter(Mandatory = $true)][string]$DestinationPath
-  )
-
-  Add-Type -AssemblyName System.IO.Compression.FileSystem
-  $destinationRoot = [System.IO.Path]::GetFullPath($DestinationPath)
-  $destinationPrefix = $destinationRoot.TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
-  $archive = [System.IO.Compression.ZipFile]::OpenRead($Path)
-  try {
-    foreach ($entry in $archive.Entries) {
-      $relativePath = $entry.FullName.Replace('/', [System.IO.Path]::DirectorySeparatorChar).Replace('\', [System.IO.Path]::DirectorySeparatorChar)
-      $targetPath = [System.IO.Path]::GetFullPath((Join-Path $destinationRoot $relativePath))
-      if (-not $targetPath.StartsWith($destinationPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-        throw "The verified ChaptarrNG archive contains an invalid path: $($entry.FullName)"
-      }
-
-      if ([string]::IsNullOrEmpty([System.IO.Path]::GetFileName($relativePath))) {
-        New-Item -ItemType Directory -Force -Path $targetPath | Out-Null
-        continue
-      }
-
-      New-Item -ItemType Directory -Force -Path ([System.IO.Path]::GetDirectoryName($targetPath)) | Out-Null
-      $inputStream = $entry.Open()
-      $outputStream = [System.IO.File]::Open($targetPath, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
-      try { $inputStream.CopyTo($outputStream) }
-      finally {
-        $outputStream.Dispose()
-        $inputStream.Dispose()
-      }
-    }
-  } finally { $archive.Dispose() }
+function Invoke-ChaptarrNssm {
+  & $nssm @args
+  if ($LASTEXITCODE -ne 0) { throw "NSSM failed: $args" }
 }
 
-New-Item -ItemType Directory -Force -Path $installRoot, $dataDir | Out-Null
-if (Test-Path $backupDir) {
-  throw "A prior ChaptarrNG package rollback directory exists at $backupDir. Restore or remove it before retrying."
+if (Test-Path -LiteralPath $backup) {
+  throw "Restore or remove the previous rollback directory before retrying: $backup"
 }
-if (Test-Path $stageDir) { Remove-Item -Recurse -Force $stageDir }
-New-Item -ItemType Directory -Force -Path (Join-Path $stageDir 'bin') | Out-Null
-
-Get-ChocolateyWebFile -PackageName 'chaptarrng' -FileFullPath $archivePath `
-  -Url $archiveUrl -Checksum '__ARCHIVE_SHA256__' -ChecksumType 'sha256'
-Expand-ChaptarrPackageArchive -Path $archivePath -DestinationPath (Join-Path $stageDir 'bin')
-if (-not (Test-Path (Join-Path $stageDir 'bin\Chaptarr.Console.exe')) -or
-    -not (Test-Path (Join-Path $stageDir 'bin\UI\index.html'))) {
-  throw 'The verified ChaptarrNG archive is missing its executable or web UI.'
+if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+$package = @{
+  PackageName   = 'chaptarrng'
+  Url           = 'https://github.com/snapetech-org/chaptarrng/releases/download/v__VERSION__/ChaptarrNG-__VERSION__-win-x64.zip'
+  Checksum      = '__ARCHIVE_SHA256__'
+  ChecksumType  = 'sha256'
+  UnzipLocation = Join-Path $stage 'bin'
 }
-@(
-  'UpdateMethod=External',
-  'UpdateMethodMessage=Use Chocolatey to update ChaptarrNG.',
-  'Branch=main'
-) | Set-Content -Encoding ascii -Path (Join-Path $stageDir 'package_info')
-
-$service = Get-Service -Name 'ChaptarrNG' -ErrorAction SilentlyContinue
-$hadService = $null -ne $service
-$wasRunning = $hadService -and $service.Status -ne 'Stopped'
-$hadApp = Test-Path $appDir
-$createdService = $false
-
-if ($wasRunning) {
-  Stop-Service -Name 'ChaptarrNG' -Force
-  $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
-}
-if ($hadApp) { Move-Item -LiteralPath $appDir -Destination $backupDir }
 
 try {
-  Move-Item -LiteralPath $stageDir -Destination $appDir
-  if (-not $hadService) {
-    & $nssm.Source install ChaptarrNG $exePath
-    if ($LASTEXITCODE -ne 0) { throw 'NSSM could not install the ChaptarrNG service.' }
-    $createdService = $true
-    & $nssm.Source set ChaptarrNG AppDirectory $binDir
-    if ($LASTEXITCODE -ne 0) { throw 'NSSM could not set the ChaptarrNG working directory.' }
-    & $nssm.Source set ChaptarrNG AppParameters "/nobrowser -data=$dataDir"
-    if ($LASTEXITCODE -ne 0) { throw 'NSSM could not set ChaptarrNG service parameters.' }
-    & $nssm.Source set ChaptarrNG Start SERVICE_AUTO_START
-    if ($LASTEXITCODE -ne 0) { throw 'NSSM could not configure automatic service start.' }
-    $service = Get-Service -Name 'ChaptarrNG' -ErrorAction Stop
-    $service.Start()
-    $service.WaitForStatus('Running', [TimeSpan]::FromSeconds(90))
-  } elseif ($wasRunning) {
-    $service.Refresh()
-    $service.Start()
-    $service.WaitForStatus('Running', [TimeSpan]::FromSeconds(90))
+  New-Item -ItemType Directory -Force -Path $package.UnzipLocation, $data | Out-Null
+  Install-ChocolateyZipPackage @package -DisableLogging
+  foreach ($file in 'Chaptarr.Console.exe', 'UI\index.html') {
+    if (-not (Test-Path -LiteralPath (Join-Path $package.UnzipLocation $file) -PathType Leaf)) {
+      throw "Missing $file in the ChaptarrNG archive."
+    }
   }
+  @('UpdateMethod=External', 'UpdateMethodMessage=Use Chocolatey to update ChaptarrNG.', 'Branch=main') |
+    Set-Content -Encoding ascii -LiteralPath (Join-Path $stage 'package_info')
 
-  if (Test-Path $backupDir) {
-    try { Remove-Item -LiteralPath $backupDir -Recurse -Force -ErrorAction Stop }
-    catch { Write-Warning "ChaptarrNG is installed, but the previous app files remain at $backupDir." }
+  $service = Get-Service -Name ChaptarrNG -ErrorAction SilentlyContinue
+  $wasRunning = $service -and $service.Status -ne 'Stopped'
+  $created = $installed = $false
+  try {
+    if ($wasRunning) {
+      Stop-Service -Name ChaptarrNG -Force
+      $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+    }
+    if (Test-Path -LiteralPath $app) { Move-Item -LiteralPath $app -Destination $backup }
+    Move-Item -LiteralPath $stage -Destination $app
+    $installed = $true
+    if (-not $service) {
+      Invoke-ChaptarrNssm install ChaptarrNG (Join-Path $bin 'Chaptarr.Console.exe')
+      $created = $true
+      Invoke-ChaptarrNssm set ChaptarrNG AppDirectory $bin
+      Invoke-ChaptarrNssm set ChaptarrNG AppParameters "/nobrowser -data=$data"
+      Invoke-ChaptarrNssm set ChaptarrNG Start SERVICE_AUTO_START
+    }
+    if ($created -or $wasRunning) {
+      $service = Get-Service -Name ChaptarrNG -ErrorAction Stop
+      $service.Start()
+      $service.WaitForStatus('Running', [TimeSpan]::FromSeconds(90))
+    }
+  } catch {
+    if ($installed) {
+      $failed = Get-Service -Name ChaptarrNG -ErrorAction SilentlyContinue
+      if ($failed -and $failed.Status -ne 'Stopped') {
+        Stop-Service -Name ChaptarrNG -Force
+        $failed.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+      }
+      if ($created) { Invoke-ChaptarrNssm remove ChaptarrNG confirm }
+      Remove-Item -LiteralPath $app -Recurse -Force
+    }
+    if (Test-Path -LiteralPath $backup) { Move-Item -LiteralPath $backup -Destination $app }
+    if ($wasRunning) { Start-Service -Name ChaptarrNG }
+    throw
   }
-} catch {
-  $currentService = Get-Service -Name 'ChaptarrNG' -ErrorAction SilentlyContinue
-  if ($currentService -and $currentService.Status -ne 'Stopped') {
-    try {
-      Stop-Service -Name 'ChaptarrNG' -Force
-      $currentService.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
-    } catch { Write-Warning 'Could not stop the failed ChaptarrNG service during rollback.' }
+  if (Test-Path -LiteralPath $backup) {
+    Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction Continue
   }
-  if ($createdService) {
-    & $nssm.Source remove ChaptarrNG confirm | Out-Null
-  }
-  if (Test-Path $appDir) { Remove-Item -Recurse -Force $appDir }
-  if (Test-Path $backupDir) { Move-Item -LiteralPath $backupDir -Destination $appDir }
-  if ($hadService -and $wasRunning) {
-    try { Start-Service -Name 'ChaptarrNG' } catch { Write-Warning 'Could not restart the previous ChaptarrNG service after rollback.' }
-  }
-  throw
 } finally {
-  if (Test-Path $stageDir) { Remove-Item -LiteralPath $stageDir -Recurse -Force -ErrorAction SilentlyContinue }
-  if (Test-Path $archivePath) { Remove-Item -LiteralPath $archivePath -Force -ErrorAction SilentlyContinue }
+  if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 }
-
-Write-Host 'ChaptarrNG package payload installed; the existing service state was preserved.'
