@@ -1,6 +1,6 @@
 {
   "name": "chaptarrng",
-  "version": "0.9.1059",
+  "version": "0.9.1060",
   "description": "ChaptarrNG, the SeerrNG-maintained Chaptarr fork",
   "scripts": {
     "release-notes:preview": "node scripts/preview-release-notes.mjs",
