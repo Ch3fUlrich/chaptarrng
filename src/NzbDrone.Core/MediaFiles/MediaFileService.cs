@@ -85,6 +85,7 @@ namespace NzbDrone.Core.MediaFiles
         List<BookFile> GetFileWithPath(List<string> path);
         BookFile GetFileWithPath(string path);
         void UpdateMediaInfo(List<BookFile> bookFiles);
+        void UpdateMatchAttempts(List<BookFile> bookFiles) => throw new NotSupportedException();
         List<BookFile> GetFilesByAuthorAndMediaType(int authorId, string mediaType);
     }
 
@@ -469,6 +470,11 @@ namespace NzbDrone.Core.MediaFiles
         public void UpdateMediaInfo(List<BookFile> bookFiles)
         {
             _mediaFileRepository.SetFields(bookFiles, t => t.MediaInfo);
+        }
+
+        public void UpdateMatchAttempts(List<BookFile> bookFiles)
+        {
+            _mediaFileRepository.SetFields(bookFiles, file => file.LastMatchAttempt, file => file.LastRemoteSearchTime, file => file.MatchDetails);
         }
 
         public void Handle(AuthorMovedEvent message)

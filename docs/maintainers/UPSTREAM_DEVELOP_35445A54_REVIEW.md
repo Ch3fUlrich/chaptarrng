@@ -1,0 +1,33 @@
+# Upstream develop review through 35445a54
+
+This review covers the 18 commits after the [previous review](UPSTREAM_DEVELOP_0267BFC7_REVIEW.md). [@robertlordhood](https://github.com/robertlordhood) contributed each commit to upstream Chaptarr. Co-authors and source reports are credited where applicable. ChaptarrNG independently adapted the changes identified below.
+
+## Integrated or verified in ChaptarrNG
+
+| Upstream commit | Disposition |
+| --- | --- |
+| [204fcca5](https://github.com/Chaptarr/chaptarr/commit/204fcca5cb01a61e1accf4758fbcc845cb8d09aa) Keep one cached HTTP response per URL | Already implemented by ChaptarrNG commit `82b81bf2` and migration 118. The fork has the unique URL index, conflict-safe upsert, and tests. The upstream change credits [@jordanfelle](https://github.com/jordanfelle), [PR #252](https://github.com/Chaptarr/chaptarr/pull/252) and [issue #223](https://github.com/Chaptarr/chaptarr/issues/223). |
+| [a38c87a5](https://github.com/Chaptarr/chaptarr/commit/a38c87a592e3a44e09708c554165981158d2dd3c) Exclude library and edit timestamps | Adapted the four keys to the shared matching policy and applied that policy when the fork looks for a fallback year. Tags still reach file details. |
+| [a0ae2109](https://github.com/Chaptarr/chaptarr/commit/a0ae2109520098eb09f06f8a4665766244de46ad) Save only match status when Retry finds no match | Adapted the narrow database write. The fork also persists its remote-search timestamp and retains its existing author queue and failure ordering. |
+| [03740d3e](https://github.com/Chaptarr/chaptarr/commit/03740d3e0b962c7e416da2c977ddb4703483a95e) Keep saved tags after a failed manual import read | Adapted the absent-tags distinction for grouped suggested imports. The matcher receives an empty set, and the relink can retain saved tags if the reread fails. |
+
+## Open or excluded
+
+| Upstream commit | Disposition |
+| --- | --- |
+| [41228cde](https://github.com/Chaptarr/chaptarr/commit/41228cde1f3874e28a857ccecc86c791e1b22529) Scope embedded-tag recall to plausible local authors | Open. Author scoping before the 20-edition limit needs coverage for migrated author identities, name variants and the fork's scoped format selection. |
+| [d0f47849](https://github.com/Chaptarr/chaptarr/commit/d0f478496b7a900bfd5f5bfb8a6d1ee602112f95) Spend author credit on the matching owner's candidates | Open with the author-scoped query. Per-author evidence changes the staged SQLite and PostgreSQL search contracts. |
+| [a7a381e2](https://github.com/Chaptarr/chaptarr/commit/a7a381e2aa92d6e20284b864c6ff3621a4ef5a51) Preserve local tag contradictions in V5 recovery | Open. The fork also has direct metadata search and Bookshelf-compatible paths. Reuse the contradiction across those paths only after exercising grouped files, constrained author recovery and explicit path fallback. |
+| [e411ad00](https://github.com/Chaptarr/chaptarr/commit/e411ad006de6719da8087541f804af4fbd158daa) Match the credited persona rather than stored pseudonyms | Excluded as written. Disabling all stored aliases would also discard known valid aliases used in migrated libraries. A port needs provider-scoped proof of which names refer to the same persona. |
+| [850a8975](https://github.com/Chaptarr/chaptarr/commit/850a8975193fd069a094b7c14c8c6c0c523fa42e) Trace candidate decisions | Open. The upstream proof/rank lines depend on upstream candidate stages. Adapt diagnostics after mapping those stages to the fork's proof rules and diagnostic redaction. |
+| [7f465bff](https://github.com/Chaptarr/chaptarr/commit/7f465bffc71817f8ffac8a97f552df87295fda13) Expand embedded tag extraction | Open. This replaces the EPUB and Kindle readers and broadens metadata extraction in [upstream issue #376](https://github.com/Chaptarr/chaptarr/issues/376), with [@jordanfelle](https://github.com/jordanfelle) as co-author. A port needs current format, bounded-read, tag privacy and Bookshelf display fixtures. Its forced reread behavior was superseded upstream by the versioned reader cache. |
+| [62cc212e](https://github.com/Chaptarr/chaptarr/commit/62cc212e6f5d2d02ac9cd74984ffb6b57c3e1e08) Feed ISBN and ASIN candidates through ordinary matching | Open. Preserve native provider and edition identities, avoid cross-work aliasing, and qualify ISBN indexes under a native migration number. Upstream grouped rules were parked by 539ac172. |
+| [400b09b7](https://github.com/Chaptarr/chaptarr/commit/400b09b7772b523e5b68dca328a2aa8345c43cf7) Rank exact release date and release year | Open. Replacing proximity ranking changes the fork's tested native edition preferences and should be evaluated alongside native format preferences and migrated edition pinning. |
+| [18065e6d](https://github.com/Chaptarr/chaptarr/commit/18065e6d2ed72cc739eca0dd08fc4adda63211f0) Verify audiobook date ranking | Open with exact date ranking. The test depends on upstream ranking weights between date, narrator and duration. |
+| [5972b8e9](https://github.com/Chaptarr/chaptarr/commit/5972b8e96ce8612e6a0849d9585865be84ab34e9) Reject missing provider prefixes and remove legacy lookup | Open. The fork rejects bare numeric author IDs and has additional provider routes. Rejecting all remaining legacy strings and deleting the old route need migrated and legacy client coverage so previously stored author identities still resolve. |
+| [d740c2f7](https://github.com/Chaptarr/chaptarr/commit/d740c2f772423ccea530bf33a20219292c978215) Re-fetch Add New author cards on each search | Open. The fork supports separate metadata providers and direct requests. Retain local caching until request volumes and transient-failure behavior are measured against those providers. |
+| [7b7f7a3b](https://github.com/Chaptarr/chaptarr/commit/7b7f7a3b17b945370c4bd5ea24242f2ce0661f58) Key saved tags on reader version and file identity | Open. The fork already validates file stats and uses a separate file tag cache. A reader-version change should be applied to that cache and exercised after external and in-app tag writes. |
+| [539ac172](https://github.com/Chaptarr/chaptarr/commit/539ac172d9ab5224d22c02aa7363936a44df7064) Park split-file ISBN checks | Excluded. It disables code introduced by 62cc212e that the fork did not take. |
+| [35445a54](https://github.com/Chaptarr/chaptarr/commit/35445a54fb40ad369f1bfe248292f8e20b53218f) Mark the parked ISBN fixture explicit | Excluded. The parked upstream test is absent from the fork. |
+
+Upstream migration 132 has a PostgreSQL ISBN-index change and a cache-only uniqueness change. The fork had already shipped cache uniqueness. Its upstream SQLite restore support remains qualified through migration 131 until a revision-132 source database is replayed.

@@ -72,6 +72,32 @@ namespace Chaptarr.Core.Test.MediaFiles
         }
 
         [Test]
+        public void match_attempt_updates_preserve_a_concurrently_linked_edition()
+        {
+            WithRepository((repository, connectionString) =>
+            {
+                var searchedAt = new DateTime(2026, 1, 4, 5, 6, 7, DateTimeKind.Utc);
+                var file = repository.Insert(NewFile("/library/unmapped.epub"));
+                using var connection = new SqliteConnection(connectionString);
+                connection.Execute("UPDATE \"BookFiles\" SET \"EditionId\" = 42 WHERE \"Id\" = @Id;", new { file.Id });
+
+                file.LastMatchAttempt = searchedAt;
+                file.LastRemoteSearchTime = searchedAt;
+                file.MatchDetails = "NO_MATCH";
+                new MediaFileService(repository, null, null, null).UpdateMatchAttempts(new List<BookFile> { file });
+
+                var persisted = connection.QuerySingle<BookFile>("""
+                    SELECT "EditionId", "LastMatchAttempt", "LastRemoteSearchTime", "MatchDetails"
+                    FROM "BookFiles" WHERE "Id" = @Id;
+                    """, new { file.Id });
+                Assert.That(persisted.EditionId, Is.EqualTo(42));
+                Assert.That(persisted.LastMatchAttempt, Is.EqualTo(searchedAt));
+                Assert.That(persisted.LastRemoteSearchTime, Is.EqualTo(searchedAt));
+                Assert.That(persisted.MatchDetails, Is.EqualTo("NO_MATCH"));
+            });
+        }
+
+        [Test]
         public void insert_many_ignore_duplicate_paths_should_persist_remote_search_time()
         {
             WithRepository((repository, connectionString) =>

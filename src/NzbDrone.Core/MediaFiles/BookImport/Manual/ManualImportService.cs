@@ -794,12 +794,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Manual
                 catch (Exception ex)
                 {
                     _logger.Debug(ex, "Failed to read grouped manual-import evidence for '{0}'", actualPath);
-                    allTags = new Dictionary<string, List<string>>();
+                    allTags = null;
                     durationSeconds = null;
                 }
 
-                allTags ??= new Dictionary<string, List<string>>();
-                var copiedTags = allTags.ToDictionary(
+                var copiedTags = allTags?.ToDictionary(
                     pair => pair.Key,
                     pair => pair.Value?.ToList() ?? new List<string>(),
                     StringComparer.OrdinalIgnoreCase);
@@ -810,13 +809,13 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Manual
                     ActualPath = actualPath,
                     MediaType = mediaType,
                     RootFolder = _rootFolderService.GetBestRootFolder(actualPath),
-                    RawTags = new RawFileTags { AllTags = copiedTags },
+                    RawTags = copiedTags == null ? null : new RawFileTags { AllTags = copiedTags },
                     Discovered = new DiscoveredFileWithMetadata
                     {
                         Path = actualPath,
                         Size = fileInfo.Length,
                         Modified = fileInfo.LastWriteTimeUtc,
-                        AllTags = copiedTags,
+                        AllTags = copiedTags ?? new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase),
                         Quality = requested.Quality,
                         DurationSeconds = durationSeconds
                     }

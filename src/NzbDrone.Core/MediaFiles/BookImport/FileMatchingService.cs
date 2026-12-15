@@ -11687,9 +11687,14 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     }
                 }
 
-                // Fallback: scan all values.
+                // Apply the same exclusions used by the native matcher and recovery payload.
                 foreach (var kv in tags)
                 {
+                    if (TagExclusionPolicy.IsExcludedFromMatching(kv.Key))
+                    {
+                        continue;
+                    }
+
                     var y = TryExtract(kv.Value);
                     if (y.HasValue) return y;
                 }

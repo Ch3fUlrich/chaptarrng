@@ -35,6 +35,7 @@ namespace Chaptarr.Core.Test.MediaFiles
             public List<string> Events { get; set; }
             public int SingleUpdateCalls { get; private set; }
             public int BatchUpdateCalls { get; private set; }
+            public int MatchAttemptUpdateCalls { get; private set; }
 
             public BookFile Add(BookFile bookFile) => throw new NotImplementedException();
             public void AddMany(List<BookFile> bookFiles) => throw new NotImplementedException();
@@ -50,6 +51,12 @@ namespace Chaptarr.Core.Test.MediaFiles
                 BatchUpdateCalls++;
                 Events?.Add($"update-batch:{bookFiles?.Count ?? 0}");
                 Updated.AddRange(bookFiles ?? new List<BookFile>());
+            }
+
+            public void UpdateMatchAttempts(List<BookFile> bookFiles)
+            {
+                MatchAttemptUpdateCalls++;
+                Updated.AddRange(bookFiles);
             }
 
             public void Delete(BookFile bookFile, DeleteMediaFileReason reason) => throw new NotImplementedException();
@@ -468,7 +475,9 @@ namespace Chaptarr.Core.Test.MediaFiles
             Assert.That(file.EditionId, Is.EqualTo(0));
             Assert.That(file.MatchDetails, Is.EqualTo("FILE_MISSING_AT_APPLY"));
             Assert.That(file.LastMatchAttempt, Is.Not.Null);
-            Assert.That(context.Media.SingleUpdateCalls, Is.EqualTo(1));
+            Assert.That(context.Media.SingleUpdateCalls, Is.Zero);
+            Assert.That(context.Media.BatchUpdateCalls, Is.Zero);
+            Assert.That(context.Media.MatchAttemptUpdateCalls, Is.EqualTo(1));
         }
 
         [Test]

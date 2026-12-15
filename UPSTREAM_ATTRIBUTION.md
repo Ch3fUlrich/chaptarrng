@@ -8,7 +8,11 @@ The linked people contributed reports, suggestions, discussions, or code to the 
 
 The [review through upstream commit 0267bfc7](docs/maintainers/UPSTREAM_DEVELOP_0267BFC7_REVIEW.md) lists the source commits and their authors, including open, partial, and excluded work.
 
+The [review through upstream commit 35445a54](docs/maintainers/UPSTREAM_DEVELOP_35445A54_REVIEW.md) records the next 18 commits, including the matching rework that remains open.
+
 ## Additional shipped adaptations
+
+- Exclude library and edit timestamps from edition matching, retain saved tags after a failed grouped manual import read, and limit Retry Match writes to match status. [@robertlordhood](https://github.com/robertlordhood) contributed the [timestamp filter](https://github.com/Chaptarr/chaptarr/commit/a38c87a592e3a44e09708c554165981158d2dd3c), [tag preservation](https://github.com/Chaptarr/chaptarr/commit/03740d3e0b962c7e416da2c977ddb4703483a95e), and [retry write changes](https://github.com/Chaptarr/chaptarr/commit/a0ae2109520098eb09f06f8a4665766244de46ad) to upstream Chaptarr. ChaptarrNG independently adapted them for its matching and remote-search tracking.
 
 - Restore a selected author photo from the original or largest verified local rendition when available. [@robertlordhood](https://github.com/robertlordhood) contributed the [cached photo recovery](https://github.com/Chaptarr/chaptarr/commit/8df1e8033024e02b5b8496337415893a801edd37) to upstream Chaptarr. ChaptarrNG independently adapted it while preserving its regular cover rendering and cache policy.
 - Check the full forwarded address chain before applying the local login exemption. [@robertlordhood](https://github.com/robertlordhood) contributed the [forwarded address check](https://github.com/Chaptarr/chaptarr/commit/c93697ef54de52d228526a9b9efef40567cffdaf) to upstream Chaptarr. ChaptarrNG independently integrated it with its existing trusted proxy and authentication settings.

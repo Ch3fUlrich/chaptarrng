@@ -739,7 +739,7 @@ namespace NzbDrone.Core.MediaFiles.Commands
 
             if (updated.Any())
             {
-                _mediaFileService.Update(updated);
+                _mediaFileService.UpdateMatchAttempts(updated);
             }
         }
 
@@ -755,7 +755,7 @@ namespace NzbDrone.Core.MediaFiles.Commands
 
                 bookFile.LastMatchAttempt = DateTime.UtcNow;
                 bookFile.MatchDetails = reasonCode;
-                _mediaFileService.Update(bookFile);
+                _mediaFileService.UpdateMatchAttempts(new List<BookFile> { bookFile });
             }
             catch (Exception ex)
             {
@@ -864,7 +864,7 @@ namespace NzbDrone.Core.MediaFiles.Commands
 
             if (updatedFiles.Any())
             {
-                _mediaFileService.Update(updatedFiles
+                _mediaFileService.UpdateMatchAttempts(updatedFiles
                     .GroupBy(file => file.Id)
                     .Select(group => group.First())
                     .ToList());

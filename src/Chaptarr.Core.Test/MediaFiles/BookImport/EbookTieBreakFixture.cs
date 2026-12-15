@@ -143,8 +143,12 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
             Assert.That(match.EditionId, Is.EqualTo(2));
         }
 
-        [Test]
-        public void should_prefer_closest_year_when_publisher_is_unknown()
+        [TestCase("YEAR", 2)]
+        [TestCase("calibre:timestamp", 1)]
+        [TestCase("XMP:calibre:timestamp", 1)]
+        [TestCase("dcterms:modified", 1)]
+        [TestCase("date_modification", 1)]
+        public void should_use_publication_year_and_ignore_library_or_edit_timestamps(string tag, int expectedEditionId)
         {
             var candidates = new List<EditionFtsMatch>
             {
@@ -160,14 +164,14 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
                 AllTags = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
                 {
                     { "TITLE", new List<string> { "Some Book" } },
-                    { "YEAR", new List<string> { "2020" } }
+                    { tag, new List<string> { "2020" } }
                 }
             };
 
             var match = sut.HolyGrailMatchFile(file, BookMediaType.Ebook, restrictToAuthorId: 25);
 
             Assert.That(match, Is.Not.Null);
-            Assert.That(match.EditionId, Is.EqualTo(2));
+            Assert.That(match.EditionId, Is.EqualTo(expectedEditionId));
         }
 
         [Test]

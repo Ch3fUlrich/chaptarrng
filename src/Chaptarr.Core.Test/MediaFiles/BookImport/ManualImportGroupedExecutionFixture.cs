@@ -99,6 +99,7 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
         private class MetadataTagServiceProxy : DispatchProxy
         {
             public int Reads { get; private set; }
+            public bool FailFirstTrack { get; set; }
 
             protected override object Invoke(MethodInfo targetMethod, object[] args)
             {
@@ -107,6 +108,11 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
                 {
                     Reads++;
                     var number = int.Parse(System.IO.Path.GetFileNameWithoutExtension(file.FullName).Split('-').Last());
+                    if (FailFirstTrack && number == 1)
+                    {
+                        throw new InvalidOperationException("Cannot read the first track's tags");
+                    }
+
                     var duration = number <= 336 ? 133 : 132;
                     return (new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
                     {
@@ -293,8 +299,9 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
             }
         }
 
-        [Test]
-        public void execution_should_match_a_437_track_provider_work_once_with_total_duration()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void execution_should_match_a_437_track_provider_work_once_with_total_duration(bool failFirstTrack)
         {
             var root = new RootFolder { Id = 1, Path = "/library" };
             var author = new Author
@@ -328,6 +335,7 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
             ((RootFolderServiceProxy)(object)rootFolders).Root = root;
             var rootSettings = DispatchProxy.Create<IRootFolderSettingsResolver, RootFolderSettingsProxy>();
             var tags = DispatchProxy.Create<IMetadataTagService, MetadataTagServiceProxy>();
+            ((MetadataTagServiceProxy)(object)tags).FailFirstTrack = failFirstTrack;
             var authors = DispatchProxy.Create<IAuthorService, AuthorServiceProxy>();
             ((AuthorServiceProxy)(object)authors).Author = author;
             var books = DispatchProxy.Create<IBookService, BookServiceProxy>();
@@ -386,14 +394,24 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
 
             Assert.Multiple(() =>
             {
-                Assert.That(((MetadataTagServiceProxy)(object)tags).Reads, Is.EqualTo(437));
+                Assert.That(((MetadataTagServiceProxy)(object)tags).Reads, Is.EqualTo(failFirstTrack ? 438 : 437));
                 Assert.That(matcher.GroupedCalls, Is.EqualTo(1));
                 Assert.That(matcher.HolyGrailCalls, Is.Zero);
                 Assert.That(((AuthorLibraryServiceProxy)(object)authorLibrary).MaterializeCalls, Is.Zero,
                     "an automatic server suggestion must never gain manual pin authority merely because it carries an edition ID");
-                Assert.That(matcher.ObservedDurationSeconds, Is.EqualTo(58020));
+                Assert.That(matcher.ObservedDurationSeconds, Is.EqualTo(failFirstTrack ? 57887 : 58020));
                 Assert.That(matcher.Context.HardAllowedBookIds, Is.EqualTo(new[] { book.Id }));
                 Assert.That(importer.Decisions, Has.Count.EqualTo(437));
+                var firstTrack = importer.Decisions.Single(decision => decision.Item.Path.EndsWith("/chapter-1.mp3", StringComparison.Ordinal));
+                if (failFirstTrack)
+                {
+                    Assert.That(firstTrack.Item.RawTags, Is.Null, "a failed read must leave saved tags intact when the file is relinked");
+                }
+                else
+                {
+                    Assert.That(firstTrack.Item.RawTags.AllTags, Contains.Key("TITLE"));
+                }
+
                 Assert.That(importer.Decisions, Has.All.Matches<ImportDecision<LocalBook>>(decision =>
                     decision.Item.Book?.Id == book.Id &&
                     decision.Item.Edition?.Id == edition.Id &&
