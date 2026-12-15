@@ -195,6 +195,8 @@ if [[ "$rid" == win-* ]]; then
   staged_archive="$work/${asset}.zip"
   python3 - "$bundle" "$staged_archive" "$rid" <<'PY'
 import pathlib
+import shutil
+import subprocess
 import sys
 import zipfile
 
@@ -212,6 +214,24 @@ if rid == "win-x64":
     # Both Chocolatey packages download this ZIP. Leave room below the scanner limit.
     budget = 190_000_000
     size = archive.stat().st_size
+    if size > budget:
+        seven_zip = shutil.which("7z") or shutil.which("7zz")
+        if seven_zip:
+            print(f"{archive.name} is {size:,} bytes. Retrying with stronger ZIP Deflate compression.", flush=True)
+            compressed = archive.with_suffix(".recompressed.zip")
+            subprocess.run(
+                [seven_zip, "a", "-tzip", "-mm=Deflate", "-mx=9", "-mfb=258", "-mpass=5",
+                 "-mcu=on", "-ssc-", "-xr!*.pdb", str(compressed), "."],
+                cwd=root,
+                check=True,
+            )
+            with zipfile.ZipFile(archive) as original, zipfile.ZipFile(compressed) as candidate:
+                original_files = {entry.filename: (entry.file_size, entry.CRC) for entry in original.infolist() if not entry.is_dir()}
+                candidate_files = {entry.filename: (entry.file_size, entry.CRC) for entry in candidate.infolist() if not entry.is_dir()}
+                if candidate_files != original_files:
+                    raise SystemExit("Recompressed Windows ZIP payload differs from the original.")
+            compressed.replace(archive)
+            size = archive.stat().st_size
     if size > budget:
         raise SystemExit(f"{archive.name} is {size:,} bytes, above the Chocolatey budget of {budget:,} bytes.")
 PY

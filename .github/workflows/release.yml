@@ -35,7 +35,7 @@ on:
           - macos-15-intel
           - macos-26-intel
       runtime_packs_run_id:
-        description: Optional successful trusted standalone validation run with unchanged runtime-pack inputs
+        description: Optional trusted validation or release run that built matching runtime packs
         required: false
         default: ''
         type: string

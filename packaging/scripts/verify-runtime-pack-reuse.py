@@ -40,6 +40,7 @@ def verify_runtime_pack_reuse(run_id, output, repository):
     run = api(repository, f'actions/runs/{run_id}')
     trusted_producers = {
         '.github/workflows/standalone-asset-validation.yml': 'Build Linux x86 and FreeBSD runtime packs',
+        '.github/workflows/release.yml': 'Build Linux x86 and FreeBSD .NET 11 runtime packs',
     }
     if not (
         run['head_repository']['full_name'] == repository
@@ -47,11 +48,28 @@ def verify_runtime_pack_reuse(run_id, output, repository):
         and run['head_branch'] == 'main'
         and run['path'] in trusted_producers
     ):
-        raise SystemExit('Runtime pack source must be this repository\'s trusted main standalone validation workflow')
+        raise SystemExit('Runtime pack source must be a trusted workflow dispatched on this repository\'s main branch')
     jobs = api(repository, f'actions/runs/{run_id}/jobs?per_page=100')['jobs']
     producer = [job for job in jobs if job['name'] == trusted_producers[run['path']]]
     if len(producer) != 1 or producer[0]['conclusion'] != 'success':
         raise SystemExit('The source runtime pack producer did not complete successfully')
+
+    if run['path'] == '.github/workflows/release.yml':
+        release = re.fullmatch(r'action:publish:pool:public:tag:(v[0-9]+\.[0-9]+\.[0-9]+)', run['display_title'])
+        if not release:
+            raise SystemExit('Release pack source must be a public publish run with an explicit stable tag')
+        tag = api(repository, f'git/ref/tags/{release[1]}')['object']
+        while tag['type'] == 'tag':
+            tag = api(repository, f'git/tags/{tag["sha"]}')['object']
+        if tag['type'] != 'commit' or tag['sha'] != run['head_sha']:
+            raise SystemExit('Release pack tag must point to the original workflow commit')
+        steps = {step['name']: step['conclusion'] for step in producer[0]['steps']}
+        if (
+            'ubuntu-24.04' not in producer[0]['labels']
+            or steps.get('Verify checked-out release source') != 'success'
+            or steps.get('Build pinned extra-platform runtime packs') != 'success'
+        ):
+            raise SystemExit('The release job must have built its packs on the public runner from verified source')
 
     producer_inputs = {}
     current_inputs = {}
