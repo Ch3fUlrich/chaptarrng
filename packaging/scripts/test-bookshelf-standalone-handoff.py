@@ -23,6 +23,8 @@ import termios
 import time
 from pathlib import Path, PurePosixPath
 
+from standalone_handoff_schema import expected_candidate_schema
+
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parent
@@ -501,12 +503,13 @@ def assert_source_database(database: Path, expected_hash: str, label: str) -> No
     require(details["version"] == 158, f"{label}: expected BookshelfNG schema 158, found {details['version']}")
 
 
-def verify_target_database(data_dir: Path, source_hash: str, label: str) -> None:
+def verify_target_database(data_dir: Path, source_hash: str, label: str, expected_schema: int) -> None:
     database = data_dir / "readarr.db"
     details = database_details(database)
     require(details["integrity"] == "ok", f"{label}: target SQLite integrity failed")
     require(details["foreign_key_violations"] == 0, f"{label}: target has foreign-key violations")
-    require(details["version"] == 126, f"{label}: expected ChaptarrNG schema 126, found {details['version']}")
+    require(details["version"] == expected_schema,
+            f"{label}: expected ChaptarrNG schema {expected_schema}, found {details['version']}")
     require(details["authors"] > 0 and details["books"] > 0 and details["editions"] > 0,
             f"{label}: populated author/book/edition data was not preserved")
     backups = list(data_dir.glob("readarr.db.bookshelfng-backup-*.db"))
@@ -518,12 +521,12 @@ def verify_target_database(data_dir: Path, source_hash: str, label: str) -> None
     print(f"{label}: migrated database checks passed: {details}", flush=True)
 
 
-def verify_candidate_backup(data_dir: Path) -> None:
+def verify_candidate_backup(data_dir: Path, expected_schema: int) -> None:
     targets = list(data_dir.glob("readarr.db.chaptarrng-backup-*.db"))
     require(bool(targets), "forced rollback did not retain the failed ChaptarrNG target database")
     details = database_details(targets[-1])
-    require(details["version"] == 126 and details["integrity"] == "ok",
-            "forced rollback's retained target database is not a valid migrated database")
+    require(details["version"] == expected_schema and details["integrity"] == "ok",
+            f"forced rollback's retained target database is not a valid schema-{expected_schema} database: {details}")
 
 
 def run_no_case(predecessor: Path, launcher: Path, work: Path, base_env: dict[str, str],
@@ -594,7 +597,8 @@ def run_headless_manual_case(predecessor: Path, launcher: Path, work: Path, base
 
 
 def run_yes_case(predecessor: Path, launcher: Path, work: Path, base_env: dict[str, str],
-                 source_auxiliary: bool = False, exclude_legacy_x86_mam_indexer: bool = False) -> None:
+                 expected_schema: int, source_auxiliary: bool = False,
+                 exclude_legacy_x86_mam_indexer: bool = False) -> None:
     data_dir = work / "yes-choice-data"
     create_source_data(data_dir, source_auxiliary, exclude_legacy_x86_mam_indexer)
     old = start_predecessor(predecessor, data_dir, work / "yes-predecessor.log")
@@ -610,7 +614,7 @@ def run_yes_case(predecessor: Path, launcher: Path, work: Path, base_env: dict[s
     process, master, log = start_candidate_interactive(launcher, data_dir, work / "yes-choice.tty.log", env)
     answer_prompt(process, master, log, b"y")
     wait_candidate_healthy(process, master, log, data_dir)
-    verify_target_database(data_dir, source_hash, "Yes choice")
+    verify_target_database(data_dir, source_hash, "Yes choice", expected_schema)
     stop_candidate(process, master, log)
     require((data_dir / ".chaptarrng-bookshelfng-desktop-handoff").read_text().strip() == "healthy",
             "healthy state was not retained after stopping the candidate")
@@ -621,7 +625,7 @@ def run_yes_case(predecessor: Path, launcher: Path, work: Path, base_env: dict[s
 
 
 def run_rollback_case(predecessor: Path, launcher: Path, work: Path, base_env: dict[str, str],
-                      source_auxiliary: bool = False,
+                      expected_schema: int, source_auxiliary: bool = False,
                       exclude_legacy_x86_mam_indexer: bool = False) -> None:
     data_dir = work / "rollback-data"
     create_source_data(data_dir, source_auxiliary, exclude_legacy_x86_mam_indexer)
@@ -654,7 +658,7 @@ def run_rollback_case(predecessor: Path, launcher: Path, work: Path, base_env: d
     require(state_file.read_text(encoding="utf-8").strip() == "rolled-back",
             "forced health failure did not record rolled-back")
     assert_source_database(data_dir / "readarr.db", source_hash, "forced rollback")
-    verify_candidate_backup(data_dir)
+    verify_candidate_backup(data_dir, expected_schema)
     require(not http_ready(), "failed ChaptarrNG candidate remained available after rollback")
     old = start_predecessor(predecessor, data_dir, work / "rollback-predecessor-restart.log")
     stop_process(old, "BookshelfNG after forced rollback")
@@ -671,7 +675,7 @@ def elf_identity(path: Path) -> tuple[int, int] | None:
 
 def save_evidence(work: Path, output: Path, predecessor: Path, candidate: Path,
                   revision: str | None, runtime_id: str | None, executable_elf_identity: tuple[int, int] | None,
-                  cases: list[str], success: bool, source_auxiliary: bool = False,
+                  cases: list[str], success: bool, expected_schema: int, source_auxiliary: bool = False,
                   excluded_legacy_x86_mam_indexer: bool = False) -> None:
     output = output.resolve()
     require(not output.exists(), f"Evidence destination already exists: {output}")
@@ -694,6 +698,7 @@ def save_evidence(work: Path, output: Path, predecessor: Path, candidate: Path,
         retained.append(relative.as_posix())
     (output / "result.json").write_text(json.dumps({
         "candidateRevision": revision,
+        "expectedCandidateSchema": expected_schema,
         "candidateArchiveSha256": sha256(candidate),
         "predecessorArchiveSha256": sha256(predecessor),
         "platform": platform.system(),
@@ -726,6 +731,7 @@ def main() -> int:
     if args.output:
         require(not args.output.exists(), f"Evidence destination already exists: {args.output}")
 
+    expected_schema = expected_candidate_schema(REPO)
     temp_root = Path(os.environ.get("TMPDIR", tempfile.gettempdir()))
     temp_root.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="bookshelfng-standalone-handoff-", dir=temp_root))
@@ -766,10 +772,10 @@ def main() -> int:
                                  args.preinitialized_source_auxiliary_databases,
                                  args.exclude_legacy_x86_mam_indexer)
         cases.append("headless Manual")
-        run_yes_case(predecessor, launcher, work, base_env, args.preinitialized_source_auxiliary_databases,
+        run_yes_case(predecessor, launcher, work, base_env, expected_schema, args.preinitialized_source_auxiliary_databases,
                      args.exclude_legacy_x86_mam_indexer)
         cases.append("Yes, health and retained source backup")
-        run_rollback_case(predecessor, launcher, work, base_env, args.preinitialized_source_auxiliary_databases,
+        run_rollback_case(predecessor, launcher, work, base_env, expected_schema, args.preinitialized_source_auxiliary_databases,
                           args.exclude_legacy_x86_mam_indexer)
         cases.append("failed health rollback and restored predecessor health")
         success = True
@@ -786,7 +792,7 @@ def main() -> int:
                 print(f"Could not stop a test process cleanly: {error}", file=sys.stderr, flush=True)
         if args.output:
             save_evidence(work, args.output, args.predecessor_archive, args.candidate_archive,
-                          args.candidate_revision, args.runtime_id, executable_elf_identity, cases, success,
+                          args.candidate_revision, args.runtime_id, executable_elf_identity, cases, success, expected_schema,
                           args.preinitialized_source_auxiliary_databases,
                           args.exclude_legacy_x86_mam_indexer)
         if success:

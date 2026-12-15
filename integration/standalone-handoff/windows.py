@@ -17,6 +17,9 @@ import time
 import zipfile
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / 'packaging/scripts'))
+from standalone_handoff_schema import expected_candidate_schema
+
 RUNNING = []
 
 
@@ -77,7 +80,8 @@ def database_check(path, version):
     with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True)) as connection, connection:
         require(connection.execute('PRAGMA integrity_check').fetchall() == [('ok',)], 'Database integrity failure')
         require(not connection.execute('PRAGMA foreign_key_check').fetchall(), 'Foreign-key violations')
-        require(connection.execute('SELECT MAX(Version) FROM VersionInfo').fetchone()[0] == version, 'Unexpected schema version')
+        actual = connection.execute('SELECT MAX(Version) FROM VersionInfo').fetchone()[0]
+        require(actual == version, f'{path.name}: expected schema {version}, found {actual}')
         return connection.execute('SELECT Id,Path,Size,Part FROM BookFiles ORDER BY Id').fetchall()
 
 
@@ -142,10 +146,12 @@ def main():
     args = parser.parse_args()
     require(os.name == 'nt', 'Windows native acceptance must run on Windows')
     require(os.environ.get('HARDCOVER', '').lower() in {'true', 'false'}, 'Choose an explicit source provider mode before the rehearsal')
+    expected_schema = expected_candidate_schema(REPO)
     root = args.output.resolve()
     require(not root.exists(), 'Refuse to reuse an earlier acceptance directory')
     root.mkdir(parents=True)
     result = {'runtimeId': args.runtime_id, 'candidateRevision': args.candidate_revision,
+              'expectedCandidateSchema': expected_schema,
               'sourceHardcoverMode': os.environ['HARDCOVER'],
               'predecessorArchiveSha256': digest(args.predecessor), 'candidateArchiveSha256': digest(args.candidate),
               'cases': [], 'success': False}
@@ -186,7 +192,7 @@ def main():
         result['cases'].append('readonly preview, manual defer and healthy predecessor')
         print('Preview/defer preserved the source; predecessor health passed.', flush=True)
         utility(new, data, 'migrate', ['-migrate-bookshelf', '-confirm-bookshelf-service-stopped'], root)
-        require(database_check(data / 'readarr.db', 126) == files, 'File identity, Unicode paths, 64-bit sizes or parts changed')
+        require(database_check(data / 'readarr.db', expected_schema) == files, 'File identity, Unicode paths, 64-bit sizes or parts changed')
         backups = list(data.glob('readarr.db.bookshelfng-backup-*.db'))
         matching_backups = [backup for backup in backups if database_hash(backup) == before]
         require(matching_backups, 'Identical source backup was not retained')
@@ -214,7 +220,7 @@ def main():
         require(database_check(data / 'readarr.db', 158) == files and database_hash(data / 'readarr.db') == before,
                 'Explicit rollback did not restore the source database exactly')
         targets = list(data.glob('readarr.db.chaptarrng-backup-*.db'))
-        require(targets and database_check(targets[-1], 126) == files, 'Failed target was not retained')
+        require(targets and database_check(targets[-1], expected_schema) == files, 'Failed target was not retained')
         process = start(old, data, root / 'restored-predecessor.log')
         wait_healthy(process)
         stop(process)
