@@ -187,7 +187,8 @@ namespace NzbDrone.Host
 
                             var utilityFactory = new DryIocServiceProviderFactory(
                                 new Container(rules => rules.WithNzbDroneRules()));
-                            using var utilityContainer = utilityFactory.CreateBuilder(utilityServices);
+                            using var utilityBuilder = utilityFactory.CreateBuilder(utilityServices);
+                            var utilityContainer = utilityBuilder.Container;
                             utilityContainer.AutoAddServices(Bootstrap.ASSEMBLIES)
                                 .RegisterHttpClients()
                                 .AddIndexerProxyProvider()
@@ -204,7 +205,7 @@ namespace NzbDrone.Host
                             RegisterUpdatePackageProviders(utilityContainer);
                             RegisterEventAggregator(utilityContainer);
 
-                            var utilityProvider = utilityFactory.CreateServiceProvider(utilityContainer);
+                            var utilityProvider = utilityFactory.CreateServiceProvider(utilityBuilder);
                             utilityProvider.GetRequiredService<IUtilityModeRouter>().Route(appMode);
 
                             break;
@@ -299,8 +300,9 @@ namespace NzbDrone.Host
                 // Resolve packaged application files independently of the process working directory.
                 .UseContentRoot(AppContext.BaseDirectory)
                 .UseServiceProviderFactory(new DryIocServiceProviderFactory(new Container(rules => rules.WithNzbDroneRules())))
-                .ConfigureContainer<IContainer>(c =>
+                .ConfigureContainer<DryIocServiceProvider>(provider =>
                 {
+                    var c = provider.Container;
                     c.AutoAddServices(Bootstrap.ASSEMBLIES, GetDiagnosticsPluginPaths(context))
                         .RegisterHttpClients()
                         .AddIndexerProxyProvider()

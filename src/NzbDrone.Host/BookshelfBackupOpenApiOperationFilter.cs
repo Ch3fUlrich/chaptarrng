@@ -56,7 +56,7 @@ namespace NzbDrone.Host
                 Required = true,
                 Content = operation.RequestBody.Content?.ToDictionary(
                     content => content.Key,
-                    content => new OpenApiMediaType
+                    content => (IOpenApiMediaType)new OpenApiMediaType
                     {
                         Schema = content.Value.Schema == null ? null : new OpenApiSchema
                         {
@@ -72,13 +72,11 @@ namespace NzbDrone.Host
                 .FirstOrDefault(content => string.Equals(content.Key, "multipart/form-data", StringComparison.OrdinalIgnoreCase))
                 .Value;
 
-            if (formContent?.Schema != null)
+            if (formContent?.Schema is OpenApiSchema formSchema)
             {
-                var formSchema = (OpenApiSchema)formContent.Schema;
                 var requiredProperties = new HashSet<string>(formSchema.Required ?? new HashSet<string>());
                 requiredProperties.Add("restore");
                 formSchema.Required = requiredProperties;
-                formContent.Schema = formSchema;
             }
 
             operation.RequestBody = requestBody;

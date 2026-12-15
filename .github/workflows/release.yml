@@ -187,13 +187,13 @@ jobs:
     - uses: ./.github/actions/setup-github-cli
 
     - name: Setup Node.js
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 26.13.1
         package-manager-cache: false
 
     - name: Install git-cliff
-      uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+      uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
       with:
         tool: git-cliff
 
@@ -407,7 +407,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-github-cli
       - name: Create scoped bridge-repository token
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app-token
         with:
           app-id: ${{ vars.CHAPTARRNG_AUTOMATION_APP_ID }}
@@ -463,7 +463,7 @@ jobs:
         dotnet-version: |
           11.0.101
 
-    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       if: inputs.runtime_packs_run_id == ''
       with:
         node-version: 26.13.1
@@ -541,14 +541,14 @@ jobs:
         EXPECTED_RELEASE_SHA: ${{ needs.release.outputs.sha }}
       run: bash packaging/scripts/verify-release-source-sha.sh
 
-    - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version: 1.27.4
         check-latest: false
         cache: false
 
     - name: Setup Node.js
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 26.13.1
         package-manager-cache: false
@@ -612,7 +612,7 @@ jobs:
 
     - name: Attest standalone release artifacts
       id: attest
-      uses: actions/attest@badbb428b0055a04f53d6ce00bda98cf1c04e56e
+      uses: actions/attest@883316c9a633211613c50ae9d2fc9d0aadbc7fb6
       with:
         subject-path: ${{ runner.temp }}/release-assets/*
         predicate-type: https://github.com/snapetech-org/chaptarrng/release/v1
@@ -1359,7 +1359,7 @@ jobs:
       run: bash packaging/scripts/verify-release-source-sha.sh
 
     - name: Setup Node.js
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 26.13.1
         package-manager-cache: false

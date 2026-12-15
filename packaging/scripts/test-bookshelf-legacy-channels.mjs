@@ -881,7 +881,7 @@ test('interactive package migration choices default to No before conversion', ()
     'installed health checks wait for HTTP before opening the first-start migrated database');
   assert.doesNotMatch(bootstrap, /ConfigureContainer<IContainer>[\s\S]*?Resolve<UtilityModeRouter>/,
     'recovery utility startup does not resolve services while a host container is still being assembled');
-  assert.match(bootstrap, /var utilityServices = new ServiceCollection\(\)[\s\S]*?utilityFactory\.CreateBuilder\(utilityServices\)[\s\S]*?utilityFactory\.CreateServiceProvider\(utilityContainer\)[\s\S]*?GetRequiredService<IUtilityModeRouter>\(\)\.Route\(appMode\)/,
+  assert.match(bootstrap, /var utilityServices = new ServiceCollection\(\)[\s\S]*?utilityBuilder = utilityFactory\.CreateBuilder\(utilityServices\)[\s\S]*?utilityContainer = utilityBuilder\.Container[\s\S]*?utilityFactory\.CreateServiceProvider\(utilityBuilder\)[\s\S]*?GetRequiredService<IUtilityModeRouter>\(\)\.Route\(appMode\)/,
     'recovery utility services are populated before the utility router is resolved');
 });
 

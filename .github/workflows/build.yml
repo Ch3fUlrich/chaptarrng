@@ -127,7 +127,7 @@ jobs:
         fetch-depth: 0
 
     - name: Setup Node.js
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 26.13.1
         package-manager-cache: false
@@ -399,7 +399,7 @@ jobs:
         "$CHAPTARRNG_PYTHON" build-tools/version_guard.py commit-hygiene --compare-ref "$COMPARE_REF"
 
     - name: Setup Node.js
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 26.13.1
 
@@ -801,7 +801,7 @@ jobs:
     - name: Verify exact dispatched source
       run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
-    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 26.13.1
         package-manager-cache: false
@@ -1204,7 +1204,7 @@ jobs:
             output.write(f"base_sha={base_sha}\n")
             output.write(f"body_file={body_file}\n")
         PY
-    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
       with:
         node-version: 26.13.1
         package-manager-cache: false

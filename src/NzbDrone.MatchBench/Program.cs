@@ -4532,8 +4532,9 @@ ORDER BY e.BookId, e.Monitored DESC, e.Id;";
 
             return new HostBuilder()
                 .UseServiceProviderFactory(new DryIocServiceProviderFactory(new Container(rules => rules.WithNzbDroneRules())))
-                .ConfigureContainer<IContainer>(c =>
+                .ConfigureContainer<DryIocServiceProvider>(provider =>
                 {
+                    var c = provider.Container;
                     c.AutoAddServices(new List<string>
                         {
                             "Chaptarr.Host",

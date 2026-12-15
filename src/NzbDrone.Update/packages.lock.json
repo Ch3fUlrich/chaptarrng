@@ -4,17 +4,17 @@
     "net11.0": {
       "DryIoc.dll": {
         "type": "Direct",
-        "requested": "[5.4.3, )",
-        "resolved": "5.4.3",
-        "contentHash": "yhXOG3SOxeWYxBAWskNRDD8fzw5hriEawv4VN4WKaFHOuubiop4kxe2rkWTEyCnTgRVgxVUSQCDBBkZqwPm1iQ=="
+        "requested": "[6.0.1, )",
+        "resolved": "6.0.1",
+        "contentHash": "IBgoOX4Vhpb6u0EmOsuT+58urL+pVlyWjzLknBVYoNlTi+TVcQmeGZwOvE5XH8tDpKhy5bSaN/BmBiLvOPpL8w=="
       },
       "DryIoc.Microsoft.DependencyInjection": {
         "type": "Direct",
-        "requested": "[6.2.0, )",
-        "resolved": "6.2.0",
-        "contentHash": "vR0CUZ/H/1WamB9VDHyBg8nTxqGAU8/hJo4MdDQrwfdsm1E2d9HrJNDJo+V8gAg0GXpC1vgHv7JenpehT0iybw==",
+        "requested": "[8.0.0, )",
+        "resolved": "8.0.0",
+        "contentHash": "nYZ8cc8W/4T6oXzHpprwbsPsAvp/9zluDO+xwZVUf8Cs1jY1kcP2o8zRTqNxDSrzjiBmOuFrotuGsEHP6x1/fQ==",
         "dependencies": {
-          "DryIoc.dll": "5.4.0"
+          "DryIoc.dll": "6.0.0"
         }
       },
       "Microsoft.SourceLink.GitHub": {
@@ -270,7 +270,8 @@
       "chaptarr.common": {
         "type": "Project",
         "dependencies": {
-          "DryIoc.dll": "[5.4.3, )",
+          "DryIoc.Microsoft.DependencyInjection": "[8.0.0, )",
+          "DryIoc.dll": "[6.0.1, )",
           "IPAddressRange": "[6.3.0, )",
           "Microsoft.Data.Sqlite": "[11.0.1, )",
           "Microsoft.Extensions.Configuration": "[11.0.1, )",
@@ -278,10 +279,10 @@
           "Microsoft.Extensions.Hosting.WindowsServices": "[11.0.1, )",
           "Microsoft.SourceLink.GitHub": "[11.0.100, )",
           "NLog": "[6.2.2, )",
-          "NLog.Extensions.Logging": "[6.2.2, )",
+          "NLog.Extensions.Logging": "[6.3.0, )",
           "Newtonsoft.Json": "[13.0.4, )",
           "SQLitePCLRaw.bundle_e_sqlite3": "[3.0.5, )",
-          "Sentry": "[6.12.1, )",
+          "Sentry": "[6.13.0, )",
           "SharpZipLib": "[1.4.2, )",
           "System.Configuration.ConfigurationManager": "[11.0.1, )",
           "System.IO.Abstractions": "[22.3.0, )",
@@ -345,19 +346,19 @@
       },
       "NLog.Extensions.Logging": {
         "type": "CentralTransitive",
-        "requested": "[6.2.2, )",
-        "resolved": "6.2.2",
-        "contentHash": "Z5ctMnl27a2rEJIP6uiOnfVa7PqQ8KFlAG2JRS2B3paDeKFVPiaMPASADBW5JcSjoNlJNWi8iTSF0iXYbT2t/Q==",
+        "requested": "[6.3.0, )",
+        "resolved": "6.3.0",
+        "contentHash": "ZTgiFC5LrNp32CrgqfOf2CIQmfIVEh2/E2IknNu1c/AofW/Gi7J+rEpIa7yAJoH+BTb1RX13D3XZ4HB0LKzT5A==",
         "dependencies": {
-          "Microsoft.Extensions.Logging": "10.0.0",
+          "Microsoft.Extensions.Logging": "11.0.0",
           "NLog": "6.2.2"
         }
       },
       "Sentry": {
         "type": "CentralTransitive",
-        "requested": "[6.12.1, )",
-        "resolved": "6.12.1",
-        "contentHash": "yCHz3cLGZ3TVik3rLV6rp6SaqJ0Ai7PyIi2KdoHNGpZYWEkcX7kx13IV46mufAzPW7pqZZoKNoru0w0RpmkmrA=="
+        "requested": "[6.13.0, )",
+        "resolved": "6.13.0",
+        "contentHash": "TwgXw4BwBa6gYKJxTEBJWZ0y+MyBDTMzCq8ywYWUEzG9srNmKui4AMcz6vZ9BEsaZYVJxni0EIDHGho+PQXDVA=="
       },
       "SharpZipLib": {
         "type": "CentralTransitive",

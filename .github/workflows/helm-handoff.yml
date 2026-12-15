@@ -63,7 +63,7 @@ jobs:
           printf 'BookshelfNG chart source: expected=%s actual=%s\n' "$BOOKSHELFNG_CHART_SOURCE_SHA" "$actual"
           test "$actual" = "$BOOKSHELFNG_CHART_SOURCE_SHA"
 
-      - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: v3.20.0
 
@@ -81,7 +81,7 @@ jobs:
           sudo install -d -m 0755 -o "$(id -u)" -g "$(id -g)" /opt/hostedtoolcache
           test -w /opt/hostedtoolcache
 
-      - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
         with:
           ruby-version: "3.4"
 

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using DryIoc;
+using DryIoc.Microsoft.DependencyInjection;
 using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Common.Http;
 
@@ -11,7 +12,7 @@ namespace NzbDrone.Common.Composition.Extensions
     {
         public static Rules WithNzbDroneRules(this Rules rules)
         {
-            return rules.WithMicrosoftDependencyInjectionRules()
+            return DryIocAdapter.WithMicrosoftDependencyInjectionRules(rules)
                 .WithAutoConcreteTypeResolution()
                 .WithDefaultReuse(Reuse.Singleton);
         }
