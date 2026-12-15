@@ -55,10 +55,38 @@ class RuntimePackReuseTest(unittest.TestCase):
         self.assertEqual(result['sourceCommit'], 'source-sha')
         self.assertIn('packaging/scripts/dotnet-linux-x86.Dockerfile', result['producerInputBlobs'])
 
-    def test_rejects_release_workflow_run_as_unapproved_producer(self):
-        self.responses['actions/runs/123']['path'] = '.github/workflows/release.yml'
-        self.responses['actions/runs/123/jobs?per_page=100']['jobs'][0]['name'] = 'Build Linux x86 and FreeBSD .NET 11 runtime packs'
-        with self.assertRaisesRegex(SystemExit, 'trusted main'):
+    def release_producer(self):
+        self.responses['actions/runs/123'].update(
+            path='.github/workflows/release.yml',
+            display_title='action:publish:pool:public:tag:v0.9.1052',
+        )
+        self.responses['git/ref/tags/v0.9.1052'] = {'object': {'type': 'tag', 'sha': 'annotated-tag'}}
+        self.responses['git/tags/annotated-tag'] = {'object': {'type': 'commit', 'sha': 'source-sha'}}
+        job = self.responses['actions/runs/123/jobs?per_page=100']['jobs'][0]
+        job.update(
+            name='Build Linux x86 and FreeBSD .NET 11 runtime packs',
+            labels=['ubuntu-24.04'],
+            steps=[
+                {'name': 'Verify checked-out release source', 'conclusion': 'success'},
+                {'name': 'Build pinned extra-platform runtime packs', 'conclusion': 'success'},
+            ],
+        )
+        return job
+
+    def test_reuses_release_packs_built_from_the_workflow_commit(self):
+        self.release_producer()
+        self.assertEqual(self.run_verifier()['artifactId'], 42)
+
+    def test_rejects_release_packs_when_tag_and_workflow_commit_differ(self):
+        self.release_producer()
+        self.responses['git/tags/annotated-tag']['object']['sha'] = 'different-sha'
+        with self.assertRaisesRegex(SystemExit, 'original workflow commit'):
+            self.run_verifier()
+
+    def test_rejects_release_pack_producers_that_only_reused_packs(self):
+        job = self.release_producer()
+        job['steps'][1]['conclusion'] = 'skipped'
+        with self.assertRaisesRegex(SystemExit, 'built its packs'):
             self.run_verifier()
 
     def test_rejects_untrusted_or_different_workflow_sources(self):
@@ -67,7 +95,7 @@ class RuntimePackReuseTest(unittest.TestCase):
             with self.subTest(key=key):
                 self.responses = copy.deepcopy(original)
                 self.responses['actions/runs/123'][key] = value
-                with self.assertRaisesRegex(SystemExit, 'trusted main'):
+                with self.assertRaisesRegex(SystemExit, 'trusted workflow'):
                     self.run_verifier()
 
     def test_rejects_failed_producer_even_when_other_jobs_pass(self):
