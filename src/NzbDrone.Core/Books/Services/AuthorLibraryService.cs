@@ -2825,23 +2825,6 @@ namespace NzbDrone.Core.Books.Services
                 return Task.CompletedTask;
             }
 
-            // Enforce Goodreads-backed series only.
-            var originalCount = series.Count;
-            series = series
-                .Where(s => s != null && !string.IsNullOrWhiteSpace(s.GoodreadsSeriesId))
-                .ToList();
-
-            if (series.Count != originalCount)
-            {
-                _logger.Debug("[SERIES] Filtered {0} non-Goodreads series for author '{1}' during persistence",
-                    originalCount - series.Count, author.Name);
-            }
-
-            if (!series.Any())
-            {
-                return Task.CompletedTask;
-            }
-
             var audiobookEnabled = GetEffectiveMetadataProfileId(author, config, BookMediaType.Audiobook).HasValue;
             var ebookEnabled = GetEffectiveMetadataProfileId(author, config, BookMediaType.Ebook).HasValue;
 

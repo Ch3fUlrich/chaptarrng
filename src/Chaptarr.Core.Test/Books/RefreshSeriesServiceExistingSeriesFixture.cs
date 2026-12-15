@@ -3,10 +3,16 @@ using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using System.Reflection;
+using Moq;
 using NLog;
 using NUnit.Framework;
+using NzbDrone.Common.Cache;
 using NzbDrone.Core.Books;
+using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Datastore;
+using NzbDrone.Core.MetadataSource;
+using NzbDrone.Core.MetadataSource.BookInfo;
+using NzbDrone.Core.MetadataSource.Hardcover;
 
 namespace Chaptarr.Core.Test.Books
 {
@@ -1031,6 +1037,79 @@ namespace Chaptarr.Core.Test.Books
                 Assert.That(seriesService.Inserted, Has.Count.EqualTo(1));
                 Assert.That(seriesService.Inserted[0].HardcoverSeriesId, Is.EqualTo("hc:series-42"));
                 Assert.That(linkService.Inserted.Select(link => link.BookId), Is.EqualTo(new[] { ebookBook.Id }));
+            });
+        }
+
+        [TestCase(BookMediaType.Audiobook, BookMediaType.Ebook)]
+        [TestCase(BookMediaType.Ebook, BookMediaType.Audiobook)]
+        public void should_repair_native_hardcover_series_from_unpersisted_links(BookMediaType mediaType, BookMediaType otherMediaType)
+        {
+            const int authorId = 29;
+            const string workId = "hc:587445";
+            var first = new Book { Id = 601, AuthorId = authorId, MediaType = mediaType, HardcoverBookId = workId };
+            var second = new Book { Id = 602, AuthorId = authorId, MediaType = mediaType, HardcoverBookId = workId };
+            var otherAuthorBook = new Book { Id = 604, AuthorId = 30, MediaType = mediaType, HardcoverBookId = workId };
+            var localSeries = new Series { Id = 873, Title = "The Primal Hunter", MediaType = mediaType, HardcoverSeriesId = "hc:29395" };
+            var logger = LogManager.GetCurrentClassLogger();
+            var config = Mock.Of<IConfigService>();
+            var hardcover = new Mock<IHardcoverMetadataProxy>();
+            hardcover.SetupGet(proxy => proxy.IsNativeEnabled).Returns(true);
+            hardcover.Setup(proxy => proxy.GetAuthor("42", false)).Returns(new AuthorResource
+            {
+                ForeignId = 42,
+                Name = "Zogarth",
+                Works = new List<WorkResource> { new() { ForeignId = 587445, Title = "The Primal Hunter 2" } },
+                Series = new List<SeriesResource>
+                {
+                    new()
+                    {
+                        ForeignId = 29395,
+                        Title = localSeries.Title,
+                        LinkItems = new List<SeriesWorkLinkResource>
+                        {
+                            new() { ForeignWorkId = 587445, PositionInSeries = "2.5", SeriesPosition = 2, Primary = false },
+                            new() { ForeignWorkId = 587445, PositionInSeries = "2.5", SeriesPosition = 2, Primary = false },
+                            new() { ForeignWorkId = 999, PositionInSeries = "3", SeriesPosition = 3, Primary = true }
+                        }
+                    }
+                }
+            });
+            var metadata = new BookInfoProxy(null, null, null, null, null, null, null, null, config, null,
+                logger, new CacheManager(), Mock.Of<IMetadataServerHealthGate>(), hardcoverMetadataProxy: hardcover.Object);
+            var remote = metadata.GetAuthorInfo("hc:42", useCache: false);
+            var remoteSeries = remote.Series.Single(series => series.MediaType == mediaType);
+            var providerLink = remoteSeries.LinkItems[0];
+
+            var bookService = DispatchProxy.Create<IBookService, BookServiceProxy>();
+            ((BookServiceProxy)(object)bookService).Books = new List<Book>
+            {
+                first,
+                second,
+                new Book { Id = 603, AuthorId = authorId, MediaType = otherMediaType, HardcoverBookId = workId },
+                otherAuthorBook
+            };
+            var seriesService = new StubSeriesService { ReturnGetByAuthorIdResults = false };
+            seriesService.SeriesByAuthor.Add(localSeries);
+            var linkService = new StubSeriesBookLinkService();
+            linkService.SetLinks(localSeries.Id, new SeriesBookLink { BookId = otherAuthorBook.Id, Book = otherAuthorBook, SeriesId = localSeries.Id });
+            var sut = new RefreshSeriesService(bookService, seriesService, linkService, new RefreshSeriesBookLinkService(linkService, logger), logger);
+
+            Assert.That(sut.RefreshSeriesInfo(authorId, new List<Series> { remoteSeries }, remote, false, false, null), Is.True);
+            sut.RefreshSeriesInfo(authorId, new List<Series> { remoteSeries }, remote, false, false, null);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(seriesService.Inserted, Is.Empty);
+                Assert.That(linkService.Inserted.Select(link => link.BookId), Is.EquivalentTo(new[] { first.Id, second.Id }));
+                Assert.That(linkService.Deleted, Is.Empty);
+                Assert.That(linkService.GetLinksBySeries(localSeries.Id).Select(link => link.BookId),
+                    Is.EquivalentTo(new[] { first.Id, second.Id, otherAuthorBook.Id }));
+                Assert.That(linkService.GetLinksBySeries(localSeries.Id).Where(link => link.BookId != otherAuthorBook.Id)
+                    .Select(link => (link.Position, link.SeriesPosition, link.IsPrimary)),
+                    Is.EqualTo(new[] { ("2.5", 2, false), ("2.5", 2, false) }));
+                Assert.That(providerLink.BookId, Is.Zero);
+                Assert.That(remoteSeries.LinkItems[0], Is.SameAs(providerLink));
+                Assert.That(((BookServiceProxy)(object)bookService).ResyncedAuthorIds, Is.EqualTo(new[] { authorId, authorId }));
             });
         }
 

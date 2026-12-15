@@ -282,6 +282,7 @@ namespace NzbDrone.Core.Books
 
                 // Narrator variant fields
                 Narrator = source.Narrator,
+                MediaType = source.MediaType,
                 BaseSeriesId = source.BaseSeriesId,
                 InstanceNumber = source.InstanceNumber,
                 PreferredNarratorId = source.PreferredNarratorId,

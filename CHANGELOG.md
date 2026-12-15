@@ -10,6 +10,7 @@ history grouped from conventional commits.
 
 #### Fixed
 
+- Rebuild missing native Hardcover series memberships on author refresh for both audiobooks and ebooks, including existing series with no saved links. [Issue #303](https://github.com/snapetech-org/chaptarrng/issues/303).
 - Ignore library and edit timestamps when matching editions, preserve saved tags when grouped manual import cannot reread a file, and keep Retry Match from overwriting a concurrent file link. [@robertlordhood](https://github.com/robertlordhood) contributed the [timestamp filter](https://github.com/Chaptarr/chaptarr/commit/a38c87a592e3a44e09708c554165981158d2dd3c), [tag preservation](https://github.com/Chaptarr/chaptarr/commit/03740d3e0b962c7e416da2c977ddb4703483a95e), and [retry write changes](https://github.com/Chaptarr/chaptarr/commit/a0ae2109520098eb09f06f8a4665766244de46ad) to upstream Chaptarr. ChaptarrNG independently adapted them for its matching and remote-search tracking.
 - Repair missing Hardcover series links for existing authors when an author refresh can match a placeholder to a stored book. [Issue #285](https://github.com/snapetech-org/chaptarrng/issues/285).
 - Show file counts for duplicate copies in the Formats menu and allow removing an empty copy while preserving the others. [Issue #302](https://github.com/snapetech-org/chaptarrng/issues/302).

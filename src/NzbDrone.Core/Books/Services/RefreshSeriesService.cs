@@ -122,29 +122,54 @@ namespace NzbDrone.Core.Books
             }
         }
 
-        private Dictionary<string, List<Book>> BuildLocalBookProviderLookup(int authorId)
+        private static Dictionary<string, List<Book>> BuildLocalBookProviderLookup(
+            IEnumerable<Book> books, Func<Book, IEnumerable<string>> getProviderIds)
         {
             var lookup = new Dictionary<string, List<Book>>(StringComparer.OrdinalIgnoreCase);
-            var localBooks = _bookService.GetBooksByAuthor(authorId) ?? new List<Book>();
-
-            foreach (var book in localBooks.Where(b => b != null))
+            foreach (var book in books)
             {
-                var providerIds = BookIdentity.GetProviderIdentityTokens(book)
-                    .Where(id => !id.IsNullOrWhiteSpace())
-                    .Distinct(StringComparer.OrdinalIgnoreCase);
-
-                foreach (var providerId in providerIds)
+                foreach (var providerId in getProviderIds(book))
                 {
                     AddBookLookup(lookup, book, providerId);
                 }
             }
 
-            _logger.Debug("[SERIES] Built local series book lookup for authorId {0}: {1} books, {2} provider keys",
-                authorId,
-                localBooks.Count,
-                lookup.Count);
-
             return lookup;
+        }
+
+        private static IEnumerable<SeriesBookLink> ResolveRemoteLink(
+            SeriesBookLink link, Dictionary<int, Book> booksById, Dictionary<string, List<Book>> booksByWork, BookMediaType mediaType)
+        {
+            if (link.BookId > 0)
+            {
+                if (booksById.TryGetValue(link.BookId, out var book) && book.MediaType == mediaType)
+                {
+                    var resolved = RefreshEntityCopy.CloneSeriesBookLink(link);
+                    resolved.Book = book;
+                    yield return resolved;
+                }
+
+                yield break;
+            }
+
+            // Native metadata links carry a provider work, before any local book ID exists.
+            // Match work identities so a shared edition ID cannot link an unrelated work.
+            var remoteBook = link.Book?.IsLoaded == true ? link.Book.Value : null;
+            foreach (var providerId in BookIdentity.GetStableWorkProviderIdentityTokens(remoteBook))
+            {
+                if (!booksByWork.TryGetValue(BuildBookLookupKey(mediaType, providerId), out var matches))
+                {
+                    continue;
+                }
+
+                foreach (var book in matches)
+                {
+                    var resolved = RefreshEntityCopy.CloneSeriesBookLink(link);
+                    resolved.Book = book;
+                    resolved.BookId = book.Id;
+                    yield return resolved;
+                }
+            }
         }
 
         private List<SeriesBookLink> BuildLocalSeriesLinks(Series remote, Dictionary<string, List<Book>> localBookLookup)
@@ -200,50 +225,32 @@ namespace NzbDrone.Core.Books
 
         private List<Series> FilterRemoteSeriesToLocalBooks(int authorId, List<Series> remoteSeries)
         {
-            var localBookLookup = BuildLocalBookProviderLookup(authorId);
-            if (localBookLookup.Count == 0)
-            {
-                _logger.Debug("[SERIES] No local provider IDs available for authorId {0}; no remote series can be linked", authorId);
-                return new List<Series>();
-            }
+            var booksById = (_bookService.GetBooksByAuthor(authorId) ?? new List<Book>())
+                .Where(book => book != null && book.Id > 0 && book.AuthorId == authorId)
+                .ToDictionary(book => book.Id);
+            var booksByWork = BuildLocalBookProviderLookup(booksById.Values, BookIdentity.GetStableWorkProviderIdentityTokens);
+            var booksByProviderId = BuildLocalBookProviderLookup(booksById.Values, BookIdentity.GetProviderIdentityTokens);
 
             var filtered = new List<Series>();
             var linkedBookCount = 0;
 
             foreach (var remote in remoteSeries)
             {
-                if (remote == null)
-                {
-                    continue;
-                }
-
-                // Provider responses and older databases can carry placeholder links
-                // whose BookId is zero. Only local database IDs are valid here; rebuild
-                // these links from provider identities after the author's books are saved.
-                var localBookIds = localBookLookup.Values
-                    .SelectMany(books => books)
-                    .Where(book => book != null && book.AuthorId == authorId && book.MediaType == remote.MediaType)
-                    .Select(book => book.Id)
-                    .ToHashSet();
                 var linkItems = (remote.LinkItems ?? new List<SeriesBookLink>())
-                    .Where(link => link != null && link.BookId > 0 && localBookIds.Contains(link.BookId))
-                    .GroupBy(link => link.BookId)
-                    .Select(group => group.First())
+                    .Where(link => link != null)
+                    .SelectMany(link => ResolveRemoteLink(link, booksById, booksByWork, remote.MediaType))
+                    .Concat(BuildLocalSeriesLinks(remote, booksByProviderId))
+                    .DistinctBy(link => link.BookId)
                     .ToList();
-
-                if (remote.SeriesBooks?.Any() == true)
-                {
-                    linkItems.AddRange(BuildLocalSeriesLinks(remote, localBookLookup)
-                        .Where(link => !linkItems.Any(existing => existing.BookId == link.BookId)));
-                }
 
                 if (!linkItems.Any())
                 {
                     continue;
                 }
 
-                remote.LinkItems = linkItems;
-                filtered.Add(remote);
+                var resolvedSeries = RefreshEntityCopy.CloneSeries(remote);
+                resolvedSeries.LinkItems = linkItems;
+                filtered.Add(resolvedSeries);
                 linkedBookCount += linkItems.Count;
             }
 
@@ -330,8 +337,15 @@ namespace NzbDrone.Core.Books
 
         protected override void DeleteEntity(Series local, bool deleteFiles)
         {
+            DeleteSeriesLinks(local, null);
+        }
+
+        private void DeleteSeriesLinks(Series local, int? authorId)
+        {
             _logger.Trace($"Removing links for series {local}");
-            var children = GetLocalChildren(local, null);
+            var children = GetLocalChildren(local, null)
+                .Where(link => IsInAuthorScope(link, authorId))
+                .ToList();
             _linkService.DeleteMany(children);
 
             if (!_linkService.GetLinksBySeries(local.Id).Any())
@@ -339,6 +353,12 @@ namespace NzbDrone.Core.Books
                 _logger.Trace($"Series {local} has no links remaining, removing");
                 _seriesService.Delete(local.Id);
             }
+        }
+
+        private static bool IsInAuthorScope(SeriesBookLink link, int? authorId)
+        {
+            var bookAuthorId = authorId.HasValue ? link.Book?.Value?.AuthorId : null;
+            return bookAuthorId == null || bookAuthorId == authorId;
         }
 
         protected override List<SeriesBookLink> GetRemoteChildren(Series local, Series remote)
@@ -553,7 +573,9 @@ namespace NzbDrone.Core.Books
 
         protected override bool RefreshChildren(SortedChildren localChildren, List<SeriesBookLink> remoteChildren, Author remoteData, bool forceChildRefresh, bool forceUpdateFileTags, DateTime? lastUpdate)
         {
-            return _refreshLinkService.RefreshSeriesBookLinkInfo(localChildren.Added, localChildren.Updated, localChildren.Merged, localChildren.Deleted, localChildren.UpToDate, remoteChildren, forceUpdateFileTags);
+            var authorId = remoteData?.Id > 0 ? remoteData.Id : (int?)null;
+            var deleted = localChildren.Deleted.Where(link => IsInAuthorScope(link, authorId)).ToList();
+            return _refreshLinkService.RefreshSeriesBookLinkInfo(localChildren.Added, localChildren.Updated, localChildren.Merged, deleted, localChildren.UpToDate, remoteChildren, forceUpdateFileTags);
         }
 
         public bool RefreshSeriesInfo(int authorId, List<Series> remoteSeries, Author remoteData, bool forceBookRefresh, bool forceUpdateFileTags, DateTime? lastUpdate)
@@ -653,9 +675,17 @@ namespace NzbDrone.Core.Books
                 .Select(g => g.First())
                 .ToList();
 
+            // The caller's provider snapshot may not have a database author ID.
+            var authorScope = remoteData?.Id == authorId ? remoteData : new Author { Id = authorId };
             foreach (var item in all)
             {
-                updated |= RefreshEntityInfo(item, providerBackedRemoteSeries, remoteData, forceBookRefresh, forceUpdateFileTags, lastUpdate);
+                if (!providerBackedRemoteSeries.Any(remote => MatchesRemoteSeries(item, remote)))
+                {
+                    DeleteSeriesLinks(item, authorId);
+                    continue;
+                }
+
+                updated |= RefreshEntityInfo(item, providerBackedRemoteSeries, authorScope, forceBookRefresh, forceUpdateFileTags, lastUpdate);
             }
 
             try
