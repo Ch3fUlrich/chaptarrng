@@ -5,11 +5,13 @@ interface CssExports {
   'addFormat': string;
   'badge': string;
   'existingFormat': string;
+  'fileCount': string;
   'formatActions': string;
   'formatLabel': string;
   'iconContainer': string;
   'instanceLink': string;
   'instanceList': string;
+  'instanceRow': string;
   'unavailableFormat': string;
   'withLabel': string;
 }

@@ -84,6 +84,17 @@
   min-width: 180px;
 }
 
+.instanceRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fileCount {
+  display: block;
+  font-size: 12px;
+}
+
 .instanceLink {
   padding: 4px 0;
   color: var(--textColor);

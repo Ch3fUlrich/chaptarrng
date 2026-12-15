@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import React from 'react';
 import BidiText from 'Components/BidiText';
 import Icon from 'Components/Icon';
+import IconButton from 'Components/Link/IconButton';
 import Link from 'Components/Link/Link';
 import Popover from 'Components/Tooltip/Popover';
 import { icons, tooltipPositions } from 'Helpers/Props';
@@ -56,7 +57,8 @@ function BookFormatAction(props) {
     size,
     showAddActions,
     showLabels,
-    onAdd
+    onAdd,
+    onRemoveEmptyCopy
   } = props;
 
   const icon = getMediaTypeIcon(mediaType);
@@ -91,21 +93,47 @@ function BookFormatAction(props) {
     const body = (
       <div className={styles.instanceList}>
         {
-          safeInstances.map((instance) => (
-            <Link
-              key={instance.id}
-              className={styles.instanceLink}
-              to={`/book/${instance.id}`}
-              aria-label={translate('OpenFormatOfTitle', {
-                format: label,
-                title: getInstanceLabel(instance, mediaType)
-              })}
-              onMouseDown={stopMouseDown}
-              onPress={stopEvent}
-            >
-              <BidiText>{getInstanceLabel(instance, mediaType)}</BidiText>
-            </Link>
-          ))
+          safeInstances.map((instance) => {
+            const instanceLabel = getInstanceLabel(instance, mediaType);
+            const fileCount = instance.bookFileCount;
+            let fileLabel = null;
+
+            if (Number.isInteger(fileCount)) {
+              const fileLabelKey = fileCount === 0 ? 'BookFilesCountMessage' :
+                fileCount === 1 ? 'BookFilesCountSingularMessage' : 'BookFilesCountPluralMessage';
+
+              fileLabel = translate(fileLabelKey, { count: fileCount });
+            }
+
+            return (
+              <div key={instance.id} className={styles.instanceRow}>
+                <Link
+                  className={styles.instanceLink}
+                  to={`/book/${instance.id}`}
+                  aria-label={translate('OpenFormatOfTitle', { format: label, title: instanceLabel })}
+                  onMouseDown={stopMouseDown}
+                  onPress={stopEvent}
+                >
+                  <BidiText>{instanceLabel}</BidiText>
+                  {fileLabel ? <span className={styles.fileCount}>{fileLabel}</span> : null}
+                </Link>
+
+                {
+                  fileCount === 0 && onRemoveEmptyCopy &&
+                    <IconButton
+                      name={icons.DELETE}
+                      title={translate('ui.book.removeEmptyCopy')}
+                      aria-label={translate('ui.book.removeEmptyCopy')}
+                      onMouseDown={stopMouseDown}
+                      onPress={(event) => {
+                        stopEvent(event);
+                        onRemoveEmptyCopy(instance);
+                      }}
+                    />
+                }
+              </div>
+            );
+          })
         }
       </div>
     );
@@ -182,7 +210,8 @@ function BookFormatActions(props) {
     size,
     showAddActions,
     showLabels,
-    onAdd
+    onAdd,
+    onRemoveEmptyCopy
   } = props;
 
   return (
@@ -200,6 +229,7 @@ function BookFormatActions(props) {
         showAddActions={showAddActions}
         showLabels={showLabels}
         onAdd={onAdd}
+        onRemoveEmptyCopy={onRemoveEmptyCopy}
       />
       <BookFormatAction
         mediaType="ebook"
@@ -210,6 +240,7 @@ function BookFormatActions(props) {
         showAddActions={showAddActions}
         showLabels={showLabels}
         onAdd={onAdd}
+        onRemoveEmptyCopy={onRemoveEmptyCopy}
       />
     </div>
   );
@@ -223,7 +254,8 @@ BookFormatAction.propTypes = {
   size: PropTypes.number.isRequired,
   showAddActions: PropTypes.bool.isRequired,
   showLabels: PropTypes.bool.isRequired,
-  onAdd: PropTypes.func
+  onAdd: PropTypes.func,
+  onRemoveEmptyCopy: PropTypes.func
 };
 
 BookFormatActions.propTypes = {
@@ -234,7 +266,8 @@ BookFormatActions.propTypes = {
   size: PropTypes.number,
   showAddActions: PropTypes.bool,
   showLabels: PropTypes.bool,
-  onAdd: PropTypes.func
+  onAdd: PropTypes.func,
+  onRemoveEmptyCopy: PropTypes.func
 };
 
 BookFormatActions.defaultProps = {

@@ -1098,7 +1098,7 @@ namespace Chaptarr.Api.V1.Books
                 return NotFound();
             }
 
-            var relatedFormats = book.AuthorId > 0
+            var relatedBooks = book.AuthorId > 0
                 ? _bookService.GetBooksByAuthor(book.AuthorId)
                     .Where(candidate =>
                         candidate != null &&
@@ -1107,16 +1107,23 @@ namespace Chaptarr.Api.V1.Books
                         WorkIdMatcher.WorkProviderIdMatches(book, candidate))
                     .OrderBy(candidate => candidate.MediaType)
                     .ThenBy(candidate => candidate.Id)
-                    .Select(candidate => new BookRelatedFormatResource
-                    {
-                        BookId = candidate.Id,
-                        MediaType = ToMediaTypeName(candidate.MediaType),
-                        Title = candidate.Title,
-                        Narrator = candidate.Narrator,
-                        Disambiguation = candidate.PublicationYear?.ToString() ?? candidate.Publisher
-                    })
                     .ToList()
-                : new List<BookRelatedFormatResource>();
+                : new List<Book>();
+
+            var filesByBook = relatedBooks.Count > 0
+                ? _mediaFileService.GetFilesByBooks(relatedBooks.Select(candidate => candidate.Id).ToList())
+                    .Where(file => file.Edition != null)
+                    .ToLookup(file => file.Edition.BookId)
+                : null;
+            var relatedFormats = relatedBooks.Select(candidate => new BookRelatedFormatResource
+            {
+                BookId = candidate.Id,
+                MediaType = ToMediaTypeName(candidate.MediaType),
+                Title = candidate.Title,
+                Narrator = candidate.Narrator,
+                Disambiguation = candidate.PublicationYear?.ToString() ?? candidate.Publisher,
+                BookFileCount = filesByBook?[candidate.Id].Count() ?? 0
+            }).ToList();
 
             return new BookRelatedFormatsResource { Formats = relatedFormats };
         }
@@ -2611,6 +2618,23 @@ namespace Chaptarr.Api.V1.Books
             {
                 _bookService.DeleteBook(resolvedBookId, deleteFiles, addImportListExclusion);
             }
+        }
+
+        [HttpDelete("{id:int}/empty-copy")]
+        public IActionResult DeleteEmptyCopy(int id)
+        {
+            if (id <= 0 || HttpContext?.GetReadarrFacadeContext() != null)
+            {
+                return NotFound();
+            }
+
+            if (_mediaFileService.GetFilesByBooks(new List<int> { id }).Count > 0)
+            {
+                return Conflict();
+            }
+
+            _bookService.DeleteBook(id, deleteFiles: false, addImportListExclusion: false, applyToBothFormats: false);
+            return NoContent();
         }
 
         [HttpPost("{id}/downloadmedia")]

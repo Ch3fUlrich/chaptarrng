@@ -14,5 +14,6 @@ namespace Chaptarr.Api.V1.Books
         public string Title { get; set; }
         public string Narrator { get; set; }
         public string Disambiguation { get; set; }
+        public int BookFileCount { get; set; }
     }
 }

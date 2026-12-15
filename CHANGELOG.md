@@ -10,6 +10,8 @@ history grouped from conventional commits.
 
 #### Fixed
 
+- Repair missing Hardcover series links for existing authors when an author refresh can match a placeholder to a stored book. [Issue #285](https://github.com/snapetech-org/chaptarrng/issues/285).
+- Show file counts for duplicate copies in the Formats menu and allow removing an empty copy while preserving the others. [Issue #302](https://github.com/snapetech-org/chaptarrng/issues/302).
 - Restore a selected author photo from the original or largest verified local rendition when available. [@robertlordhood](https://github.com/robertlordhood) contributed the [cached photo recovery](https://github.com/Chaptarr/chaptarr/commit/8df1e8033024e02b5b8496337415893a801edd37) to upstream Chaptarr. ChaptarrNG independently adapted it while preserving its regular cover rendering and cache policy.
 - Check the full forwarded address chain before applying the local login exemption. [@robertlordhood](https://github.com/robertlordhood) contributed the [forwarded address check](https://github.com/Chaptarr/chaptarr/commit/c93697ef54de52d228526a9b9efef40567cffdaf) to upstream Chaptarr. ChaptarrNG independently integrated it with its existing trusted proxy and authentication settings.
 - Report owned books as complete on matching format-specific Readarr routes. [@robertlordhood](https://github.com/robertlordhood) contributed the [file availability change](https://github.com/Chaptarr/chaptarr/pull/384) to upstream Chaptarr. ChaptarrNG independently adapted it while preserving multipart percentages for unchanged Bookshelf clients.

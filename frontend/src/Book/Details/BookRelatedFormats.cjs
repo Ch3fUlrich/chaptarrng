@@ -40,7 +40,8 @@ function getBookFormatInstances(formats, currentBook) {
       mediaType,
       title: format.title,
       narrator: format.narrator,
-      disambiguation: format.disambiguation
+      disambiguation: format.disambiguation,
+      ...(Number.isInteger(format.bookFileCount) ? { bookFileCount: format.bookFileCount } : {})
     });
   });
 

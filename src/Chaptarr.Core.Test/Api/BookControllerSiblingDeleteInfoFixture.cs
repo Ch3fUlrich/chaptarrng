@@ -47,6 +47,8 @@ namespace Chaptarr.Core.Test.Api
                 _getBooksForBookshelf = getBooksForBookshelf;
             }
 
+            public List<(int BookId, bool DeleteFiles, bool Exclude, bool BothFormats)> DeletedBooks { get; } = new();
+
             public Book GetBook(int bookId) => _getBook?.Invoke(bookId);
             public List<Book> GetExistingBooks(IEnumerable<int> bookIds) => _getExistingBooks?.Invoke(bookIds) ?? GetBooks(bookIds);
             public List<Book> GetBooksByAuthor(int authorId) => _getBooksByAuthor?.Invoke(authorId) ?? new List<Book>();
@@ -71,7 +73,10 @@ namespace Chaptarr.Core.Test.Api
             public Book FindByISBN(string isbn) => throw new NotImplementedException();
             public Book FindByASIN(string asin) => throw new NotImplementedException();
             public List<Book> GetCandidates(int authorId, string title) => throw new NotImplementedException();
-            public void DeleteBook(int bookId, bool deleteFiles, bool addImportListExclusion = false, bool applyToBothFormats = false) => throw new NotImplementedException();
+            public void DeleteBook(int bookId, bool deleteFiles, bool addImportListExclusion = false, bool applyToBothFormats = false)
+            {
+                DeletedBooks.Add((bookId, deleteFiles, addImportListExclusion, applyToBothFormats));
+            }
             public List<Book> GetAllBooks() => throw new NotImplementedException();
             public Book UpdateBook(Book book) => throw new NotImplementedException();
             public void SetBookMonitored(int bookId, bool monitored) => throw new NotImplementedException();
@@ -343,6 +348,29 @@ namespace Chaptarr.Core.Test.Api
             Assert.That(result.Value.Formats.Single().MediaType, Is.EqualTo("ebook"));
             Assert.That(result.Value.Formats.Single().Title, Is.EqualTo("1984"));
             Assert.That(result.Value.Formats.Single().Disambiguation, Is.EqualTo("1949"));
+        }
+
+        [Test]
+        public void should_show_file_counts_and_remove_only_the_empty_related_copy()
+        {
+            var ebook = new Book { Id = 1, AuthorId = 10, Title = "Skyward", MediaType = BookMediaType.Ebook, HardcoverBookId = "hc:15" };
+            var owned = new Book { Id = 2, AuthorId = 10, Title = "Skyward", MediaType = BookMediaType.Audiobook, HardcoverBookId = "hc:15" };
+            var empty = new Book { Id = 3, AuthorId = 10, Title = "Skyward", MediaType = BookMediaType.Audiobook, HardcoverBookId = "hc:15" };
+            var books = new List<Book> { ebook, owned, empty };
+            var bookService = new StubBookService(id => books.Find(book => book.Id == id), _ => books);
+            var files = new StubMediaFileService(new[] { new BookFile { Edition = new Edition { BookId = owned.Id } } });
+            var controller = new TestableBookController(
+                bookService,
+                new StubAuthorStatisticsService(getStats: _ => new AuthorStatistics()),
+                LogManager.GetCurrentClassLogger(),
+                files);
+
+            var formats = controller.GetRelatedFormats(ebook.Id).Value.Formats;
+
+            Assert.That(formats.Select(format => (format.BookId, format.BookFileCount)), Is.EqualTo(new[] { (owned.Id, 1), (empty.Id, 0) }));
+            Assert.That(controller.DeleteEmptyCopy(owned.Id), Is.TypeOf<ConflictResult>());
+            Assert.That(controller.DeleteEmptyCopy(empty.Id), Is.TypeOf<NoContentResult>());
+            Assert.That(bookService.DeletedBooks, Is.EqualTo(new[] { (empty.Id, false, false, false) }));
         }
 
         [Test]

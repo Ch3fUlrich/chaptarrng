@@ -45,7 +45,7 @@ const React = {
 };
 
 function createRequestFactory(requests) {
-  return function createAjaxRequest({ url }) {
+  return function createAjaxRequest({ url, method }) {
     const callbacks = { done: null, fail: null };
     const request = {
       done(callback) {
@@ -60,6 +60,7 @@ function createRequestFactory(requests) {
 
     requests.push({
       url,
+      method,
       resolve(data) {
         callbacks.done(data);
       },
@@ -106,6 +107,8 @@ function loadComponent(requests) {
     ['Components/Book/BookFormatActions', { __esModule: true, default: 'BookFormatActions' }],
     ['Components/Link/Button', { __esModule: true, default: 'Button' }],
     ['Components/Loading/LoadingIndicator', { __esModule: true, default: 'LoadingIndicator' }],
+    ['Components/Modal/ConfirmModal', { __esModule: true, default: 'ConfirmModal' }],
+    ['Helpers/Props', { kinds: { DANGER: 'danger' } }],
     ['Search/Book/AddNewBookModal', { __esModule: true, default: 'AddNewBookModal' }],
     ['Utilities/createAjaxRequest', { __esModule: true, default: createRequestFactory(requests) }],
     ['Utilities/String/translate', { __esModule: true, default: (key) => key }],
@@ -203,4 +206,33 @@ test('related formats show loading, retry a failed lookup, and reveal actions af
   assert.ok(actions);
   assert.equal(actions.props.localAudiobookBooks.length, 1);
   assert.equal(actions.props.localEbookBooks.length, 1);
+});
+
+test('removing an empty copy confirms the exact copy and reloads formats after success', () => {
+  const requests = [];
+  const component = makeBookRelatedFormats(requests);
+  requests[0].resolve({
+    formats: [
+      { bookId: 8, mediaType: 'audiobook', title: 'Dune', bookFileCount: 1 },
+      { bookId: 9, mediaType: 'audiobook', title: 'Dune', bookFileCount: 0 }
+    ]
+  });
+
+  const actions = findElements(component.render(), (element) => element.type === 'BookFormatActions')[0];
+  const empty = actions.props.localAudiobookBooks.find((copy) => copy.bookFileCount === 0);
+  actions.props.onRemoveEmptyCopy(empty);
+
+  const getConfirmation = () => findElements(component.render(), (element) => element.type === 'ConfirmModal')[0];
+  assert.equal(requests.length, 1);
+  getConfirmation().props.onConfirm();
+  assert.equal(requests[1].method, 'DELETE');
+  assert.equal(requests[1].url, '/book/9/empty-copy');
+
+  requests[1].reject({ status: 409 });
+  assert.match(getText(getConfirmation().props.message), /ui.book.removeEmptyCopyFailed/);
+
+  getConfirmation().props.onConfirm();
+  requests[2].resolve();
+  assert.equal(requests[3].url, '/book/7/related-formats');
+  assert.equal(getConfirmation(), undefined);
 });

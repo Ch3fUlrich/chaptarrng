@@ -3,6 +3,8 @@ import React, { Component } from 'react';
 import BookFormatActions from 'Components/Book/BookFormatActions';
 import Button from 'Components/Link/Button';
 import LoadingIndicator from 'Components/Loading/LoadingIndicator';
+import ConfirmModal from 'Components/Modal/ConfirmModal';
+import { kinds } from 'Helpers/Props';
 import AddNewBookModal from 'Search/Book/AddNewBookModal';
 import createAjaxRequest from 'Utilities/createAjaxRequest';
 import translate from 'Utilities/String/translate';
@@ -23,9 +25,13 @@ class BookRelatedFormats extends Component {
       formats: [],
       hasLoaded: false,
       hasError: false,
-      addModalProps: null
+      addModalProps: null,
+      copyToRemove: null,
+      removeCopyError: false,
+      isRemovingCopy: false
     };
     this._abortRequest = null;
+    this._abortRemoveRequest = null;
     this._requestGeneration = 0;
   }
 
@@ -41,6 +47,10 @@ class BookRelatedFormats extends Component {
 
   componentWillUnmount() {
     this._requestGeneration++;
+
+    if (this._abortRemoveRequest) {
+      this._abortRemoveRequest();
+    }
 
     if (this._abortRequest) {
       this._abortRequest();
@@ -111,13 +121,52 @@ class BookRelatedFormats extends Component {
     this.setState({ addModalProps: null }, this.fetchRelatedFormats);
   };
 
+  onRemoveEmptyCopy = (copyToRemove) => {
+    this.setState({ copyToRemove, removeCopyError: false });
+  };
+
+  onCancelRemoveCopy = () => {
+    if (!this.state.isRemovingCopy) {
+      this.setState({ copyToRemove: null, removeCopyError: false });
+    }
+  };
+
+  onConfirmRemoveCopy = () => {
+    const { copyToRemove } = this.state;
+
+    if (!copyToRemove || this._abortRemoveRequest) {
+      return;
+    }
+
+    const { request, abortRequest } = createAjaxRequest({
+      url: `/book/${copyToRemove.id}/empty-copy`,
+      method: 'DELETE'
+    });
+
+    this._abortRemoveRequest = abortRequest;
+    this.setState({ isRemovingCopy: true, removeCopyError: false });
+
+    request.done(() => {
+      this._abortRemoveRequest = null;
+      this.setState({ copyToRemove: null, isRemovingCopy: false }, this.fetchRelatedFormats);
+    });
+
+    request.fail((xhr) => {
+      this._abortRemoveRequest = null;
+
+      if (!xhr?.aborted) {
+        this.setState({ isRemovingCopy: false, removeCopyError: true });
+      }
+    });
+  };
+
   onRetryPress = () => {
     this.fetchRelatedFormats();
   };
 
   render() {
     const { book, author, mediaType, title } = this.props;
-    const { addModalProps, hasError, hasLoaded } = this.state;
+    const { addModalProps, copyToRemove, hasError, hasLoaded, isRemovingCopy, removeCopyError } = this.state;
     const currentBook = { ...book, author, mediaType: book?.mediaType || mediaType };
     const formatInstances = getBookFormatInstances(this.state.formats, currentBook);
     const canAdd = canAddFormat(book, author);
@@ -163,7 +212,26 @@ class BookRelatedFormats extends Component {
           showAddActions={true}
           showLabels={true}
           onAdd={this.onAddFormatPress}
+          onRemoveEmptyCopy={this.onRemoveEmptyCopy}
         />
+        {
+          copyToRemove &&
+            <ConfirmModal
+              isOpen={true}
+              kind={kinds.DANGER}
+              title={translate('DeleteBookHeader', { title: copyToRemove.title })}
+              message={
+                <div>
+                  <p>{translate('ui.book.removeEmptyCopyMessage')}</p>
+                  {removeCopyError ? <p role="alert">{translate('ui.book.removeEmptyCopyFailed')}</p> : null}
+                </div>
+              }
+              confirmLabel={translate('Delete')}
+              isSpinning={isRemovingCopy}
+              onConfirm={this.onConfirmRemoveCopy}
+              onCancel={this.onCancelRemoveCopy}
+            />
+        }
         {
           showFormatIdentityHelp ?
             <span className={styles.formatIdentityHelp} role="status">
