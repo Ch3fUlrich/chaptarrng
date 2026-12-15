@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Reflection;
 using System.Text;
@@ -398,6 +399,32 @@ namespace NzbDrone.Core.Test.MetadataSource.Hardcover
             result.Works.Should().ContainSingle();
             result.Works[0].ForeignId.Should().Be(101);
             result.Works[0].Books[0].ReadingFormatId.Should().Be(1);
+        }
+
+        [Test]
+        public void should_keep_each_works_series_membership_in_the_author_catalog()
+        {
+            var response = JObject.Parse(CreateAuthorResponse());
+            var contributions = (JArray)response["data"]["authors_by_pk"]["contributions"];
+            var firstWork = contributions[0]["book"];
+            firstWork["book_series"] = JArray.Parse("""[{"position":1,"series":{"id":44,"name":"Foundation"}}]""");
+
+            var secondContribution = contributions[0].DeepClone();
+            secondContribution["book"]["id"] = 102;
+            secondContribution["book"]["title"] = "Foundation and Empire";
+            secondContribution["book"]["book_series"][0]["position"] = 2.5;
+            contributions.Add(secondContribution);
+
+            _httpClient.Setup(x => x.Execute(It.IsAny<HttpRequest>()))
+                .Returns<HttpRequest>(request => new HttpResponse(request,
+                    new HttpHeader { { "Content-Type", "application/json" } }, response.ToString()));
+
+            var result = Subject.GetAuthor("42");
+
+            result.Series.Should().ContainSingle();
+            result.Series[0].LinkItems.Select(link => (link.ForeignWorkId, link.PositionInSeries))
+                .Should().Equal((101, "1"), (102, "2.5"));
+            Subject.GetWork("101").Series[0].LinkItems.Should().ContainSingle();
         }
 
         private static string CreateAuthorResponse(bool mismatchedNestedAuthor = false)

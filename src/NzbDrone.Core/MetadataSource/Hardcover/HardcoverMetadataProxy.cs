@@ -812,7 +812,19 @@ query GetAuthorEditions($id: Int!, $limit: Int!, $offset: Int!) {
             result.Series = result.Works
                 .SelectMany(x => x.Series ?? new List<SeriesResource>())
                 .GroupBy(x => x.ForeignId)
-                .Select(x => x.First())
+                .Select(group =>
+                {
+                    var series = group.First();
+                    return new SeriesResource
+                    {
+                        ForeignId = series.ForeignId,
+                        Title = series.Title,
+                        Description = series.Description,
+                        LinkItems = group.SelectMany(item => item.LinkItems)
+                            .DistinctBy(link => link.ForeignWorkId)
+                            .ToList()
+                    };
+                })
                 .ToList();
 
             return result;
