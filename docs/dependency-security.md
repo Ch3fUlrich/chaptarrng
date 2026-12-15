@@ -50,14 +50,11 @@ resolved `css-select` and `pretty-error` path and production frontend build
 were verified after adding the Yarn resolution. A fresh audit no longer
 reports `css-what` findings.
 
-The Yarn audit now reports one moderate
-[glob advisory](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g) in
-`babel-plugin-lodash`'s `glob@7.2.3` dependency. Targeted resolutions move the
-Stylus and ESLint cache paths to `glob@14.0.6`; the production UI build passes
-with those changes. Applying 14.0.6 to Babel breaks its expected
-`glob.sync` export, so that last build-tool-only finding remains until the
-consumer can be upgraded or safely adapted. No high or critical frontend
-advisories remain.
+The last whole-package Lodash import now imports `lodash/debounce` directly.
+Removing the unused Babel Lodash transform removes its legacy `glob@7.2.3`
+dependency and the scanner exception for
+[GHSA-c6wh-w8c3-cv3g / CVE-2026-144291](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g).
+The remaining Glob dependencies resolve to the patched `glob@14.0.6`.
 
 At the start of this review on December 10, 2026, GitHub reported zero open
 Dependabot and code-scanning alerts. The `css-what` advisory was published
@@ -98,9 +95,9 @@ transitively, and verify all target frameworks after restoring the solution.
 
 The modern minimatch consumers resolve to 11.0.1 for
 [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249).
-Legacy callable-API consumers retain explicit 3.1.4 or 5.x resolutions;
-`babel-plugin-lodash` and `filelist` need these exceptions before the general
-resolution. Verify the actual installed graph as well as the lockfile: a
+Legacy callable-API consumers retain explicit 3.1.4 or 5.x resolutions.
+`filelist` needs its exception before the general resolution.
+Verify the actual installed graph as well as the lockfile. A
 successful install alone does not establish that every intended override applied.
 The production frontend build, all 193 CJS tests, TypeScript checks and focused
 application lint pass against the resolved graph. No minimatch 7–10 remains.

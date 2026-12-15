@@ -1,4 +1,4 @@
-import _ from 'lodash';
+import debounce from 'lodash/debounce';
 import PropTypes from 'prop-types';
 import React, { Component } from 'react';
 import { connect } from 'react-redux';
@@ -59,7 +59,7 @@ function withInfiniteBooks(WrappedComponent) {
       };
 
       this._renderedRange = null;
-      this._refreshAfterChanges = _.debounce(this.refreshRenderedRange, REFRESH_DELAY_MS);
+      this._refreshAfterChanges = debounce(this.refreshRenderedRange, REFRESH_DELAY_MS);
     }
 
     componentDidMount() {

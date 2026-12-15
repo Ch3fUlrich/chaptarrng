@@ -8,13 +8,6 @@ vulnerabilities:
       - pkg:npm/picomatch@4.0.7-a
     statement: Yarn Classic records the dependency alias as picomatch. Its integrity-pinned tarball is the patched @ryotsu/picomatch 4.0.7-a, whose parser prevents the vulnerable repetition of wildcard branches.
     expired_at: 2026-12-15
-  - id: CVE-2026-144291
-    paths:
-      - yarn.lock
-    purls:
-      - pkg:npm/glob@7.2.3
-    statement: "Legacy glob 7.2.3 remains only for dev-only build tooling (babel-plugin-lodash, stylus) that requires the removed glob.sync API; glob 14.0.6 breaks the webpack/eslint build. The advisory needs attacker-controlled root/cwd braces the internal build never passes. All capable glob instances are pinned to 14.0.6."
-    expired_at: 2026-12-15
   - id: CVE-2026-140118
     paths:
       - usr/local/lib/node_modules/npm/node_modules/tar/package.json

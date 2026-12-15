@@ -2,7 +2,6 @@ const loose = true;
 
 module.exports = {
   plugins: [
-    'lodash',
     '@babel/plugin-transform-logical-assignment-operators',
 
     // Stage 1
