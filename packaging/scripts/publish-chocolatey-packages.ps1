@@ -20,7 +20,11 @@ if ([string]::IsNullOrWhiteSpace($apiKey)) {
 $apiKeyArgument = "--api-key=$apiKey"
 
 foreach ($package in $packages) {
-  choco push $package.FullName --source https://push.chocolatey.org/ $apiKeyArgument
+  $pushArguments = @('push', $package.FullName, '--source', 'https://push.chocolatey.org/', $apiKeyArgument)
+  if ($env:RESUBMIT_EXISTING -eq 'true') {
+    $pushArguments += '--force'
+  }
+  choco @pushArguments
   if ($LASTEXITCODE -ne 0) {
     throw "Chocolatey rejected package $($package.Name)."
   }

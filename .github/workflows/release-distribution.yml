@@ -636,6 +636,7 @@ jobs:
       env:
         CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
         LEGACY_BRIDGE_ENABLED: ${{ needs.release-target.outputs.legacy_bridge_enabled }}
+        RESUBMIT_EXISTING: ${{ inputs.action == 'retry_chocolatey' }}
       shell: pwsh
       run: ./packaging/scripts/publish-chocolatey-packages.ps1
 
