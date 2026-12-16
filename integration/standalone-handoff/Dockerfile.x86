@@ -2,7 +2,7 @@
 # 32-bit libraries required by the predecessor's .NET 10.0.12 runtime. The
 # predecessor crashes with newer glibc releases, so this pins Ubuntu 24.04's
 # glibc while still exercising the actual ELF32 candidate and predecessor.
-FROM ubuntu:24.04@sha256:77eb101c607d6e3d4f5ad0c8a02c2136c689b98aba1f359e6502ba517e5c57ec
+FROM public.ecr.aws/docker/library/ubuntu:24.04@sha256:77eb101c607d6e3d4f5ad0c8a02c2136c689b98aba1f359e6502ba517e5c57ec
 RUN dpkg --add-architecture i386 \
     && apt-get update \
     && apt-get upgrade -y \

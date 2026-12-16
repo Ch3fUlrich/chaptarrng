@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=mirror.gcr.io/docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 
 # This Dockerfile uses cross-compilation to build for multiple architectures
 # efficiently without QEMU emulation overhead
@@ -44,7 +44,7 @@ RUN set -eu; \
     esac
 
 ###### mp4v2 stage ######
-FROM --platform=$TARGETPLATFORM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS mp4v2
+FROM --platform=$TARGETPLATFORM public.ecr.aws/docker/library/alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS mp4v2
 RUN set -eux; \
     apk upgrade --no-cache; \
     apk add --no-cache libstdc++ libgcc; \

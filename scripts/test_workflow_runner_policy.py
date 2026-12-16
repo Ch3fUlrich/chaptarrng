@@ -159,9 +159,23 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertEqual(security_gate.count("ref: ${{ env.SECURITY_POLICY_SHA }}"), 5)
         self.assertNotIn("ref: ${{ github.event.pull_request", security_gate)
 
+    def test_release_and_scan_builders_use_the_same_pinned_mirrors(self) -> None:
+        publish = (WORKFLOW.parent / "docker-publish.yml").read_text(encoding="utf-8")
+        scan = (WORKFLOW.parents[1] / "actions/security-image-scan/action.yml").read_text(encoding="utf-8")
+        build = WORKFLOW.read_text(encoding="utf-8")
+        for pattern in (
+            r"image=mirror\.gcr\.io/moby/buildkit:[\w.-]+@sha256:[a-f0-9]{64}",
+            r"image: mirror\.gcr\.io/tonistiigi/binfmt@sha256:[a-f0-9]{64}",
+        ):
+            expected = re.findall(pattern, build)
+            self.assertEqual(len(expected), 1)
+            for source in (scan, publish):
+                self.assertEqual(re.findall(pattern, source), expected)
+        self.assertRegex(publish, r"sbom: generator=mirror\.gcr\.io/docker/buildkit-syft-scanner:[\w.-]+@sha256:[a-f0-9]{64}")
+
     def test_semgrep_workflows_share_the_current_digest_pinned_image(self) -> None:
         workflow_dir = WORKFLOW.parent
-        image = "semgrep/semgrep:1.185.0@sha256:67518c174185a2043fdbed16c70631b79209499b3671178e7194379b48295a0d"
+        image = "mirror.gcr.io/semgrep/semgrep:1.185.0@sha256:67518c174185a2043fdbed16c70631b79209499b3671178e7194379b48295a0d"
         security_action = (WORKFLOW.parents[1] / "actions/security-source-scan/action.yml").read_text(encoding="utf-8")
         self.assertIn(image, security_action)
         for name in ("semgrep-community.yml",):
@@ -345,7 +359,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIn('image="local/chaptarrng-release-x86-handoff-fixture:$GITHUB_RUN_ID"', installed)
         self.assertNotIn("--platform linux/386", installed)
         x86_fixture = (Path(__file__).resolve().parents[1] / "integration/standalone-handoff/Dockerfile.x86").read_text(encoding="utf-8")
-        self.assertIn("FROM ubuntu:24.04@sha256:77eb101c607d6e3d4f5ad0c8a02c2136c689b98aba1f359e6502ba517e5c57ec", x86_fixture)
+        self.assertIn("FROM public.ecr.aws/docker/library/ubuntu:24.04@sha256:77eb101c607d6e3d4f5ad0c8a02c2136c689b98aba1f359e6502ba517e5c57ec", x86_fixture)
         self.assertIn("libicu74:i386", x86_fixture)
         self.assertIn("libsqlite3-0:i386", x86_fixture)
         desktop = job_block(release, "installed-release-desktop")
@@ -895,8 +909,8 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
     def test_postgres_restore_uses_client_matching_server_major(self) -> None:
         source = WORKFLOW.read_text(encoding="utf-8")
         migrations = job_block(source, "postgres-migrations")
-        self.assertIn("image: postgres:16-bookworm@sha256:", migrations)
-        self.assertIn("CHAPTARRNG_POSTGRES_IMAGE: postgres:16-bookworm@sha256:", migrations)
+        self.assertIn("image: public.ecr.aws/docker/library/postgres:16-bookworm@sha256:", migrations)
+        self.assertIn("CHAPTARRNG_POSTGRES_IMAGE: public.ecr.aws/docker/library/postgres:16-bookworm@sha256:", migrations)
         self.assertIn("bash scripts/setup-postgres-test-tools.sh", migrations)
         tools = (WORKFLOW.parents[2] / "scripts/setup-postgres-test-tools.sh").read_text()
         self.assertIn('"$CHAPTARRNG_POSTGRES_IMAGE" "$tool" "$@"', tools)

@@ -71,11 +71,13 @@ jobs:
     - name: Set up QEMU for target-platform runtime steps
       uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       with:
-        image: tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+        image: mirror.gcr.io/tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
         platforms: arm,arm64
 
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      with:
+        driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
 
     - name: Validate release inputs
       shell: bash
@@ -187,7 +189,7 @@ jobs:
           org.opencontainers.image.revision=${{ inputs.sha }}
         cache-from: type=gha
         cache-to: type=gha,mode=max
-        sbom: true
+        sbom: generator=mirror.gcr.io/docker/buildkit-syft-scanner:stable-1@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430
         provenance: mode=max
 
     - name: Verify Skopeo was installed by the private JIT broker

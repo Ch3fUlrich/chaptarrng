@@ -850,10 +850,10 @@ jobs:
       )
     runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-postgres-migrations"]}}', github.run_id)) }}
     env:
-      CHAPTARRNG_POSTGRES_IMAGE: postgres:16-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
+      CHAPTARRNG_POSTGRES_IMAGE: public.ecr.aws/docker/library/postgres:16-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
     services:
       postgres:
-        image: postgres:16-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
+        image: public.ecr.aws/docker/library/postgres:16-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
         env:
           POSTGRES_USER: chaptarr
           POSTGRES_PASSWORD: chaptarr
@@ -977,7 +977,7 @@ jobs:
     - name: Set up QEMU for target-platform runtime steps
       uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       with:
-        image: tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+        image: mirror.gcr.io/tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
         platforms: arm,arm64
 
     - name: Set up Docker Buildx
@@ -994,6 +994,7 @@ jobs:
           [registry."docker.io"]
             ca = ["/etc/ssl/certs/ca-certificates.crt"]
         driver-opts: |
+          image=mirror.gcr.io/moby/buildkit:buildx-stable-1@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
           env.HTTP_PROXY=${{ env.BUILDKIT_EGRESS_PROXY }}
           env.HTTPS_PROXY=${{ env.BUILDKIT_EGRESS_PROXY }}
           env.http_proxy=${{ env.BUILDKIT_EGRESS_PROXY }}

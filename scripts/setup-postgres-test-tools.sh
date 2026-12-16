@@ -6,7 +6,7 @@ set -euo pipefail
 : "${GITHUB_PATH:?GitHub Actions PATH output is required}"
 : "${CHAPTARRNG_POSTGRES_IMAGE:?A digest-pinned PostgreSQL image is required}"
 [[ "$RUNNER_TEMP" == /* && -d "$RUNNER_TEMP" ]]
-[[ "$CHAPTARRNG_POSTGRES_IMAGE" =~ ^postgres:[0-9]+-bookworm@sha256:[a-f0-9]{64}$ ]]
+[[ "$CHAPTARRNG_POSTGRES_IMAGE" =~ ^public\.ecr\.aws/docker/library/postgres:[0-9]+-bookworm@sha256:[a-f0-9]{64}$ ]]
 bash scripts/setup-acceptance-python.sh
 client_dir="$RUNNER_TEMP/postgres-client-bin"
 mkdir -p -- "$client_dir"
