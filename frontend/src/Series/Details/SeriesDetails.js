@@ -8,6 +8,7 @@ import PageToolbarButton from 'Components/Page/Toolbar/PageToolbarButton';
 import PageToolbarSection from 'Components/Page/Toolbar/PageToolbarSection';
 import { icons } from 'Helpers/Props';
 import translate from 'Utilities/String/translate';
+import SeriesPlan from './SeriesPlan';
 import SeriesNarratorMatrix from './SeriesNarratorMatrix';
 import styles from './SeriesDetails.css';
 
@@ -22,6 +23,9 @@ class SeriesDetails extends Component {
       description,
       workCount,
       primaryWorkCount,
+      books,
+      localSeriesId,
+      mediaType,
       numbered
     } = this.props;
 
@@ -62,7 +66,12 @@ class SeriesDetails extends Component {
 
             <div className={styles.books}>
               <h3>{translate('BooksInSeries')}</h3>
-              {/* Book list will be implemented here */}
+              <SeriesPlan
+                key={JSON.stringify([localSeriesId, mediaType])}
+                series={localSeriesId}
+                format={mediaType || 'ebook'}
+                books={books || []}
+              />
             </div>
 
             <SeriesNarratorMatrix title={title} />
@@ -76,6 +85,9 @@ class SeriesDetails extends Component {
 
 SeriesDetails.propTypes = {
   id: PropTypes.number.isRequired,
+  books: PropTypes.array,
+  localSeriesId: PropTypes.string.isRequired,
+  mediaType: PropTypes.string,
   title: PropTypes.string.isRequired,
   description: PropTypes.string,
   workCount: PropTypes.number,

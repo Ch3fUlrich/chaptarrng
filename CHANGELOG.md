@@ -8,6 +8,10 @@ history grouped from conventional commits.
 
 ### User-facing changes
 
+#### Added
+
+- Plan series reading order and share confirmed gaps from your browser. Source checkouts include local audiobook review, blind samples and EPUB chapter alignment tools.
+
 #### Fixed
 
 - Route Unknown Text imports to the saved ebook folder, shorten oversized generated Linux names, and preserve the filesystem error when folder creation fails. Use a shorter write test for deep library paths.
