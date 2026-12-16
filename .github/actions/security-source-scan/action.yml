@@ -44,7 +44,7 @@ runs:
         set -euo pipefail
         python3 policy/scripts/check-scan-suppressions.py policy source
         docker pull semgrep/semgrep:1.185.0@sha256:67518c174185a2043fdbed16c70631b79209499b3671178e7194379b48295a0d
-        docker pull aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+        docker pull ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
         mkdir -p reports "$RUNNER_TEMP/trivy-cache" "$RUNNER_TEMP/security-rules"
         python3 policy/scripts/prepare-semgrep-rules.py "$RUNNER_TEMP/security-rules" --download-only
         docker run --rm --network none --user "$(id -u):$(id -g)" --entrypoint python \
@@ -53,7 +53,7 @@ runs:
           /policy/scripts/prepare-semgrep-rules.py /rules
         docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e TRIVY_CACHE_DIR=/cache \
           --mount "type=bind,src=$RUNNER_TEMP/trivy-cache,dst=/cache" \
-          aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
+          ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
           image --cache-dir /cache --download-db-only
         test -s "$RUNNER_TEMP/trivy-cache/db/trivy.db"
         test -s "$RUNNER_TEMP/trivy-cache/db/metadata.json"
@@ -89,7 +89,7 @@ runs:
           -v "$PWD/source:/src:ro" -v "$PWD/policy:/policy:ro" \
           --mount "type=bind,src=$RUNNER_TEMP/trivy-cache,dst=/cache" \
           -v "$PWD/reports:/reports" -w /src \
-          aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
+          ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
           fs --cache-dir /cache --skip-db-update --skip-java-db-update --skip-check-update \
             --config= --ignorefile /policy/.trivyignore.yaml --show-suppressed --secret-config= --scanners vuln,secret,misconfig --include-dev-deps \
             --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL --exit-code 1 --timeout 20m \
@@ -105,7 +105,7 @@ runs:
         docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
           --read-only --pids-limit 128 --memory 1g --tmpfs /tmp:rw,nosuid,nodev,size=64m \
           --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/reports:/reports" \
-          aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
+          ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
           convert --config= --ignorefile= --format cyclonedx --output /reports/dependencies.cdx.json /reports/trivy.json
     - name: Retain source scan reports
       if: always()

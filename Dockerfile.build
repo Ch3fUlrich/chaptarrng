@@ -6,15 +6,15 @@ ARG BUILDARCH
 COPY packaging/scripts/patch-npm-picomatch.sh /tmp/patch-npm-picomatch.sh
 RUN set -eux; \
     case "$BUILDARCH" in \
-        amd64) node_arch=x64; node_sha=518674de2b621728a5e4486f5fb3b7d2900bb3cc4aa97969edaa463db99f9778; go_arch=amd64; go_sha=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840 ;; \
-        arm64) node_arch=arm64; node_sha=80a330b35415382878df18d41afbd106ea89bfb3be0087d6608e289a14c5cc7d; go_arch=arm64; go_sha=3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92 ;; \
+        amd64) node_arch=x64; node_sha=518674de2b621728a5e4486f5fb3b7d2900bb3cc4aa97969edaa463db99f9778; go_arch=amd64; go_sha=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91 ;; \
+        arm64) node_arch=arm64; node_sha=80a330b35415382878df18d41afbd106ea89bfb3be0087d6608e289a14c5cc7d; go_arch=arm64; go_sha=6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb ;; \
         *) echo "Unsupported build architecture for Node.js or Go: $BUILDARCH" >&2; exit 1 ;; \
     esac; \
     curl --fail --location --silent --show-error "https://nodejs.org/dist/v26.13.1/node-v26.13.1-linux-${node_arch}.tar.gz" -o /tmp/node.tar.gz; \
     echo "$node_sha  /tmp/node.tar.gz" | sha256sum -c -; \
     tar -xzf /tmp/node.tar.gz --strip-components=1 -C /usr/local; \
     rm /tmp/node.tar.gz; \
-    curl --fail --location --silent --show-error "https://go.dev/dl/go1.27.4.linux-${go_arch}.tar.gz" -o /tmp/go.tar.gz; \
+    curl --fail --location --silent --show-error "https://go.dev/dl/go1.27.5.linux-${go_arch}.tar.gz" -o /tmp/go.tar.gz; \
     echo "$go_sha  /tmp/go.tar.gz" | sha256sum -c -; \
     tar -xzf /tmp/go.tar.gz -C /usr/local; \
     rm /tmp/go.tar.gz; \

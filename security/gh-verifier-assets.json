@@ -3,9 +3,9 @@
   "source": "https://github.com/cli/cli/tree/3d5a9e355a837f2f5ee78d7484c118cc1342ad1a",
   "source_commit": "3d5a9e355a837f2f5ee78d7484c118cc1342ad1a",
   "source_sha256": "2efd73b8567dead91626d5f1465b361d7b3c6499867cbe2e1c9faff0bc9a1f8e",
-  "go_version": "1.27.4",
-  "golang_x_net": "v0.62.0",
-  "golang_x_net_sum": "18ELalfM5+XNRwzM2nYqXsZQ9ByS1uhj2O/U7+5jqRY=",
-  "golang_x_crypto": "v0.59.0",
-  "golang_x_crypto_sum": "xS2jhqYbzNrpvkWP2YTDf4TJwBy3ykR03i8vFDxEc7c="
+  "go_version": "1.27.5",
+  "golang_x_net": "v0.64.0",
+  "golang_x_net_sum": "53ifrhEzp+ONK30skBCpjs0ucZyn/eIpWUhqQQjrFNM=",
+  "golang_x_crypto": "v0.60.0",
+  "golang_x_crypto_sum": "ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I="
 }

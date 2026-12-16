@@ -71,11 +71,11 @@ runs:
       run: |
         set -euo pipefail
         python3 policy/scripts/check-scan-suppressions.py policy source
-        docker pull aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+        docker pull ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
         mkdir -p "$RUNNER_TEMP/trivy-cache" "$RUNNER_TEMP/container-scan"
         docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e TRIVY_CACHE_DIR=/cache \
           --mount "type=bind,src=$RUNNER_TEMP/trivy-cache,dst=/cache" \
-          aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
+          ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
           image --cache-dir /cache --download-db-only
         test -s "$RUNNER_TEMP/trivy-cache/db/trivy.db"
         test -s "$RUNNER_TEMP/trivy-cache/db/metadata.json"
@@ -119,7 +119,7 @@ runs:
           --mount "type=bind,src=$RUNNER_TEMP/container-scan/image.tar,dst=/image.tar,readonly" \
           --mount "type=bind,src=$PWD/policy/.trivyignore.yaml,dst=/trivyignore.yaml,readonly" \
           --mount "type=bind,src=$RUNNER_TEMP/container-scan,dst=/reports" \
-          aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
+          ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
           image --cache-dir /cache --skip-db-update --skip-java-db-update --skip-check-update \
             --ignorefile /trivyignore.yaml --show-suppressed --scanners vuln \
             --severity HIGH,CRITICAL --exit-code 1 --timeout 20m \
