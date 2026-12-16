@@ -92,7 +92,7 @@ for pkgbase in chaptarrng-bin bookshelfng-bin; do
     --env PKGBASE="$pkgbase" \
     --env VERSION="$version" \
     --env USE_LOCAL_SOURCE="$use_local_source" \
-    archlinux:base-devel \
+    public.ecr.aws/docker/library/archlinux:base-devel@sha256:77c25013573c376b92eb96021aa0e2920d7430c0cb81c44dcfe98838d4b05b4a \
     bash -euc '
       mkdir -p /tmp/aur-package /tmp/pkgdest
       cp -R /pkg/. /tmp/aur-package/

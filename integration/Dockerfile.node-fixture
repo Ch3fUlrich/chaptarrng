@@ -4,8 +4,9 @@ ARG NODE_SHA256=061ec3e3062115705b56b51fa9cc330ab50d34b6969387d4e4b1a50c6809acc2
 FROM mcr.microsoft.com/dotnet/sdk:11.0.101-resolute@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d
 ARG NODE_VERSION
 ARG NODE_SHA256
-RUN set -eux; \
-    apt-get update; \
+RUN --mount=type=bind,source=packaging/scripts/update-ubuntu-index.sh,target=/tmp/update-index.sh \
+    set -eux; \
+    sh /tmp/update-index.sh; \
     apt-get upgrade -y; \
     rm -rf /var/lib/apt/lists/*; \
     curl --fail --location --silent --show-error "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.gz" -o /tmp/node.tar.gz; \
