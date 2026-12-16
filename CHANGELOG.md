@@ -10,6 +10,7 @@ history grouped from conventional commits.
 
 #### Added
 
+- Exchange chapter reactions with a reading buddy and reveal them as you finish chapters.
 - Plan series reading order and share confirmed gaps from your browser. Source checkouts include local audiobook review, blind samples and EPUB chapter alignment tools.
 
 #### Fixed
