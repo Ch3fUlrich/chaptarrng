@@ -1,3 +1,4 @@
+import BuddyRead from './BuddyRead';
 import PropTypes from 'prop-types';
 import React, { Component } from 'react';
 import { Tab, TabList, TabPanel, Tabs } from 'react-tabs';
@@ -350,6 +351,7 @@ class BookDetails extends Component {
           </SwipeHeaderConnector>
 
           <div className={styles.contentContainer}>
+            <BuddyRead key={id} scope={'chaptarr/' + id} suggested={this.props.bookRecord.isbn13 || ''} count={chapters?.length || 0} />
             <BookRelatedFormats
               bookId={id}
               mediaType={mediaType === 'ebook' ? 'ebook' : 'audiobook'}
