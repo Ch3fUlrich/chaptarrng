@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace NzbDrone.Core.ThingiProvider
 {
     public class ProviderMessage
@@ -13,6 +15,7 @@ namespace NzbDrone.Core.ThingiProvider
             Type = type;
         }
 
+        [JsonConstructor]
         public ProviderMessage(string message, ProviderMessageType type, string messageId, object messageParameters = null)
             : this(message, type)
         {
