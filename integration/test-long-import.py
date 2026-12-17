@@ -13,8 +13,7 @@ import subprocess
 import tempfile
 import threading
 import time
-import urllib.error
-import urllib.request
+from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -120,20 +119,24 @@ procs = []
 
 
 def call(path, body=None):
-    req = urllib.request.Request(
-        f"http://127.0.0.1:{port}" + path,
-        data=None if body is None else json.dumps(body).encode(),
-        headers={
-            "X-Api-Key": key,
-            "Content-Type": "application/json",
-            "X-ChaptarrNG-Client": "native",
-        },
-    )
+    connection = HTTPConnection("127.0.0.1", port, timeout=15)
     try:
-        with urllib.request.urlopen(req, timeout=15) as response:
+        connection.request(
+            "GET" if body is None else "POST",
+            path,
+            body=None if body is None else json.dumps(body).encode(),
+            headers={
+                "X-Api-Key": key,
+                "Content-Type": "application/json",
+                "X-ChaptarrNG-Client": "native",
+            },
+        )
+        with connection.getresponse() as response:
+            if not 200 <= response.status < 300:
+                raise RuntimeError(f"{path} returned HTTP {response.status}")
             return json.load(response)
-    except urllib.error.HTTPError as e:
-        raise RuntimeError(f"{path}: {e.code} {e.read().decode()}") from None
+    finally:
+        connection.close()
 
 
 def wait(check, seconds=65):
@@ -143,7 +146,7 @@ def wait(check, seconds=65):
             x = check()
             if x:
                 return x
-        except (ConnectionError, urllib.error.URLError):
+        except (ConnectionError, TimeoutError):
             pass
         time.sleep(0.35)
     raise RuntimeError(f"timed out: {check.__name__}")
