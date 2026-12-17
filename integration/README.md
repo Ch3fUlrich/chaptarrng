@@ -504,3 +504,22 @@ scripts also passed through the isolated Compose stack using a temporary
 runtime image assembled from that prebuilt artifact with `--no-build`. That
 earlier run did not validate the checked-in `Dockerfile.build` path; the later
 source-build run above does.
+
+## Long filename imports on Linux
+
+Use FFmpeg, Python 3.9+ and a private work directory on a filesystem supporting
+hardlinks and 255-byte filenames. Each run creates a fresh subdirectory and
+retains its synthetic database, configuration and logs there. The test starts
+a local metadata stub and the actual server on loopback. It preserves a
+240-byte MP3 filename and enables release-date updates to exercise hardlink
+separation. Check the stored edition, file contents and restart readback.
+
+```sh
+python3 integration/test-long-import.py "$candidate" "$work"
+python3 integration/test-long-import.py "$candidate" "$work" --upgrade
+python3 integration/test-long-import.py "$v1065" "$work" --retry-with "$candidate"
+```
+
+Set the executable paths to the extracted Linux Chaptarr binaries. The first
+two commands fail with v0.9.1065 even though ManualImport reports completion.
+The last command requires that failure and retries on the same data directory.

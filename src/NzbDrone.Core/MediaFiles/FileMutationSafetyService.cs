@@ -1,4 +1,3 @@
-using System;
 using System.IO;
 using NLog;
 using NzbDrone.Common.Disk;
@@ -83,7 +82,7 @@ namespace NzbDrone.Core.MediaFiles
                 }
             }
 
-            var temporaryPath = $"{path}.chaptarr-mutable~{Guid.NewGuid():N}";
+            var temporaryPath = ImportStagingPath.Create(path, "mutable");
             try
             {
                 _logger.Info("Breaking destination hardlink before mutating file metadata: {0}", path);

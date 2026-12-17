@@ -8,6 +8,7 @@ using NUnit.Framework;
 using NzbDrone.Common.Disk;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.MediaFiles;
+using NzbDrone.Core.MediaFiles.BookImport;
 
 namespace Chaptarr.Core.Test.MediaFiles
 {
@@ -95,6 +96,50 @@ namespace Chaptarr.Core.Test.MediaFiles
                 Assert.That(File.ReadAllText(source), Is.EqualTo("original"));
                 Assert.That(File.ReadAllText(destination), Is.EqualTo("library-mutated"));
             });
+        }
+
+        [TestCase(205)]
+        [TestCase(206)]
+        [TestCase(255)]
+        [Platform("Linux")]
+        public void hardlink_import_should_preserve_downloader_bytes_at_filename_limit(int bytes)
+        {
+            var (source, linked) = CreateHardlinkedPair();
+            var destination = Path.Combine(_tempDirectory, LongBookName(bytes));
+            File.Move(linked, destination);
+            _configProxy.FileDate = FileDateType.BookReleaseDate;
+
+            BuildSubject().PrepareImportDestination(new BookFile { Path = destination }, TransferMode.HardLink);
+
+            Assert.That(File.ReadAllText(destination), Is.EqualTo("original"));
+            File.WriteAllText(destination, "retagged");
+            Assert.That(File.ReadAllText(source), Is.EqualTo("original"));
+            Assert.That(Directory.GetFiles(_tempDirectory), Is.EquivalentTo(new[] { source, destination }));
+        }
+
+        [TestCase(205)]
+        [TestCase(206)]
+        [TestCase(255)]
+        [Platform("Linux")]
+        public void upgrade_can_stage_and_restore_a_valid_long_book_name(int bytes)
+        {
+            var original = Path.Combine(_tempDirectory, LongBookName(bytes));
+            File.WriteAllText(original, "previous edition");
+            var backup = ImportApprovedBooks.GetUniqueUpgradeBackupPath(original);
+            Assert.That(Path.GetDirectoryName(backup), Is.EqualTo(_tempDirectory));
+            Assert.That(backup, Does.Contain(".chaptarr-upgrade~"));
+            Assert.That(backup, Does.Not.Contain("\uFFFD"));
+            File.Move(original, backup);
+            File.WriteAllText(original, "failed upgrade");
+            File.Move(backup, original, true);
+            Assert.That(File.ReadAllText(original), Is.EqualTo("previous edition"));
+            Assert.That(Directory.GetFiles(_tempDirectory), Is.EquivalentTo(new[] { original }));
+        }
+
+        private static string LongBookName(int bytes)
+        {
+            // Each supplementary character takes four UTF-8 bytes and two UTF-16 code units.
+            return string.Concat(System.Linq.Enumerable.Repeat("📚", (bytes - 4) / 4)) + new string('a', (bytes - 4) % 4) + ".mp3";
         }
 
         [Test]

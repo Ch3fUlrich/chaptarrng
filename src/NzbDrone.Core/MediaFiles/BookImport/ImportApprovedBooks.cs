@@ -4218,27 +4218,10 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 return bookFile;
             }
 
-        private static string GetUniqueUpgradeBackupPath(string originalPath)
+        internal static string GetUniqueUpgradeBackupPath(string originalPath)
         {
-            var directory = Path.GetDirectoryName(originalPath);
-            if (string.IsNullOrWhiteSpace(directory))
-            {
-                directory = Path.GetDirectoryName(Path.GetFullPath(originalPath)) ?? ".";
-            }
-
-            var fileName = Path.GetFileName(originalPath);
-
-            // Same directory ensures same volume so rename is atomic and fast.
-            for (var attempt = 0; attempt < 10; attempt++)
-            {
-                var candidate = Path.Combine(directory, $"{fileName}.chaptarr-upgrade~{Guid.NewGuid():N}");
-                if (!File.Exists(candidate))
-                {
-                    return candidate;
-                }
-            }
-
-            return Path.Combine(directory, $"{fileName}.chaptarr-upgrade~{Guid.NewGuid():N}");
+            // File.Move refuses to overwrite a colliding entry. Stay on the same volume for rollback.
+            return ImportStagingPath.Create(originalPath, "upgrade");
         }
 
         private void FinalizePendingFileCommits(IEnumerable<PendingFileCommit> pendingFileCommits)
