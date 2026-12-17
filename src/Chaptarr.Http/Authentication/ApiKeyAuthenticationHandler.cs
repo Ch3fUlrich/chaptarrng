@@ -32,6 +32,7 @@ namespace Chaptarr.Http.Authentication
         private readonly byte[] _apiKeyBytes;
         private readonly byte[] _seerrApiKeyBytes;
         private readonly bool _allowApiKeyQuery;
+        private readonly bool _allowSeerrQueueRemoval;
 
         public ApiKeyAuthenticationHandler(IOptionsMonitor<ApiKeyAuthenticationOptions> options,
             ILoggerFactory logger,
@@ -45,6 +46,7 @@ namespace Chaptarr.Http.Authentication
             var seerrApiKey = config.SeerrApiKey ??
                               Environment.GetEnvironmentVariable("BOOKSHELF_SEERRNG_API_KEY");
             _seerrApiKeyBytes = Encoding.UTF8.GetBytes(seerrApiKey ?? string.Empty);
+            _allowSeerrQueueRemoval = authOptions.Value.AllowSeerrQueueRemoval;
             _allowApiKeyQuery = authOptions.Value.AllowApiKeyQuery ??
                                 !string.Equals(Environment.GetEnvironmentVariable("BOOKSHELF_ALLOW_API_KEY_QUERY"), "false", StringComparison.OrdinalIgnoreCase);
         }
@@ -127,7 +129,7 @@ namespace Chaptarr.Http.Authentication
                 providedBytes.Length == _seerrApiKeyBytes.Length &&
                 CryptographicOperations.FixedTimeEquals(providedBytes, _seerrApiKeyBytes))
             {
-                if (!await SeerrApiKeyAccessPolicy.IsAllowedAsync(Request))
+                if (!await SeerrApiKeyAccessPolicy.IsAllowedAsync(Request, _allowSeerrQueueRemoval))
                 {
                     var path = Request.PathBase.Add(Request.Path).Value ?? "/";
                     return AuthenticateResult.Fail($"The SeerrNG service credential cannot access {Request.Method} {path}.");

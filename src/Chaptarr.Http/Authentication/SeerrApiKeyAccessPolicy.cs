@@ -19,7 +19,7 @@ namespace Chaptarr.Http.Authentication
             @"^/readarr/(?:hc|gr)/(?:ebook|audiobook)/api/v1(?<suffix>/.*)?$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
-        public static async Task<bool> IsAllowedAsync(HttpRequest request)
+        public static async Task<bool> IsAllowedAsync(HttpRequest request, bool allowQueueRemoval = false)
         {
             if (request == null)
             {
@@ -70,10 +70,46 @@ namespace Chaptarr.Http.Authentication
 
             if (string.Equals(method, "DELETE", StringComparison.OrdinalIgnoreCase))
             {
-                return IsNumericItemPath(suffix, "/pendingauthorimport");
+                return IsNumericItemPath(suffix, "/pendingauthorimport") ||
+                       (allowQueueRemoval && IsNumericItemPath(suffix, "/queue") && IsQueueRemovalQueryAllowed(request));
             }
 
             return false;
+        }
+
+        private static bool IsQueueRemovalQueryAllowed(HttpRequest request)
+        {
+            // The controller defaults to removing client data. Require an explicit choice.
+            if (!request.Query.ContainsKey("removeFromClient") || !HasValidOptionalMediaType(request))
+            {
+                return false;
+            }
+
+            foreach (var entry in request.Query)
+            {
+                if (string.Equals(entry.Key, "mediaType", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (entry.Value.Count != 1 || !bool.TryParse(entry.Value[0], out var enabled))
+                {
+                    return false;
+                }
+
+                switch (entry.Key.ToLowerInvariant())
+                {
+                    case "removefromclient":
+                    case "blocklist":
+                    case "skipredownload":
+                    case "changecategory" when !enabled:
+                        break;
+                    default:
+                        return false;
+                }
+            }
+
+            return true;
         }
 
         private static string GetApiSuffix(string path)
@@ -161,6 +197,11 @@ namespace Chaptarr.Http.Authentication
                 return false;
             }
 
+            return HasValidOptionalMediaType(request);
+        }
+
+        private static bool HasValidOptionalMediaType(HttpRequest request)
+        {
             var mediaTypes = request.Query["mediaType"];
             return mediaTypes.Count <= 1 &&
                    (mediaTypes.Count == 0 ||

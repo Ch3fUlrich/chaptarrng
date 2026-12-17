@@ -99,6 +99,31 @@ namespace Chaptarr.Core.Test.Http.Authentication
             Assert.That(legacyKey.Succeeded, Is.False);
         }
 
+        [TestCase(false, "/api/v1/queue/1562888726", "?removeFromClient=true", false)]
+        [TestCase(true, "/api/v1/queue/1562888726", "?mediaType=audiobook&removeFromClient=true&blocklist=true&skipRedownload=false&changeCategory=false", true)]
+        [TestCase(true, "/readarr/hc/ebook/api/v1/queue/1", "?removeFromClient=false", true)]
+        [TestCase(true, "/api/v1/queue/1", "", false)]
+        [TestCase(true, "/api/v1/queue/1", "?removeFromClient=true&removeFromClient=false", false)]
+        [TestCase(true, "/api/v1/queue/1", "?removeFromClient=true&changeCategory=true", false)]
+        [TestCase(true, "/api/v1/queue/1", "?removeFromClient=false&unexpected=true", false)]
+        [TestCase(true, "/api/v1/queue/1", "?mediaType=all&removeFromClient=true", false)]
+        [TestCase(true, "/api/v1/queue/1", "?removeFromClient=x", false)]
+        [TestCase(true, "/api/v1/queue/0", "?removeFromClient=true", false)]
+        [TestCase(true, "/api/v1/queue/bulk", "?removeFromClient=true", false)]
+        [TestCase(true, "/api/v1/book/1", "?removeFromClient=true", false)]
+        public async Task seerr_queue_removal_requires_opt_in_and_one_explicit_item(bool enabled, string path, string query, bool expected)
+        {
+            var context = new DefaultHttpContext();
+            context.Request.Method = "DELETE";
+            context.Request.Path = path;
+            context.Request.QueryString = new QueryString(query);
+            context.Request.Headers["X-Api-Key"] = "seerr-key";
+
+            var result = await Authenticate(context, "API", "apikey", new AuthOptions { AllowSeerrQueueRemoval = enabled }, "seerr-key");
+
+            Assert.That(result.Succeeded, Is.EqualTo(expected));
+        }
+
         [Test]
         public async Task should_identify_denied_seerr_endpoint_without_logging_query_values()
         {

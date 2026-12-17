@@ -15,6 +15,9 @@ history grouped from conventional commits.
 
 #### Fixed
 
+- Fix Direct Download indexer Test and Save when the editor posts an informational message (#305).
+- Allow operators to opt into single-item queue removal for the SeerrNG service key (#304). See the [integration guide](docs/SEERRNG_INTEGRATION.md) for download deletion risks.
+
 - Preserve long library filenames during hardlink imports and upgrades by reserving room for temporary file suffixes. Retry previously failed imports.
 
 - Route Unknown Text imports to the saved ebook folder, shorten oversized generated Linux names, and preserve the filesystem error when folder creation fails. Use a shorter write test for deep library paths.

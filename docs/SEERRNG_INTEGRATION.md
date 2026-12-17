@@ -122,13 +122,27 @@ state or overwriting an existing preference. SeerrNG's format-scoped Chaptarr
 adapter supplies the audiobook query value for these requests.
 
 The credential cannot read or change global settings or API-key endpoints,
-delete books or authors, delete files, run other commands, or use author
+delete books, authors or library files, run other commands, or use author
 media-move operations. This includes `/config/host`, `/config/hardcover`,
 `/config/development`, and `/system/health`. Book-file and history reads must
 include one positive `bookId`. Those routes remain available only through the
 regular API key or an administrator session.
 SeerrNG's standard request, search, status, and pending-import workflows use
 the restricted route set.
+
+**Optional queue removal** is disabled by default. To let SeerrNG clean up
+requests or recover failed downloads, set
+`CHAPTARR__AUTH__ALLOWSEERRQUEUEREMOVAL=true` in ChaptarrNG and restart the
+application. This applies to every holder of the service key, including a
+legacy key. It allows removal of any single queue ID, even if another user
+requested it. With `removeFromClient=true`, the client can delete the download
+and its files. Existing seeding protections still apply.
+
+Send the key in a header for `DELETE /api/v1/queue/{id}`. Include an explicit
+boolean `removeFromClient`. Optional parameters are boolean `blocklist` and
+`skipRedownload`, `changeCategory=false`, and `mediaType` set to `ebook` or
+`audiobook`. Bulk deletion and category changes remain blocked. Unset the
+option and restart the application to revoke this permission.
 
 Both credentials can use the `X-Api-Key` or `Authorization: Bearer` header.
 For Readarr-compatible clients, `?apikey=` remains enabled by default. Set
