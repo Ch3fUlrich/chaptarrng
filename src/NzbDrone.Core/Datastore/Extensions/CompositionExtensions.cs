@@ -7,7 +7,8 @@ namespace NzbDrone.Core.Datastore.Extensions
     {
         public static IContainer AddDatabase(this IContainer container)
         {
-            // Database startup must also work when assembly scanning misses the factory.
+            // Database startup must also work when assembly scanning misses the factory or restoration service on Linux x86.
+            container.Register<IRestoreDatabase, DatabaseRestorationService>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
             container.Register<IDbFactory, DbFactory>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
             container.RegisterDelegate<IDbFactory, IMainDatabase>(f => new MainDatabase(f.Create()), Reuse.Singleton);
             container.RegisterDelegate<IDbFactory, ILogDatabase>(f => new LogDatabase(f.Create(MigrationType.Log)), Reuse.Singleton);

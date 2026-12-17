@@ -18,6 +18,9 @@ using NLog;
 using NLog.Extensions.Logging;
 using Npgsql;
 using PdfSharp;
+using NzbDrone.Common;
+using NzbDrone.Common.Cache;
+using NzbDrone.Common.TPL;
 using NzbDrone.Common.Composition.Extensions;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.EnvironmentInfo;
@@ -73,8 +76,15 @@ namespace NzbDrone.Host
                 Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         }
 
+        // Linux x86 assembly discovery can miss dependencies of ApplicationStartingEvent handlers.
+        // Keep explicit registrations supplied by either host.
         internal static void RegisterEventAggregator(IContainer container)
         {
+            container.Register<ICacheManager, CacheManager>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
+            container.Register<IRateLimitService, RateLimitService>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
+            container.Register<ICheckUpdateService, CheckUpdateService>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
+            container.Register<IServiceFactory, ServiceFactory>(
+                Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
             container.Register<IEventAggregator, EventAggregator>(
                 Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         }

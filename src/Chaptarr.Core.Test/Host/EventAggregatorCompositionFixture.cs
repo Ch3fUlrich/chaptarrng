@@ -3,8 +3,11 @@ using Moq;
 using NLog;
 using NUnit.Framework;
 using NzbDrone.Common;
+using NzbDrone.Common.Cache;
+using NzbDrone.Common.TPL;
 using NzbDrone.Common.Composition.Extensions;
 using NzbDrone.Core.Messaging.Events;
+using NzbDrone.Core.Update;
 using NzbDrone.Host;
 
 namespace Chaptarr.Core.Test.Host
@@ -12,6 +15,21 @@ namespace Chaptarr.Core.Test.Host
     [TestFixture]
     public class EventAggregatorCompositionFixture
     {
+        [Test]
+        public void should_resolve_event_aggregator_without_service_factory_scanning()
+        {
+            using var container = new Container(rules => rules.WithNzbDroneRules());
+            container.RegisterInstance(LogManager.GetLogger(nameof(EventAggregatorCompositionFixture)));
+
+            Bootstrap.RegisterEventAggregator(container);
+
+            Assert.That(container.Resolve<ICacheManager>(), Is.TypeOf<CacheManager>());
+            Assert.That(container.Resolve<IRateLimitService>(), Is.TypeOf<RateLimitService>());
+            Assert.That(container.IsRegistered<ICheckUpdateService>(), Is.True);
+            Assert.That(container.Resolve<IServiceFactory>(), Is.TypeOf<ServiceFactory>());
+            Assert.That(container.Resolve<IEventAggregator>(), Is.TypeOf<EventAggregator>());
+        }
+
         [Test]
         public void should_register_event_aggregator_explicitly()
         {
