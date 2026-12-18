@@ -3118,9 +3118,17 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             }
 
             ApplySearchMetadataPreferences(books);
-            return BuildAdditionalSearchResults(books
+            var distinctBooks = books
                 .Where(book => book != null && !string.IsNullOrWhiteSpace(GetBookKey(book)))
-                .DistinctBy(GetBookKey));
+                .DistinctBy(GetBookKey)
+                .ToList();
+            var results = BuildAdditionalSearchResults(distinctBooks);
+            results.AddRange(distinctBooks
+                .SelectMany(book => book.SeriesLinks ?? new List<SeriesBookLink>())
+                .Where(link => link?.Series?.IsLoaded == true && link.Series.Value?.HardcoverSeriesId.IsNullOrWhiteSpace() == false)
+                .Select(link => link.Series.Value)
+                .DistinctBy(series => series.HardcoverSeriesId));
+            return results;
         }
 
         private static bool HasHardcoverWorkPrefix(string value)

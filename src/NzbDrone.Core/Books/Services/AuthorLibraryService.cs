@@ -389,7 +389,7 @@ namespace NzbDrone.Core.Books.Services
                 var existingAuthor = FindExistingAuthor(providerId, author);
                 if (existingAuthor != null)
                 {
-                    var handledAuthor = await HandleExistingAuthorAsync(existingAuthor, author, config);
+                    var handledAuthor = await HandleExistingAuthorAsync(existingAuthor, author, config, writeGate != null);
                     return await QueueMissingRequestedWorks(handledAuthor, providerId, config);
                 }
 
@@ -437,7 +437,7 @@ namespace NzbDrone.Core.Books.Services
                     var existingAfterConflict = FindExistingAuthor(providerId, author);
                     if (existingAfterConflict != null)
                     {
-                        var handledAuthor = await HandleExistingAuthorAsync(existingAfterConflict, author, config);
+                        var handledAuthor = await HandleExistingAuthorAsync(existingAfterConflict, author, config, writeGate != null);
                         return await QueueMissingRequestedWorks(handledAuthor, providerId, config);
                     }
 
@@ -449,7 +449,7 @@ namespace NzbDrone.Core.Books.Services
                     var existingAfterConflict = FindExistingAuthor(providerId, author);
                     if (existingAfterConflict != null)
                     {
-                        var handledAuthor = await HandleExistingAuthorAsync(existingAfterConflict, author, config);
+                        var handledAuthor = await HandleExistingAuthorAsync(existingAfterConflict, author, config, writeGate != null);
                         return await QueueMissingRequestedWorks(handledAuthor, providerId, config);
                     }
 
@@ -1408,7 +1408,7 @@ namespace NzbDrone.Core.Books.Services
             return _authorService.FindByProviderId(provider, rawId);
         }
 
-        private async Task<Author> HandleExistingAuthorAsync(Author existingAuthor, Author remoteAuthor, MonitoringConfig config)
+        private async Task<Author> HandleExistingAuthorAsync(Author existingAuthor, Author remoteAuthor, MonitoringConfig config, bool holdsSqliteWriteGate)
         {
             existingAuthor = MergeMissingProviderIds(existingAuthor, remoteAuthor);
             existingAuthor = ApplyAuthorMetadata(existingAuthor, remoteAuthor);
@@ -1444,7 +1444,7 @@ namespace NzbDrone.Core.Books.Services
                     string.Join(",", requestedProviderIds
                         .SelectMany(requested => requested.Value.Select(providerId => $"{requested.Key}:{providerId}"))
                         .OrderBy(id => id, StringComparer.OrdinalIgnoreCase)));
-                _refreshAuthorService.ReconcileAuthorBlob(existingAuthor, remoteAuthor);
+                _refreshAuthorService.ReconcileAuthorBlob(existingAuthor, remoteAuthor, holdsSqliteWriteGate);
                 existingAuthor = _authorService.GetAuthor(existingAuthor.Id) ?? existingAuthor;
                 existingBooks = _bookService.GetBooksByAuthor(existingAuthor.Id) ?? new List<Book>();
             }

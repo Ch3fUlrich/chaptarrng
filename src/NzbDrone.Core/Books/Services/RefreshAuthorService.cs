@@ -33,7 +33,7 @@ namespace NzbDrone.Core.Books
 {
     public interface IRefreshAuthorService
     {
-        bool ReconcileAuthorBlob(Author localAuthor, Author authoritativeRemoteAuthor) => false;
+        bool ReconcileAuthorBlob(Author localAuthor, Author authoritativeRemoteAuthor, bool holdsSqliteWriteGate = false) => false;
     }
 
     public class RefreshAuthorService : RefreshEntityServiceBase<Author, Book>,
@@ -332,19 +332,33 @@ namespace NzbDrone.Core.Books
             }
         }
 
-        public bool ReconcileAuthorBlob(Author localAuthor, Author authoritativeRemoteAuthor)
+        // Reconciliation is synchronous. Keep caller ownership on this thread so
+        // separately scheduled work still acquires the SQLite write gate.
+        [ThreadStatic]
+        private static bool _callerHoldsSqliteWriteGate;
+
+        public bool ReconcileAuthorBlob(Author localAuthor, Author authoritativeRemoteAuthor, bool holdsSqliteWriteGate = false)
         {
             if (localAuthor?.Id <= 0 || authoritativeRemoteAuthor == null)
             {
                 return false;
             }
 
-            return RefreshEntityInfoIfRemoteDataAvailable(
-                localAuthor,
-                authoritativeRemoteAuthor,
-                forceChildRefresh: true,
-                forceUpdateFileTags: false,
-                lastUpdate: null);
+            var previousOwnership = _callerHoldsSqliteWriteGate;
+            _callerHoldsSqliteWriteGate = holdsSqliteWriteGate || previousOwnership;
+            try
+            {
+                return RefreshEntityInfoIfRemoteDataAvailable(
+                    localAuthor,
+                    authoritativeRemoteAuthor,
+                    forceChildRefresh: true,
+                    forceUpdateFileTags: false,
+                    lastUpdate: null);
+            }
+            finally
+            {
+                _callerHoldsSqliteWriteGate = previousOwnership;
+            }
         }
 
         protected override RemoteData GetRemoteData(Author local, List<Author> remote, Author data)
@@ -1991,7 +2005,7 @@ namespace NzbDrone.Core.Books
                         return;
                     }
 
-                    var usesSqliteWriteGate = _mainDatabase?.DatabaseType == DatabaseType.SQLite;
+                    var usesSqliteWriteGate = !_callerHoldsSqliteWriteGate && _mainDatabase?.DatabaseType == DatabaseType.SQLite;
                     if (usesSqliteWriteGate)
                     {
                         // AuthorLibraryService serializes SQLite author/book inserts with

@@ -66,6 +66,7 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
 
         private sealed class NativeHardcoverMetadataProxy : IHardcoverMetadataProxy
         {
+            public bool IncludeSeries { get; set; }
             public bool IsConfigured => true;
             public bool IsNativeEnabled => true;
             public int WorkLookups { get; private set; }
@@ -113,7 +114,7 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
                 return NativeWork();
             }
 
-            private static AuthorResource NativeAuthor() => new()
+            private AuthorResource NativeAuthor() => new()
             {
                 ForeignId = 42,
                 Name = "Native Author",
@@ -121,7 +122,7 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
                 Series = new List<SeriesResource>()
             };
 
-            private static WorkResource NativeWork() => new()
+            private WorkResource NativeWork() => new()
             {
                 ForeignId = 101,
                 Title = "Native Book",
@@ -141,7 +142,20 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
                         Contributors = new List<ContributorResource> { new() { ForeignId = 42 } }
                     }
                 },
-                Series = new List<SeriesResource>()
+                Series = IncludeSeries
+                    ? new List<SeriesResource>
+                    {
+                        new()
+                        {
+                            ForeignId = 66,
+                            Title = "Fixture Saga",
+                            LinkItems = new List<SeriesWorkLinkResource>
+                            {
+                                new() { ForeignWorkId = 101, PositionInSeries = "1", Primary = true }
+                            }
+                        }
+                    }
+                    : new List<SeriesResource>()
             };
         }
 
@@ -395,6 +409,19 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
                 Assert.That(authors, Has.Count.EqualTo(1));
                 Assert.That(books.Single().HardcoverBookId, Is.EqualTo("hc:101"));
             });
+        }
+
+        [Test]
+        public void should_return_series_linked_to_native_hardcover_search_results()
+        {
+            var (proxy, _) = CreateProxy(
+                new RecordingHardcoverSearchClient(() => new List<object>()),
+                new NativeHardcoverMetadataProxy { IncludeSeries = true });
+
+            var results = proxy.SearchForNewEntity("Fixture Saga", "hardcover");
+
+            Assert.That(results.OfType<Series>().Select(series => series.HardcoverSeriesId),
+                Is.EqualTo(new[] { "hc:66" }));
         }
 
         [Test]

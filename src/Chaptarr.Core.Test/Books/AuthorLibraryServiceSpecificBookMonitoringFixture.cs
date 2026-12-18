@@ -300,7 +300,7 @@ namespace Chaptarr.Core.Test.Books
 
             public bool Reconciled { get; private set; }
 
-            public bool ReconcileAuthorBlob(Author localAuthor, Author authoritativeRemoteAuthor)
+            public bool ReconcileAuthorBlob(Author localAuthor, Author authoritativeRemoteAuthor, bool holdsSqliteWriteGate = false)
             {
                 Reconciled = true;
                 var knownIds = _bookService.ExistingBooks
