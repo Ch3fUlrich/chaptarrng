@@ -2891,7 +2891,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Commands/CommandController.cs",
-          "line": 348,
+          "line": 353,
           "sourceLine": "throw new BadRequestException(\"unmappedFiles.bookFileIds must be provided when scope is 'selected'\");",
           "sourceLineSha256": "ef2c3fabe13d55f075932a41bbe5e3f755d15d537640b46cb4268bfe48666395",
           "category": "api-error",
@@ -9417,7 +9417,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Commands/CommandController.cs",
-          "line": 360,
+          "line": 365,
           "sourceLine": "throw new BadRequestException($\"mediaType must be 'all', 'audiobook', or 'ebook'{suffix}\");",
           "sourceLineSha256": "5893679243126178a4cdbc1cf10789a2d9bbfaa50d46d3419246cf79e8c83aa4",
           "category": "api-error",
@@ -12052,7 +12052,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Commands/CommandController.cs",
-          "line": 342,
+          "line": 347,
           "sourceLine": "throw new BadRequestException(\"unmappedFiles.scope must be either 'all' or 'selected'\");",
           "sourceLineSha256": "6daa52489e44611675a0e122762d4ba2527289db36ee59bc802d103ffe0535a2",
           "category": "api-error",
@@ -15845,7 +15845,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Commands/CommandController.cs",
-          "line": 336,
+          "line": 341,
           "sourceLine": "throw new BadRequestException(\"unmappedFiles.scope must be provided\");",
           "sourceLineSha256": "7c9ee75c5ccdf8379d47256e3bc346eda1e59289aea48375cd36a1a9d7596a69",
           "category": "api-error",
@@ -17200,7 +17200,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Commands/CommandController.cs",
-          "line": 307,
+          "line": 312,
           "sourceLine": "throw new BadRequestException(\"Book ID does not match a book in the requested media type.\");",
           "sourceLineSha256": "c574cb4a419163b33de6b1ccef0b34a8c7f4a287de78a7843a090054469fd50b",
           "category": "api-error",
@@ -17208,7 +17208,7 @@
         },
         {
           "file": "src/Chaptarr.Api.V1/Commands/CommandController.cs",
-          "line": 315,
+          "line": 320,
           "sourceLine": "throw new BadRequestException(\"Book ID does not match a book in the requested media type.\");",
           "sourceLineSha256": "c574cb4a419163b33de6b1ccef0b34a8c7f4a287de78a7843a090054469fd50b",
           "category": "api-error",

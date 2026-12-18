@@ -110,7 +110,7 @@ mkdir -p "$task_root/evidence"
 docker run --rm -i --user 0:0 "${docker_proxy_args[@]}" \
   --mount "type=bind,src=$task_root,dst=/packages,readonly" \
   --mount "type=bind,src=$task_root/evidence,dst=/evidence" \
-  public.ecr.aws/docker/library/debian:trixie-slim@sha256:62bd423aeee912639ca8ee681c2b762cb3e25137e0a92b20be455898a9f034ad \
+  mirror.gcr.io/library/debian:trixie-slim@sha256:62bd423aeee912639ca8ee681c2b762cb3e25137e0a92b20be455898a9f034ad \
   sh -s <<'APTTEST'
 set -eu
 export DEBIAN_FRONTEND=noninteractive
