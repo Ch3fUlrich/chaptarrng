@@ -110,6 +110,28 @@ assert.deepEqual(
   [30, 31],
   "The queued native BookSearch should include both migrated format records"
 );
+const queryScopedSearch = await requestWithKey("/command?mediaType=ebook", globalKey, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ name: "BookSearch", bookIds: [30] }),
+});
+assert.equal(queryScopedSearch.status, 201);
+const queryScopedCommandId = Number(
+  new URL(queryScopedSearch.headers.get("Location"), apiUrl).pathname.split("/").at(-1)
+);
+assert.ok(Number.isSafeInteger(queryScopedCommandId) && queryScopedCommandId > 0);
+const queryScopedCommand = await requestWithKey(
+  `/command/${queryScopedCommandId}`,
+  globalKey,
+  { headers: { "X-ChaptarrNG-Client": "native" } }
+);
+assert.equal(queryScopedCommand.status, 200);
+assert.deepEqual(
+  (await queryScopedCommand.json()).body.bookIds,
+  [31],
+  "An ebook search on the original BookshelfNG URL should queue only the ebook"
+);
+
 const ebookFacade = new URL(apiUrl);
 ebookFacade.pathname = `${ebookFacade.pathname.replace(/\/api\/v\d+\/?$/i, "")}/readarr/${capabilities.providerIdDialect}/ebook/api/v1`;
 ebookFacade.search = "";

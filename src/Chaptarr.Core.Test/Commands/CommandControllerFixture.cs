@@ -192,6 +192,20 @@ namespace Chaptarr.Core.Test.Commands
         }
 
         [Test]
+        public void book_search_on_unscoped_legacy_url_should_respect_ebook_query()
+        {
+            var queue = new StubCommandQueue();
+            var identityMap = new StubLegacyIdentityMapService();
+            var controller = CreateController(queue, """{"name":"BookSearch","bookIds":[30]}""", identityMap);
+            controller.Request.QueryString = new QueryString("?mediaType=ebook");
+
+            controller.StartCommand(new CommandResource { Name = "BookSearch" });
+
+            Assert.That(((BookSearchCommand)queue.PushedCommand).BookIds, Is.EqualTo(new[] { 61 }));
+            Assert.That(identityMap.LastMediaType, Is.EqualTo(BookMediaType.Ebook));
+        }
+
+        [Test]
         public void book_search_command_should_resolve_legacy_id_within_facade_media_type()
         {
             var queue = new StubCommandQueue();

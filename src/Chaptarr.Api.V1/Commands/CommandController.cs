@@ -193,6 +193,11 @@ namespace Chaptarr.Api.V1.Commands
                 HttpContext?.GetReadarrFacadeContext()?.AcceptsBookshelfLegacyBookIds == true)
             {
                 var facadeMediaType = MediaTypeParameterParser.ParseOptional(HttpContext?.GetReadarrFacadeContext()?.MediaType);
+                if (facadeMediaType == null && command is BookSearchCommand)
+                {
+                    facadeMediaType = MediaTypeParameterParser.ParseOptional(Request.Query["mediaType"]);
+                }
+
                 command = ResolveLegacyBookCommandIds((Command)command, facadeMediaType);
             }
 
