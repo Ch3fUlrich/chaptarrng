@@ -135,7 +135,7 @@ namespace Chaptarr.Core.Test.Http
         }
 
         [Test]
-        public void registered_proxy_cover_should_use_existing_image_mapper_and_api_authentication()
+        public void registered_proxy_cover_should_use_existing_image_mapper_and_ui_aware_api_authentication()
         {
             var hash = new string('a', 64);
             var expectedPath = "/MediaCoverProxy/" + hash + "/cover.jpg";
@@ -150,7 +150,8 @@ namespace Chaptarr.Core.Test.Http
             var method = typeof(StaticResourceController).GetMethod(nameof(StaticResourceController.RegisteredProxyCover));
             var auth = method.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), false)
                 .Cast<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>().Single();
-            Assert.That(auth.AuthenticationSchemes, Is.EqualTo("API"));
+            Assert.That(auth.Policy, Is.EqualTo("MEDIA_COVER_PROXY"));
+            Assert.That(auth.AuthenticationSchemes, Is.Null);
         }
 
         [TestCase("short", "cover.jpg")]
