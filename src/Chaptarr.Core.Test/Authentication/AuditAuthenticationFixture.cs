@@ -6,8 +6,10 @@ using System.Security.Cryptography;
 using System.Security.Claims;
 using System.Collections.Generic;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using NzbDrone.Host;
 using System.Threading;
 using System.Threading.Tasks;
@@ -42,6 +44,62 @@ namespace Chaptarr.Core.Test.Authentication
             var authorization = new AuthorizationHandlerContext(new[] { requirement }, new ClaimsPrincipal(), http);
             await new NzbDrone.Http.Authentication.UiAuthorizationHandler(config.Object).HandleAsync(authorization);
             Assert.That(authorization.HasSucceeded, Is.EqualTo(allowed));
+        }
+
+        [Test]
+        public async Task proxy_cover_authorization_should_allow_api_keys_and_the_trusted_local_ui_bypass()
+        {
+            var config = new Mock<IConfigFileProvider>();
+            config.SetupGet(c => c.AuthenticationRequired).Returns(AuthenticationRequiredType.DisabledForLocalAddresses);
+            config.SetupGet(c => c.AuthenticationMethodIsMisconfigured).Returns(false);
+            var setup = new Mock<IInitialSetupTokenService>();
+            setup.SetupGet(s => s.IsRequired).Returns(false);
+            using var services = new ServiceCollection()
+                .AddLogging()
+                .AddAuthorization()
+                .AddSingleton(setup.Object)
+                .AddSingleton<IAuthorizationHandler>(new NzbDrone.Http.Authentication.UiAuthorizationHandler(config.Object))
+                .BuildServiceProvider();
+
+            var provider = new NzbDrone.Http.Authentication.UiAuthorizationPolicyProvider(
+                Options.Create(new AuthorizationOptions()),
+                config.Object);
+            var controllerAuthorization = typeof(Chaptarr.Http.Frontend.StaticResourceController)
+                .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: true)
+                .Cast<IAuthorizeData>();
+            var actionAuthorization = typeof(Chaptarr.Http.Frontend.StaticResourceController)
+                .GetMethod(nameof(Chaptarr.Http.Frontend.StaticResourceController.RegisteredProxyCover))
+                .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: true)
+                .Cast<IAuthorizeData>();
+            var policy = await AuthorizationPolicy.CombineAsync(provider, controllerAuthorization.Concat(actionAuthorization));
+
+            Assert.That(policy, Is.Not.Null);
+            Assert.That(policy.AuthenticationSchemes, Is.EquivalentTo(new[] { "UIAuth", "API" }));
+            Assert.That(policy.Requirements.All(requirement =>
+                requirement is NzbDrone.Http.Authentication.BypassableDenyAnonymousAuthorizationRequirement), Is.True);
+
+            var apiKeyPrincipal = new ClaimsPrincipal(new ClaimsIdentity(
+                new[] { new Claim(ClaimTypes.Name, "api-key") },
+                "API"));
+            var authorizationService = services.GetRequiredService<IAuthorizationService>();
+            var apiKeyAuthorization = await authorizationService.AuthorizeAsync(apiKeyPrincipal, policy);
+            Assert.That(apiKeyAuthorization.Succeeded, Is.True);
+
+            var uiSessionPrincipal = new ClaimsPrincipal(new ClaimsIdentity(
+                new[] { new Claim(ClaimTypes.Name, "ui-session") },
+                "UIAuth"));
+            var uiSessionAuthorization = await authorizationService.AuthorizeAsync(uiSessionPrincipal, policy);
+            Assert.That(uiSessionAuthorization.Succeeded, Is.True);
+
+            var localHttpContext = new DefaultHttpContext { RequestServices = services };
+            localHttpContext.Connection.RemoteIpAddress = IPAddress.Loopback;
+            var localAuthorization = await authorizationService.AuthorizeAsync(new ClaimsPrincipal(), localHttpContext, policy);
+            Assert.That(localAuthorization.Succeeded, Is.True);
+
+            var remoteHttpContext = new DefaultHttpContext { RequestServices = services };
+            remoteHttpContext.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.9");
+            var remoteAuthorization = await authorizationService.AuthorizeAsync(new ClaimsPrincipal(), remoteHttpContext, policy);
+            Assert.That(remoteAuthorization.Succeeded, Is.False);
         }
 
         [Test]

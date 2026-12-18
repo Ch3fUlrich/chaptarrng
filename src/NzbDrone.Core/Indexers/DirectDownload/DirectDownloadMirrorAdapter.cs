@@ -10,7 +10,13 @@ namespace NzbDrone.Core.Indexers.DirectDownload
 {
     public sealed class DirectDownloadMirrorAdapter
     {
-        private static readonly Regex RowRegex = new Regex(@"<tr>\s*<td>.*?<a href=""(?<info>[^""]+)"">(?<title>[^<]+)</a></td><td>(?<author>[^<]*)</td><td>(?<publisher>[^<]*)</td><td>(?<year>[^<]*)</td><td>(?<language>[^<]*)</td><td>(?<pages>[^<]*)</td><td>(?<size>[^<]*)</td><td>(?<extension>[^<]*)</td><td><a href=""(?<mirror>[^""]+)"">",
+        private static readonly Regex RowRegex = new Regex(@"<tr\b[^>]*>(?<row>.*?)</tr>",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.Singleline);
+        private static readonly Regex CellRegex = new Regex(@"<td\b[^>]*>(?<cell>.*?)</td>",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.Singleline);
+        private static readonly Regex LinkRegex = new Regex(@"<a\b[^>]*>(?<content>.*?)</a>",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.Singleline);
+        private static readonly Regex AttributeHrefRegex = new Regex(@"href\s*=\s*(?:""(?<href>[^""]*)""|'(?<href>[^']*)'|(?<href>[^\s>]+))",
             RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.Singleline);
         private static readonly Regex GetLinkRegex = new Regex(@">GET</a>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex HrefRegex = new Regex(@"href=""(?<href>[^""]+)""", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -40,30 +46,57 @@ namespace NzbDrone.Core.Indexers.DirectDownload
                 supported = true;
                 var releases = new List<ReleaseInfo>();
                 var candidateCount = 0;
-                foreach (Match match in RowRegex.Matches(response.Content))
+                foreach (Match rowMatch in RowRegex.Matches(response.Content))
                 {
                     if (candidateCount >= DirectDownloadSearchTerms.MaxSearchCandidates)
                     {
                         break;
                     }
 
-                    var title = HttpUtility.HtmlDecode(match.Groups["title"].Value).Trim();
-                    var extension = HttpUtility.HtmlDecode(match.Groups["extension"].Value).Trim().ToLowerInvariant();
+                    var cells = CellRegex.Matches(rowMatch.Groups["row"].Value);
+                    if (cells.Count < 9)
+                    {
+                        continue;
+                    }
+
+                    var infoLink = LinkRegex.Match(cells[0].Groups["cell"].Value);
+                    var mirrorLink = LinkRegex.Match(cells[8].Groups["cell"].Value);
+                    if (!infoLink.Success || !mirrorLink.Success)
+                    {
+                        continue;
+                    }
+
+                    var infoMatch = AttributeHrefRegex.Match(infoLink.Value);
+                    var mirrorMatch = AttributeHrefRegex.Match(mirrorLink.Value);
+                    if (!infoMatch.Success || !mirrorMatch.Success)
+                    {
+                        continue;
+                    }
+
+                    var title = GetText(infoLink.Groups["content"].Value);
+                    var extension = GetText(cells[7].Groups["cell"].Value).ToLowerInvariant();
                     if (!DirectDownloadReleaseFactory.AllowedExtensions.Contains(extension))
                     {
                         continue;
                     }
 
                     candidateCount++;
-                    var mirrorUri = new Uri(baseUri, match.Groups["mirror"].Value);
-                    var infoUri = new Uri(baseUri, match.Groups["info"].Value);
+                    var mirrorHref = HttpUtility.HtmlDecode(mirrorMatch.Groups["href"].Value).Trim();
+                    var infoHref = HttpUtility.HtmlDecode(infoMatch.Groups["href"].Value).Trim();
+                    if (!Uri.TryCreate(baseUri, mirrorHref, out var mirrorUri) ||
+                        !Uri.TryCreate(baseUri, infoHref, out var infoUri) ||
+                        (mirrorUri.Scheme != Uri.UriSchemeHttp && mirrorUri.Scheme != Uri.UriSchemeHttps) ||
+                        (infoUri.Scheme != Uri.UriSchemeHttp && infoUri.Scheme != Uri.UriSchemeHttps))
+                    {
+                        continue;
+                    }
 
                     releases.Add(DirectDownloadReleaseFactory.Create(
                         request.Author,
                         title,
                         extension,
-                        ParseSizeBytes(match.Groups["size"].Value),
-                        ResolvePublishDate(match.Groups["year"].Value),
+                        ParseSizeBytes(GetText(cells[6].Groups["cell"].Value)),
+                        ResolvePublishDate(GetText(cells[3].Groups["cell"].Value)),
                         request.Isbn,
                         infoUri.AbsoluteUri,
                         mirrorUri.AbsoluteUri,
@@ -93,6 +126,11 @@ namespace NzbDrone.Core.Indexers.DirectDownload
             }
 
             return null;
+        }
+
+        private static string GetText(string html)
+        {
+            return HttpUtility.HtmlDecode(Regex.Replace(html ?? string.Empty, @"<[^>]+>", " ")).Trim();
         }
 
         private static long ParseSizeBytes(string sizeText)

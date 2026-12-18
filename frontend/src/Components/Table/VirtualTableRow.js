@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 import React from 'react';
 import styles from './VirtualTableRow.css';
 
-function VirtualTableRow(props) {
+const VirtualTableRow = React.forwardRef(function VirtualTableRow(props, ref) {
   const {
     className,
     children,
@@ -13,13 +13,14 @@ function VirtualTableRow(props) {
   return (
     <div
       className={className}
+      ref={ref}
       style={style}
       {...otherProps}
     >
       {children}
     </div>
   );
-}
+});
 
 VirtualTableRow.propTypes = {
   className: PropTypes.string.isRequired,

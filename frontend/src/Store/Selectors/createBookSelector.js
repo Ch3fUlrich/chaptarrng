@@ -5,15 +5,20 @@ function createBookSelector() {
     (state, { bookId }) => bookId == null ? undefined : String(bookId),
     (state) => state.books?.itemMap,
     (state) => state.books?.items,
-    (bookId, itemMap, allBooks) => {
-      // Null-safe lookup with proper validation
-      if (bookId == null || !itemMap || !Array.isArray(allBooks)) {
+    (state) => state.bookInfiniteScroll?.entities,
+    (bookId, itemMap, allBooks, pagedBooks) => {
+      if (bookId == null) {
         return undefined;
       }
-      const idx = itemMap[bookId];
-      return Number.isInteger(idx) && idx >= 0 && idx < allBooks.length ?
-        allBooks[idx] :
-        undefined;
+
+      if (itemMap && Array.isArray(allBooks)) {
+        const idx = itemMap[bookId];
+        if (Number.isInteger(idx) && idx >= 0 && idx < allBooks.length) {
+          return allBooks[idx];
+        }
+      }
+
+      return pagedBooks?.[bookId];
     }
   );
 }

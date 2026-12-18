@@ -419,6 +419,34 @@ test('bulk book update reports queue failures and retries the same selected book
   assert.equal(bookIndex.state.isStartingRefresh, false);
 });
 
+test('book bulk refresh ignores the toolbar click event and uses the current selection', async() => {
+  for (const isEditorActive of [false, true]) {
+    const refreshCalls = [];
+    const bookIndex = makeBookIndex({
+      onRefreshBookPress: (bookIds) => {
+        JSON.stringify({ name: 'BulkRefreshBook', bookIds });
+        refreshCalls.push(bookIds);
+        return Promise.resolve({ id: 1 });
+      }
+    });
+    bookIndex.state.isEditorActive = isEditorActive;
+    bookIndex.state.selectedState = { 31: true };
+
+    const toolbarButton = findElements(bookIndex.render(), (element) =>
+      element.type === 'Components/Page/Toolbar/PageToolbarButton'
+    ).find((element) => element.props.label === (isEditorActive ? 'UpdateSelected' : 'UpdateAll'));
+    assert.ok(toolbarButton);
+
+    const clickEvent = { target: {} };
+    clickEvent.target.__reactFiber = clickEvent;
+    toolbarButton.props.onPress(clickEvent);
+    await flushPromises();
+
+    assert.equal(JSON.stringify(refreshCalls), JSON.stringify([isEditorActive ? [31] : []]));
+    assert.equal(bookIndex.state.refreshError, null);
+  }
+});
+
 test('book RSS Sync reports queue failures and offers a retry', async() => {
   let syncCount = 0;
   const bookIndex = makeBookIndex({

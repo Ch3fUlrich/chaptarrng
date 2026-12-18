@@ -139,6 +139,56 @@ namespace Chaptarr.Core.Test.Indexers
         }
 
         [Test]
+        public async Task should_parse_current_libgen_mirror_table_markup()
+        {
+            const string baseUrl = "https://203.0.113.33";
+            const string html = """
+                <table><tbody><tr>
+                <td><a data-toggle="tooltip" data-placement="right" href="edition.php?id=208322358">Adaptations of Dune: Frank Herbert&#039;s Story on Screen <i></i></a><br />
+                <a data-toggle="tooltip" href="edition.php?id=208322358"><i><font color="green">9781953609991</font></a></i>
+                <nobr><span class="badge badge-primary"><a title="Book">b</a></span><span class="badge badge-secondary">l 8073071</span></nobr></td>
+                <td>Kara Kennedy</td>
+                <td>Blue Key</td>
+                <td><nobr>2024</nobr></td>
+                <td>English</td>
+                <td>0</td>
+                <td><nobr><a href="/file.php?id=115676309">540 kB</a></nobr></td>
+                <td>epub</td>
+                <td><nobr><a data-toggle="tooltip" title="libgen" href="/ads.php?md5=44b79e868939df759f2cf7caacc50010"><span class="badge">1</span></a>
+                <a title="libgen.xyz" href="https://libgen.xyz/book/44b79e868939df759f2cf7caacc50010">Mirror</a></nobr></td>
+                </tr></tbody></table>
+                """;
+            var transport = new DirectDownloadTestHttp();
+            transport.AddRoute(
+                url => url.StartsWith(baseUrl + "/index.php", StringComparison.Ordinal),
+                request => Task.FromResult(DirectDownloadSourceProbeFixtureSupport.BuildResponse(
+                    request,
+                    HttpStatusCode.OK,
+                    html,
+                    "text/html; charset=utf-8")));
+            var subject = new DirectDownloadSourceProbeService(transport.CreateClient(), LogManager.GetCurrentClassLogger());
+
+            var result = await subject.ProbeAsync(new DirectDownloadProbeRequest
+            {
+                SourceUrls = new[] { baseUrl },
+                SearchUrlTemplates = new[] { "mirror|" + baseUrl + "/index.php?req={query}" },
+                Author = "Frank Herbert",
+                Title = "Dune",
+                Isbn = "9781953609991",
+                RequestTimeout = TimeSpan.FromMilliseconds(50),
+                MaxResponseBytes = 16 * 1024
+            });
+
+            var release = result.Releases.Single();
+            Assert.That(result.SelectedFamily, Is.EqualTo(DirectDownloadSourceFamily.MirrorIndex));
+            Assert.That(release.Book, Is.EqualTo("Adaptations of Dune: Frank Herbert's Story on Screen"));
+            Assert.That(release.InfoUrl, Is.EqualTo(baseUrl + "/edition.php?id=208322358"));
+            Assert.That(release.DownloadUrl, Is.EqualTo(baseUrl + "/ads.php?md5=44b79e868939df759f2cf7caacc50010"));
+            Assert.That(release.Size, Is.EqualTo(540L * 1024));
+            Assert.That(release.PublishDate.Year, Is.EqualTo(2024));
+        }
+
+        [Test]
         public async Task should_fail_over_to_secondary_source_after_primary_timeout()
         {
             var transport = new DirectDownloadTestHttp();

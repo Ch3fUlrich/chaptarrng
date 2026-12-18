@@ -10,6 +10,7 @@ namespace NzbDrone.Http.Authentication
     public class UiAuthorizationPolicyProvider : IAuthorizationPolicyProvider
     {
         private const string POLICY_NAME = "UI";
+        private const string PROXY_COVER_POLICY_NAME = "MEDIA_COVER_PROXY";
         private readonly IConfigFileProvider _config;
 
         public DefaultAuthorizationPolicyProvider FallbackPolicyProvider { get; }
@@ -32,6 +33,16 @@ namespace NzbDrone.Http.Authentication
                 // Use a stable auth scheme so AuthorizationMiddleware caching does not "freeze" the auth method
                 // until restart. The policy scheme dynamically forwards to the configured method per request.
                 var policy = new AuthorizationPolicyBuilder(AuthenticationBuilderExtensions.UiAuthScheme)
+                    .AddRequirements(new BypassableDenyAnonymousAuthorizationRequirement());
+
+                return Task.FromResult(policy.Build());
+            }
+
+            if (policyName.Equals(PROXY_COVER_POLICY_NAME, StringComparison.OrdinalIgnoreCase))
+            {
+                // Image elements cannot attach the API key header. Keep API-key access for clients,
+                // while applying the same trusted-local UI bypass that protects the rest of the UI.
+                var policy = new AuthorizationPolicyBuilder(AuthenticationBuilderExtensions.UiAuthScheme, "API")
                     .AddRequirements(new BypassableDenyAnonymousAuthorizationRequirement());
 
                 return Task.FromResult(policy.Build());

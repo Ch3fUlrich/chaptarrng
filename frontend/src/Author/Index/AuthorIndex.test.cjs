@@ -169,6 +169,32 @@ function flushPromises() {
   return new Promise((resolve) => setImmediate(resolve));
 }
 
+test('author bulk refresh ignores the toolbar click event and uses the current selection', async() => {
+  for (const isEditorActive of [false, true]) {
+    const refreshCalls = [];
+    const authorIndex = makeAuthorIndex((authorIds, mediaType) => {
+      JSON.stringify({ name: 'BulkRefreshAuthor', authorIds, mediaType });
+      refreshCalls.push([authorIds, mediaType]);
+      return Promise.resolve({ id: 1 });
+    });
+    authorIndex.state.isEditorActive = isEditorActive;
+    authorIndex.state.selectedState = { 42: true };
+
+    const toolbarButton = findElements(authorIndex.render(), (element) =>
+      element.type === 'Components/Page/Toolbar/PageToolbarButton'
+    ).find((element) => element.props.label === (isEditorActive ? 'UpdateSelected' : 'UpdateAll'));
+    assert.ok(toolbarButton);
+
+    const clickEvent = { target: {} };
+    clickEvent.target.__reactFiber = clickEvent;
+    toolbarButton.props.onPress(clickEvent);
+    await flushPromises();
+
+    assert.equal(JSON.stringify(refreshCalls), JSON.stringify([[isEditorActive ? [42] : [], 'ebook']]));
+    assert.equal(authorIndex.state.refreshError, null);
+  }
+});
+
 test('bulk author update reports queue failures and retries the same authors and format', async() => {
   const refreshCalls = [];
   const authorIndex = makeAuthorIndex((authorIds, mediaType) => {

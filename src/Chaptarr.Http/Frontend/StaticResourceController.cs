@@ -59,7 +59,7 @@ namespace Chaptarr.Http.Frontend
             return MapCachedCover(bookId, filename, isBook: true);
         }
 
-        [Authorize(AuthenticationSchemes = "API")]
+        [Authorize(Policy = "MEDIA_COVER_PROXY")]
         [HttpGet("MediaCoverProxy/{hash}/{filename}")]
         public IActionResult RegisteredProxyCover(string hash, string filename)
         {

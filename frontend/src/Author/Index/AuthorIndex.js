@@ -323,7 +323,9 @@ class AuthorIndex extends Component {
     }
 
     const selectedIds = this.getSelectedIds();
-    const refreshIds = authorIds || (this.state.isEditorActive && selectedIds.length > 0 ? selectedIds : []);
+    const refreshIds = Array.isArray(authorIds) ?
+      authorIds :
+      (this.state.isEditorActive && selectedIds.length > 0 ? selectedIds : []);
     const refreshMediaType = mediaType || this.props.selectedMediaType;
 
     this.setState({
@@ -472,7 +474,7 @@ class AuthorIndex extends Component {
               iconName={icons.REFRESH}
               spinningName={icons.SPINNER}
               isSpinning={isBulkRefreshPending}
-              onPress={this.onRefreshAuthorPress}
+              onPress={() => this.onRefreshAuthorPress()}
             />
 
             <PageToolbarButton

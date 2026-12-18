@@ -8,12 +8,15 @@ function getProviderState(payload, getState, section, keyValueOnly=true) {
     ...otherPayload
   } = payload;
 
-  const state = getSectionState(getState(), section, true);
+  const appState = getState();
+  const state = getSectionState(appState, section, true);
   const pendingChanges = Object.assign({}, state.pendingChanges, otherPayload);
   const pendingFields = state.pendingChanges.fields || {};
   delete pendingChanges.fields;
 
-  const item = id ? find(state.items, { id }) : state.selectedSchema || state.schema || {};
+  const item = id ? find(state.items, { id }) || (
+    section === 'books' ? appState.bookInfiniteScroll?.entities?.[id] : undefined
+  ) : state.selectedSchema || state.schema || {};
 
   if (item.fields) {
     pendingChanges.fields = reduce(item.fields, (result, field) => {

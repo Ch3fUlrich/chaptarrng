@@ -500,7 +500,9 @@ class BookIndex extends Component {
     }
 
     const selectedIds = this.getSelectedIds();
-    const refreshIds = bookIds || (this.state.isEditorActive && selectedIds.length > 0 ? selectedIds : []);
+    const refreshIds = Array.isArray(bookIds) ?
+      bookIds :
+      (this.state.isEditorActive && selectedIds.length > 0 ? selectedIds : []);
 
     this.setState({
       isStartingRefresh: true,
@@ -842,7 +844,7 @@ class BookIndex extends Component {
                 spinningName={icons.REFRESH}
                 isSpinning={isRefreshPending}
                 isDisabled={hasNoAuthor || isRefreshPending}
-                onPress={this.onRefreshBookPress}
+                onPress={() => this.onRefreshBookPress()}
               />
 
               <PageToolbarButton
