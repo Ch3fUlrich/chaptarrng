@@ -4817,7 +4817,9 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                 TitleSlug = string.Equals(provider, "hardcover", StringComparison.OrdinalIgnoreCase)
                     ? compatibility
                         ? resource.ForeignId.ToString()
-                        : resource.TitleSlug
+                        : resource.TitleSlug.IsNotNullOrWhiteSpace()
+                            ? resource.TitleSlug
+                            : ProviderIdHelper.WithPrefix("hc", resource.ForeignId.ToString())
                     : resource.ForeignId.ToString(),
                 Description = resource.Description,
                 WorkCount = resource.WorkCount,

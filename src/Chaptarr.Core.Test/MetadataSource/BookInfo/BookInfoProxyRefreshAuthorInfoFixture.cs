@@ -308,10 +308,12 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
             }
         }
 
-        [TestCase(true, "123", "456", "789", "8", "Goodreads", "Book Editions", "Goodreads Book", "_SX50_")]
-        [TestCase(false, "hc:123", "hc:456", "hc:edition:789", "hc:8", "Hardcover", "Hardcover", "Hardcover", "_SX500_")]
+        [TestCase(true, "123", "456", "789", null, "8", "Goodreads", "Book Editions", "Goodreads Book", "_SX50_")]
+        [TestCase(true, "123", "456", "789", "provider-series-slug", "8", "Goodreads", "Book Editions", "Goodreads Book", "_SX50_")]
+        [TestCase(false, "hc:123", "hc:456", "hc:edition:789", null, "hc:8", "Hardcover", "Hardcover", "Hardcover", "_SX500_")]
+        [TestCase(false, "hc:123", "hc:456", "hc:edition:789", "provider-series-slug", "provider-series-slug", "Hardcover", "Hardcover", "Hardcover", "_SX500_")]
         public void should_preserve_source_metadata_presentation_without_rewriting_native_defaults(bool compatibility,
-            string authorSlug, string bookSlug, string editionSlug, string seriesSlug,
+            string authorSlug, string bookSlug, string editionSlug, string sourceSeriesSlug, string seriesSlug,
             string authorLink, string bookLink, string editionLink, string imageSize)
         {
             const string image = "https://images.gr-assets.com/books/123._SX50_.jpg";
@@ -320,7 +322,7 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
             native.Setup(x => x.GetAuthor("123", false)).Returns(new AuthorResource
             {
                 ForeignId = 123, Name = "Test Author", ImageUrl = image, Url = "https://hardcover.app/authors/test-author",
-                Series = new List<SeriesResource> { new() { ForeignId = 8, Title = "Test Series" } },
+                Series = new List<SeriesResource> { new() { ForeignId = 8, Title = "Test Series", TitleSlug = sourceSeriesSlug } },
                 Works = new List<WorkResource>
                 {
                     new() { ForeignId = 456, Title = "Test Work", Books = new List<BookResource>
