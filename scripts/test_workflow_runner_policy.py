@@ -1,5 +1,11 @@
+import hashlib
+import os
 import re
+import subprocess
+import tempfile
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from verify_security_image_scan_jobs import (
@@ -959,6 +965,96 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIn("GITHUB_PATH", tools)
         self.assertIn("Chaptarr__Postgres__MainDb: acceptance-main", migrations)
         self.assertIn("CHAPTARRNG_KEEP_POSTGRES_EVIDENCE: 'true'", migrations)
+
+    def test_hardened_tool_download_retries_transient_errors_and_checks_digest(self) -> None:
+        downloader = (
+            WORKFLOW.parents[2] / "packaging" / "scripts" / "build-hardened-linux-tools.sh"
+        ).read_text(encoding="utf-8")
+        _, marker, remainder = downloader.partition("download_verified() {")
+        self.assertTrue(marker)
+        body, closing, _ = remainder.partition("\n}")
+        self.assertTrue(closing)
+        function = "download_verified() {" + body + "\n}"
+        for option in (
+            "--connect-timeout 30",
+            "--max-time 300",
+            "--retry 3",
+            "--retry-all-errors",
+            "--retry-delay 5",
+            "--retry-max-time 1200",
+            "sha256sum --check --status",
+        ):
+            self.assertIn(option, function)
+
+        payload = b"pinned test artifact"
+
+        class TransientServerHandler(BaseHTTPRequestHandler):
+            requests = 0
+
+            def do_GET(self) -> None:
+                type(self).requests += 1
+                if type(self).requests == 1:
+                    self.send_response(503)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, format: str, *args: object) -> None:
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), TransientServerHandler)
+        server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+        server_thread.start()
+        try:
+            with tempfile.TemporaryDirectory() as temporary_directory:
+                output = Path(temporary_directory) / "artifact.phar"
+                environment = os.environ.copy()
+                environment.update(
+                    {
+                        "TEST_URL": f"http://127.0.0.1:{server.server_port}/artifact",
+                        "TEST_SHA256": hashlib.sha256(payload).hexdigest(),
+                        "TEST_OUTPUT": str(output),
+                    }
+                )
+                command = (
+                    function
+                    + '\ndownload_verified "$TEST_URL" "$TEST_SHA256" "$TEST_OUTPUT"'
+                )
+                result = subprocess.run(
+                    ["bash", "-c", command],
+                    check=False,
+                    capture_output=True,
+                    env=environment,
+                    text=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(output.read_bytes(), payload)
+                self.assertEqual(TransientServerHandler.requests, 2)
+
+                wrong_digest_result = subprocess.run(
+                    [
+                        "bash",
+                        "-c",
+                        function
+                        + '\ndownload_verified "$TEST_URL" "wrong" "$TEST_OUTPUT"',
+                    ],
+                    check=False,
+                    capture_output=True,
+                    env=environment,
+                    text=True,
+                )
+                self.assertNotEqual(wrong_digest_result.returncode, 0)
+                self.assertIn("SHA-256 verification failed", wrong_digest_result.stderr)
+        finally:
+            server.shutdown()
+            server.server_close()
+            server_thread.join(timeout=2)
+        self.assertFalse(server_thread.is_alive())
 
     def test_frontend_build_runs_after_tests_and_before_publish(self) -> None:
         build = job_block(WORKFLOW.read_text(encoding="utf-8"), "build")

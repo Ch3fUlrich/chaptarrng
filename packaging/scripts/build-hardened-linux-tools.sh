@@ -17,7 +17,10 @@ download_verified() {
     local sha256="$2"
     local output="$3"
 
-    curl --fail --location --silent --show-error "$url" -o "$output"
+    curl --fail --location --silent --show-error \
+        --connect-timeout 30 --max-time 300 \
+        --retry 3 --retry-all-errors --retry-delay 5 --retry-max-time 1200 \
+        "$url" -o "$output"
     printf '%s  %s\n' "$sha256" "$output" | sha256sum --check --status || {
         echo "SHA-256 verification failed for $url" >&2
         exit 1
