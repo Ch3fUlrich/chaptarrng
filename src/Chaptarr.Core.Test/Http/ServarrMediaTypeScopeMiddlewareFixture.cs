@@ -146,24 +146,32 @@ namespace Chaptarr.Core.Test.Http
         }
 
         [Test]
-        public async Task should_not_override_explicit_mediaType_query_param()
+        public async Task should_force_scoped_path_mediaType_over_conflicting_or_repeated_query_values()
         {
-            var sawQuery = string.Empty;
+            var sawMediaType = string.Empty;
+            var sawApiKey = string.Empty;
+            var mediaTypeValueCount = 0;
 
             var middleware = new ServarrMediaTypeScopeMiddleware(context =>
             {
-                sawQuery = context.Request.QueryString.Value;
+                sawMediaType = context.Request.Query["mediaType"].ToString();
+                sawApiKey = context.Request.Query["apikey"].ToString();
+                mediaTypeValueCount = context.Request.Query["mediaType"].Count;
                 return Task.CompletedTask;
             });
 
             var context = new DefaultHttpContext();
             context.Request.Path = "/ebook/api/v1/book/lookup";
-            context.Request.QueryString = new QueryString("?mediaType=audiobook&apikey=abc");
+            context.Request.QueryString = new QueryString("?mediaType=audiobook&MEDIAType=all&apikey=abc");
 
             await middleware.InvokeAsync(context, ConfigServiceTestProxy.Create());
 
-            Assert.That(sawQuery, Does.Contain("mediaType=audiobook"));
-            Assert.That(sawQuery, Does.Not.Contain("mediaType=ebook"));
+            Assert.Multiple(() =>
+            {
+                Assert.That(sawMediaType, Is.EqualTo("ebook"));
+                Assert.That(mediaTypeValueCount, Is.EqualTo(1));
+                Assert.That(sawApiKey, Is.EqualTo("abc"));
+            });
         }
     }
 }

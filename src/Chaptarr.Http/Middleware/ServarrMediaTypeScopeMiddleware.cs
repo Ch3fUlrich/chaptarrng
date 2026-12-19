@@ -1,6 +1,8 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.WebUtilities;
 using NzbDrone.Core.Configuration;
 
 namespace Chaptarr.Http.Middleware
@@ -111,14 +113,16 @@ namespace Chaptarr.Http.Middleware
                 scopePrefix.Value,
                 acceptsBookshelfLegacyBookIds: acceptsBookshelfLegacyBookIds);
 
-            // Inject mediaType query param unless explicitly provided.
-            if (!context.Request.Query.ContainsKey("mediaType"))
-            {
-                var current = context.Request.QueryString.Value ?? string.Empty;
-                context.Request.QueryString = string.IsNullOrEmpty(current)
-                    ? new QueryString($"?mediaType={mediaType}")
-                    : new QueryString($"{current}&mediaType={mediaType}");
-            }
+            // A format-scoped path defines the catalog being addressed. Replace any
+            // conflicting or repeated query values so downstream controllers and
+            // integrations cannot escape that scope.
+            var scopedQuery = QueryHelpers.ParseQuery(context.Request.QueryString.Value ?? string.Empty)
+                .Where(parameter => !string.Equals(parameter.Key, "mediaType", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            scopedQuery.Add(new System.Collections.Generic.KeyValuePair<string, Microsoft.Extensions.Primitives.StringValues>(
+                "mediaType",
+                mediaType));
+            context.Request.QueryString = QueryString.Create(scopedQuery);
 
             return true;
         }

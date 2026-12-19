@@ -15,6 +15,7 @@ history grouped from conventional commits.
 
 #### Fixed
 
+- Keep SeerrNG and Readarr book additions in the format selected by their facade route, even when the request includes a conflicting format value. [Issue #308](https://github.com/snapetech-org/chaptarrng/issues/308).
 - Handle null Add Series defaults and inherit monitor and tag settings from the selected root folder. [Issue #316](https://github.com/snapetech-org/chaptarrng/issues/316).
 - Show Hardcover series counts, cover previews, and real provider slugs in Add New search, and navigate existing results to the matching local series. [Issue #317](https://github.com/snapetech-org/chaptarrng/issues/317).
 - On Linux x86, a failed migration health check now retains the failed ChaptarrNG database, restores the original BookshelfNG data, and restarts the previous service.

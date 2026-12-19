@@ -1600,8 +1600,12 @@ namespace Chaptarr.Api.V1.Books
 		                    _logger.Debug("[AddBook] Editions count: {0}", bookResource?.Editions?.Count ?? 0);
 		                }
 
-			                var requestedMediaType = !string.IsNullOrWhiteSpace(mediaType) ? mediaType : bookResource?.MediaType;
-                            var facadeContext = HttpContext.GetReadarrFacadeContext();
+		                var facadeContext = HttpContext.GetReadarrFacadeContext();
+		                // The format-specific Readarr/Seerr route is the request scope. It must
+		                // win over stale or conflicting query/body values so an ebook request
+		                // cannot create an audiobook (or vice versa).
+		                var requestedMediaType = facadeContext?.MediaType ??
+		                    (!string.IsNullOrWhiteSpace(mediaType) ? mediaType : bookResource?.MediaType);
                             var prefixFailures = GetNativePrefixFailures(bookResource, facadeContext);
                             if (prefixFailures.Any())
                             {
