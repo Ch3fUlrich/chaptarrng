@@ -11,6 +11,7 @@ namespace Chaptarr.Api.V1.Series
     {
         public string ForeignSeriesId { get; set; }
         public string LocalSeriesId { get; set; }
+        public bool IsExistingSeries { get; set; }
         public string Title { get; set; }
         public string TitleSlug { get; set; }
         public string Description { get; set; }
@@ -84,7 +85,8 @@ namespace Chaptarr.Api.V1.Series
             {
                 Id = model.Id,
                 ForeignSeriesId = foreignSeriesId,
-                LocalSeriesId = model.Id.ToString(),
+                LocalSeriesId = model.Id > 0 ? model.Id.ToString() : null,
+                IsExistingSeries = model.Id > 0,
                 Title = model.DisplayTitle,
                 TitleSlug = model.TitleSlug,
                 Description = model.Description,

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using NzbDrone.Core.Books;
 
 namespace NzbDrone.Core.MetadataSource.BookInfo
 {
@@ -6,7 +7,11 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
     {
         public int ForeignId { get; set; }
         public string Title { get; set; }
+        public string TitleSlug { get; set; }
         public string Description { get; set; }
+        public int WorkCount { get; set; }
+        public int PrimaryWorkCount { get; set; }
+        public List<SeriesBook> SeriesBooks { get; set; } = new List<SeriesBook>();
 
         public List<SeriesWorkLinkResource> LinkItems { get; set; }
     }

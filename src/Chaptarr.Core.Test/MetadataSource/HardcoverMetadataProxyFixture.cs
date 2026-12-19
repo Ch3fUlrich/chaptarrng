@@ -427,6 +427,51 @@ namespace NzbDrone.Core.Test.MetadataSource.Hardcover
             Subject.GetWork("101").Series[0].LinkItems.Should().ContainSingle();
         }
 
+        [Test]
+        public void should_hydrate_hardcover_series_metadata_and_cover_from_a_work()
+        {
+            var response = JObject.Parse(WorkResponse);
+            response["data"]["books_by_pk"]["book_series"] = JArray.Parse(@"[
+                {
+                    ""position"": 1,
+                    ""featured"": true,
+                    ""series"": {
+                        ""id"": 44,
+                        ""name"": ""Foundation"",
+                        ""slug"": ""foundation-series"",
+                        ""description"": ""The Foundation series"",
+                        ""books_count"": 7,
+                        ""primary_books_count"": 5
+                    }
+                }
+            ]");
+
+            HttpRequest sentRequest = null;
+            _httpClient.Setup(x => x.Execute(It.IsAny<HttpRequest>()))
+                .Returns<HttpRequest>(request =>
+                {
+                    sentRequest = request;
+                    return new HttpResponse(request,
+                        new HttpHeader { { "Content-Type", "application/json" } }, response.ToString());
+                });
+
+            var result = Subject.GetWork("101").Series.Single();
+            var query = JObject.Parse(Encoding.UTF8.GetString(sentRequest.ContentData))["query"].Value<string>();
+
+            result.TitleSlug.Should().Be("foundation-series");
+            result.WorkCount.Should().Be(7);
+            result.PrimaryWorkCount.Should().Be(5);
+            result.SeriesBooks.Should().ContainSingle().Which.Should().BeEquivalentTo(new NzbDrone.Core.Books.SeriesBook
+            {
+                BookId = "hc:101",
+                Title = "Foundation",
+                Position = "1",
+                CoverUrl = "https://images.example/foundation.jpg",
+                IsPrimary = true
+            });
+            query.Should().Contain("featured").And.Contain("slug").And.Contain("books_count").And.Contain("primary_books_count");
+        }
+
         private static string CreateAuthorResponse(bool mismatchedNestedAuthor = false)
         {
             var work = (JObject)JObject.Parse(WorkResponse)["data"]["books_by_pk"];

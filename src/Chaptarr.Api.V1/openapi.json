@@ -24177,6 +24177,9 @@
             "type": "string",
             "nullable": true
           },
+          "isExistingSeries": {
+            "type": "boolean"
+          },
           "title": {
             "type": "string",
             "nullable": true

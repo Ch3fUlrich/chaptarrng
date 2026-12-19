@@ -3123,11 +3123,30 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                 .DistinctBy(GetBookKey)
                 .ToList();
             var results = BuildAdditionalSearchResults(distinctBooks);
-            results.AddRange(distinctBooks
+            var seriesResults = distinctBooks
                 .SelectMany(book => book.SeriesLinks ?? new List<SeriesBookLink>())
                 .Where(link => link?.Series?.IsLoaded == true && link.Series.Value?.HardcoverSeriesId.IsNullOrWhiteSpace() == false)
                 .Select(link => link.Series.Value)
-                .DistinctBy(series => series.HardcoverSeriesId));
+                .GroupBy(series => series.HardcoverSeriesId, StringComparer.OrdinalIgnoreCase)
+                .Select(group =>
+                {
+                    var series = group.First();
+                    series.SeriesBooks = group
+                        .SelectMany(item => item.SeriesBooks ?? new List<SeriesBook>())
+                        .Where(book => book != null)
+                        .DistinctBy(book => book.BookId)
+                        .Take(3)
+                        .ToList();
+                    series.LinkItems = group
+                        .SelectMany(item => item.LinkItems ?? new List<SeriesBookLink>())
+                        .Where(link => link != null)
+                        .DistinctBy(link => link.Book?.IsLoaded == true
+                            ? GetBookKey(link.Book.Value)
+                            : link.BookId.ToString())
+                        .ToList();
+                    return series;
+                });
+            results.AddRange(seriesResults);
             return results;
         }
 
@@ -4795,10 +4814,15 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             var series = new Series
             {
                 Title = resource.Title,
-                TitleSlug = !compatibility && string.Equals(provider, "hardcover", StringComparison.OrdinalIgnoreCase)
-                    ? ProviderIdHelper.WithPrefix("hc", resource.ForeignId.ToString())
+                TitleSlug = string.Equals(provider, "hardcover", StringComparison.OrdinalIgnoreCase)
+                    ? compatibility
+                        ? resource.ForeignId.ToString()
+                        : resource.TitleSlug
                     : resource.ForeignId.ToString(),
-                Description = resource.Description
+                Description = resource.Description,
+                WorkCount = resource.WorkCount,
+                PrimaryWorkCount = resource.PrimaryWorkCount,
+                SeriesBooks = resource.SeriesBooks?.ToList() ?? new List<SeriesBook>()
             };
 
             SetSeriesProviderId(series, provider, resource.ForeignId.ToString());

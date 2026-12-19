@@ -44,6 +44,7 @@ class AddNewSeriesSearchResult extends Component {
       foreignSeriesId,
       title,
       titleSlug,
+      localSeriesId,
       description,
       workCount,
       primaryWorkCount,
@@ -55,7 +56,7 @@ class AddNewSeriesSearchResult extends Component {
       isNewAddSeriesModalOpen
     } = this.state;
 
-    const linkProps = isExistingSeries ? { to: `/series/${titleSlug}` } : { onPress: this.onPress };
+    const linkProps = isExistingSeries ? { to: `/series/${localSeriesId}` } : { onPress: this.onPress };
 
     return (
       <div className={styles.searchResult}>
@@ -107,17 +108,20 @@ class AddNewSeriesSearchResult extends Component {
                     null
                 }
 
-                <Link
-                  className={styles.mbLink}
-                  to={`https://hardcover.app/series/${titleSlug}`}
-                  onPress={(e) => e.stopPropagation()}
-                >
-                  <Icon
-                    className={styles.mbLinkIcon}
-                    name={icons.EXTERNAL_LINK}
-                    size={28}
-                  />
-                </Link>
+                {
+                  titleSlug && !titleSlug.startsWith('hc:') ?
+                    <Link
+                      className={styles.mbLink}
+                      to={`https://hardcover.app/series/${titleSlug}`}
+                      onPress={(e) => e.stopPropagation()}
+                    >
+                      <Icon
+                        className={styles.mbLinkIcon}
+                        name={icons.EXTERNAL_LINK}
+                        size={28}
+                      />
+                    </Link> : null
+                }
               </div>
             </div>
 
@@ -163,6 +167,7 @@ AddNewSeriesSearchResult.propTypes = {
   foreignSeriesId: PropTypes.string.isRequired,
   title: PropTypes.string.isRequired,
   titleSlug: PropTypes.string,
+  localSeriesId: PropTypes.string,
   description: PropTypes.string,
   workCount: PropTypes.number,
   primaryWorkCount: PropTypes.number,

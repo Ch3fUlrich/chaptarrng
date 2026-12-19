@@ -29,8 +29,9 @@ namespace Chaptarr.Api.V1.Search
         private readonly IAuthorService _authorService;
         private readonly IBookService _bookService;
         private readonly IProviderAliasService _providerAliasService;
+        private readonly ISeriesService _seriesService;
 
-        public SearchController(ISearchForNewEntity searchProxy, IBuildFileNames fileNameBuilder, IMapCoversToLocal coverMapper, IMediaCoverProxy mediaCoverProxy, IAuthorService authorService, IBookService bookService, IProviderAliasService providerAliasService = null)
+        public SearchController(ISearchForNewEntity searchProxy, IBuildFileNames fileNameBuilder, IMapCoversToLocal coverMapper, IMediaCoverProxy mediaCoverProxy, IAuthorService authorService, IBookService bookService, ISeriesService seriesService, IProviderAliasService providerAliasService = null)
         {
             _searchProxy = searchProxy;
             _fileNameBuilder = fileNameBuilder;
@@ -39,6 +40,7 @@ namespace Chaptarr.Api.V1.Search
             _authorService = authorService;
             _bookService = bookService;
             _providerAliasService = providerAliasService;
+            _seriesService = seriesService;
         }
 
         [HttpGet]
@@ -95,9 +97,11 @@ namespace Chaptarr.Api.V1.Search
 
         private IEnumerable<SearchResource> MapToResource(IEnumerable<object> results, string provider = null, ReadarrFacadeContext facadeContext = null)
         {
+            var resultItems = results?.ToList() ?? new List<object>();
+            var existingSeriesByProviderId = FindExistingSeries(resultItems.OfType<NzbDrone.Core.Books.Series>());
             var isAudiobookProvider = string.Equals(provider, "audible", StringComparison.OrdinalIgnoreCase);
             var id = 1;
-            foreach (var searchResult in results)
+            foreach (var searchResult in resultItems)
             {
                 var preferredAuthorId = (searchResult as ProviderSearchResult)?.PreferredAuthorId;
                 var result = (searchResult as ProviderSearchResult)?.Entity ?? searchResult;
@@ -260,10 +264,22 @@ namespace Chaptarr.Api.V1.Search
                     {
                         providerForeignId = series.OpenLibrarySeriesId; // already includes "ol:" prefix
                     }
+                    else if (!string.IsNullOrWhiteSpace(series.AmazonSeriesAsin))
+                    {
+                        providerForeignId = ProviderIdHelper.Normalize(series.AmazonSeriesAsin, "az");
+                    }
 
                     resource.ForeignId = providerForeignId;
                     resource.ProviderId = providerForeignId;
                     resource.ExistingLocalId = series.Id > 0 ? series.Id : (int?)null;
+
+                    if (!string.IsNullOrWhiteSpace(providerForeignId) &&
+                        existingSeriesByProviderId.TryGetValue(providerForeignId, out var existingSeries))
+                    {
+                        resource.ExistingLocalId = existingSeries.Id;
+                        resource.Series.LocalSeriesId = existingSeries.Id.ToString();
+                        resource.Series.IsExistingSeries = true;
+                    }
 
                     // Get first 3 book covers from the series for stacked display
                     if (series.Books?.Count > 0)
@@ -312,6 +328,65 @@ namespace Chaptarr.Api.V1.Search
 
                 yield return resource;
             }
+        }
+
+        private Dictionary<string, NzbDrone.Core.Books.Series> FindExistingSeries(IEnumerable<NzbDrone.Core.Books.Series> searchSeries)
+        {
+            if (_seriesService == null)
+            {
+                return new Dictionary<string, NzbDrone.Core.Books.Series>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            var providerIds = searchSeries
+                .SelectMany(GetSeriesProviderIds)
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (providerIds.Count == 0)
+            {
+                return new Dictionary<string, NzbDrone.Core.Books.Series>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            var providerIdSet = new HashSet<string>(providerIds, StringComparer.OrdinalIgnoreCase);
+            return (_seriesService.FindById(providerIds) ?? new List<NzbDrone.Core.Books.Series>())
+                .Where(series => series != null && series.Id > 0)
+                .SelectMany(series => GetSeriesProviderIds(series)
+                    .Where(providerIdSet.Contains)
+                    .Select(providerId => new { providerId, series }))
+                .GroupBy(item => item.providerId, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group
+                        .Select(item => item.series)
+                        .OrderBy(series => series.IsNarratorVariant ? 1 : 0)
+                        .ThenBy(series => string.IsNullOrWhiteSpace(series.BaseSeriesId) ? 0 : 1)
+                        .ThenBy(series => series.Id)
+                        .First(),
+                    StringComparer.OrdinalIgnoreCase);
+        }
+
+        private static IEnumerable<string> GetSeriesProviderIds(NzbDrone.Core.Books.Series series)
+        {
+            if (series == null)
+            {
+                return Array.Empty<string>();
+            }
+
+            return new[]
+                {
+                    NormalizeSeriesProviderId(series.GoodreadsSeriesId, "gr"),
+                    NormalizeSeriesProviderId(series.AmazonSeriesAsin, "az"),
+                    NormalizeSeriesProviderId(series.HardcoverSeriesId, "hc"),
+                    NormalizeSeriesProviderId(series.OpenLibrarySeriesId, "ol")
+                }
+                .Where(id => !string.IsNullOrWhiteSpace(id));
+        }
+
+        private static string NormalizeSeriesProviderId(string providerId, string defaultPrefix)
+        {
+            return string.IsNullOrWhiteSpace(providerId)
+                ? null
+                : ProviderIdHelper.Normalize(providerId, defaultPrefix);
         }
 
         private static void ApplyPreferredSearchAuthorId(AuthorApiResource resource, string preferredAuthorId, ReadarrFacadeContext facadeContext)

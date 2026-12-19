@@ -79,10 +79,13 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
             public List<SearchJsonResource> Search(string query, bool interactiveSearch = false)
             {
                 SearchWasInteractive = interactiveSearch;
-                return new List<SearchJsonResource>
+                var workIds = IncludeSeries ? new[] { 101, 102 } : new[] { 101 };
+                return workIds.Select(id => new SearchJsonResource
                 {
-                    new SearchJsonResource { WorkId = 101, BookId = 201, Title = "Native Book" }
-                };
+                    WorkId = id,
+                    BookId = id + 100,
+                    Title = $"Native Book {id}"
+                }).ToList();
             }
 
             public Newtonsoft.Json.Linq.JObject ExecuteSearchGraphQl(
@@ -104,7 +107,7 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
             {
                 WorkLookups++;
                 WorkWasInteractive = interactiveSearch;
-                return NativeWork();
+                return NativeWork(int.Parse(foreignWorkId));
             }
 
             public WorkResource GetEdition(string foreignEditionId, bool interactiveSearch = false)
@@ -122,10 +125,10 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
                 Series = new List<SeriesResource>()
             };
 
-            private WorkResource NativeWork() => new()
+            private WorkResource NativeWork(int workId = 101) => new()
             {
-                ForeignId = 101,
-                Title = "Native Book",
+                ForeignId = workId,
+                Title = $"Native Book {workId}",
                 Authors = new List<AuthorResource>
                 {
                     new() { ForeignId = 42, Name = "Native Author" }
@@ -134,10 +137,11 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
                 {
                     new()
                     {
-                        ForeignId = 201,
-                        Title = "Native Book Edition",
+                        ForeignId = workId + 100,
+                        Title = $"Native Book {workId} Edition",
                         Isbn13 = "9780000000001",
                         Format = "Audiobook",
+                        ImageUrl = $"https://images.example/{workId}.jpg",
                         NarratorNames = new List<string> { "Voice Example" },
                         Contributors = new List<ContributorResource> { new() { ForeignId = 42 } }
                     }
@@ -149,9 +153,23 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
                         {
                             ForeignId = 66,
                             Title = "Fixture Saga",
+                            TitleSlug = "fixture-saga",
+                            WorkCount = 18,
+                            PrimaryWorkCount = 17,
+                            SeriesBooks = new List<SeriesBook>
+                            {
+                                new()
+                                {
+                                    BookId = $"hc:{workId}",
+                                    Title = $"Native Book {workId}",
+                                    Position = (workId - 100).ToString(),
+                                    CoverUrl = $"https://images.example/{workId}.jpg",
+                                    IsPrimary = true
+                                }
+                            },
                             LinkItems = new List<SeriesWorkLinkResource>
                             {
-                                new() { ForeignWorkId = 101, PositionInSeries = "1", Primary = true }
+                                new() { ForeignWorkId = workId, PositionInSeries = (workId - 100).ToString(), Primary = true }
                             }
                         }
                     }
@@ -420,8 +438,19 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
 
             var results = proxy.SearchForNewEntity("Fixture Saga", "hardcover");
 
-            Assert.That(results.OfType<Series>().Select(series => series.HardcoverSeriesId),
-                Is.EqualTo(new[] { "hc:66" }));
+            var seriesResults = results.OfType<Series>().ToList();
+            Assert.That(seriesResults, Has.Count.EqualTo(1));
+            var series = seriesResults.Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(series.HardcoverSeriesId, Is.EqualTo("hc:66"));
+                Assert.That(series.TitleSlug, Is.EqualTo("fixture-saga"));
+                Assert.That(series.WorkCount, Is.EqualTo(18));
+                Assert.That(series.PrimaryWorkCount, Is.EqualTo(17));
+                Assert.That(series.SeriesBooks.Select(book => book.CoverUrl),
+                    Is.EqualTo(new[] { "https://images.example/101.jpg", "https://images.example/102.jpg" }));
+                Assert.That(series.LinkItems, Has.Count.EqualTo(2));
+            });
         }
 
         [Test]

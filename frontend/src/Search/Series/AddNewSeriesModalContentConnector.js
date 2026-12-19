@@ -43,6 +43,23 @@ function resolveErrorDescriptor(error) {
   return { message: translate('SeriesAddError'), isLocalized: true };
 }
 
+function hasSettingValue(setting) {
+  return setting?.value != null;
+}
+
+function setSettingValue(settings, name, value) {
+  settings[name] = {
+    ...(settings[name] || {}),
+    value
+  };
+}
+
+function normalizeArraySetting(settings, name, fallback = []) {
+  if (!Array.isArray(settings[name]?.value)) {
+    setSettingValue(settings, name, fallback);
+  }
+}
+
 function createMapStateToProps() {
   return createSelector(
     createDimensionsSelector(),
@@ -72,29 +89,15 @@ function createMapStateToProps() {
       );
 
       // Defensive defaults for legacy/empty persisted state
-      if (!settings.monitor) {
-        settings.monitor = {
-          value: 'none',
-          errors: [],
-          warnings: []
-        };
+      if (!hasSettingValue(settings.monitor)) {
+        setSettingValue(settings, 'monitor', 'none');
       }
 
-      if (!settings.monitorNewItems) {
-        settings.monitorNewItems = {
-          value: 'none',
-          errors: [],
-          warnings: []
-        };
+      if (!hasSettingValue(settings.monitorNewItems)) {
+        setSettingValue(settings, 'monitorNewItems', 'none');
       }
 
-      if (!settings.tags) {
-        settings.tags = {
-          value: [],
-          errors: [],
-          warnings: []
-        };
-      }
+      normalizeArraySetting(settings, 'tags');
 
       if (rootFoldersState.isPopulated) {
         if (
@@ -127,54 +130,54 @@ function createMapStateToProps() {
         );
         const ebookRootFolder = rootFolders.find((f) => f.path === ebookRoot);
 
-        if (!settings.audiobookMonitor && audiobookRootFolder) {
-          settings.audiobookMonitor = {
-            ...(settings.audiobookMonitor || {}),
-            value: resolveMonitorOption(
+        if (!hasSettingValue(settings.audiobookMonitor) && audiobookRootFolder) {
+          setSettingValue(
+            settings,
+            'audiobookMonitor',
+            resolveMonitorOption(
               audiobookRootFolder.audiobookMonitorExistingMode,
               audiobookRootFolder.audiobookMonitorExistingBooks
             )
-          };
+          );
         }
 
-        if (!settings.audiobookMonitored && audiobookRootFolder) {
-          settings.audiobookMonitored = {
-            value: audiobookRootFolder.audiobookMonitored !== false
-          };
+        if (!hasSettingValue(settings.audiobookMonitored) && audiobookRootFolder) {
+          setSettingValue(settings, 'audiobookMonitored', audiobookRootFolder.audiobookMonitored !== false);
         }
 
-        if (!settings.audiobookMonitorNewItems && audiobookRootFolder) {
-          settings.audiobookMonitorNewItems = {
-            ...(settings.audiobookMonitorNewItems || {}),
-            value: normalizeMonitorNewItemsOption(
+        if (!hasSettingValue(settings.audiobookMonitorNewItems) && audiobookRootFolder) {
+          setSettingValue(
+            settings,
+            'audiobookMonitorNewItems',
+            normalizeMonitorNewItemsOption(
               audiobookRootFolder.audiobookMonitorNewItems
             )
-          };
+          );
         }
 
-        if (!settings.ebookMonitor && ebookRootFolder) {
-          settings.ebookMonitor = {
-            ...(settings.ebookMonitor || {}),
-            value: resolveMonitorOption(
+        if (!hasSettingValue(settings.ebookMonitor) && ebookRootFolder) {
+          setSettingValue(
+            settings,
+            'ebookMonitor',
+            resolveMonitorOption(
               ebookRootFolder.ebookMonitorExistingMode,
               ebookRootFolder.ebookMonitorExistingBooks
             )
-          };
+          );
         }
 
-        if (!settings.ebookMonitored && ebookRootFolder) {
-          settings.ebookMonitored = {
-            value: ebookRootFolder.ebookMonitored !== false
-          };
+        if (!hasSettingValue(settings.ebookMonitored) && ebookRootFolder) {
+          setSettingValue(settings, 'ebookMonitored', ebookRootFolder.ebookMonitored !== false);
         }
 
-        if (!settings.ebookMonitorNewItems && ebookRootFolder) {
-          settings.ebookMonitorNewItems = {
-            ...(settings.ebookMonitorNewItems || {}),
-            value: normalizeMonitorNewItemsOption(
+        if (!hasSettingValue(settings.ebookMonitorNewItems) && ebookRootFolder) {
+          setSettingValue(
+            settings,
+            'ebookMonitorNewItems',
+            normalizeMonitorNewItemsOption(
               ebookRootFolder.ebookMonitorNewItems
             )
-          };
+          );
         }
 
         const audiobookQualityFromRootFolder =
@@ -241,20 +244,43 @@ function createMapStateToProps() {
         }
 
         // Inherit tag defaults from the selected root folder when unset.
-        if (!settings.audiobookTags && audiobookTagsFromRootFolder != null) {
-          settings.audiobookTags = {
-            ...(settings.audiobookTags || {}),
-            value: audiobookTagsFromRootFolder
-          };
+        if (!Array.isArray(settings.audiobookTags?.value) && Array.isArray(audiobookTagsFromRootFolder)) {
+          setSettingValue(settings, 'audiobookTags', audiobookTagsFromRootFolder);
         }
 
-        if (!settings.ebookTags && ebookTagsFromRootFolder != null) {
-          settings.ebookTags = {
-            ...(settings.ebookTags || {}),
-            value: ebookTagsFromRootFolder
-          };
+        if (!Array.isArray(settings.ebookTags?.value) && Array.isArray(ebookTagsFromRootFolder)) {
+          setSettingValue(settings, 'ebookTags', ebookTagsFromRootFolder);
         }
       }
+
+      // Add New can start with explicit nulls in its author defaults. Resolve
+      // those only after root-folder inheritance, then keep form arrays stable.
+      if (!hasSettingValue(settings.audiobookMonitor)) {
+        setSettingValue(settings, 'audiobookMonitor', settings.monitor.value);
+      }
+
+      if (!hasSettingValue(settings.ebookMonitor)) {
+        setSettingValue(settings, 'ebookMonitor', settings.monitor.value);
+      }
+
+      if (!hasSettingValue(settings.audiobookMonitored)) {
+        setSettingValue(settings, 'audiobookMonitored', true);
+      }
+
+      if (!hasSettingValue(settings.ebookMonitored)) {
+        setSettingValue(settings, 'ebookMonitored', true);
+      }
+
+      if (!hasSettingValue(settings.audiobookMonitorNewItems)) {
+        setSettingValue(settings, 'audiobookMonitorNewItems', settings.monitorNewItems.value);
+      }
+
+      if (!hasSettingValue(settings.ebookMonitorNewItems)) {
+        setSettingValue(settings, 'ebookMonitorNewItems', settings.monitorNewItems.value);
+      }
+
+      normalizeArraySetting(settings, 'audiobookTags');
+      normalizeArraySetting(settings, 'ebookTags');
 
       // Set quality profile defaults to first available instead of "None"
       if (qualityProfiles.isPopulated && qualityProfiles.items.length > 0) {

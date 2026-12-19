@@ -24,12 +24,13 @@ function createMapStateToProps() {
   return createSelector(
     (state, { value }) => value,
     createTagsSelector(),
-    (tags = [], tagList) => {
+    (tags, tagList) => {
+      const safeTags = Array.isArray(tags) ? tags : [];
       const sortedTags = sortBy(tagList, 'label');
-      const filteredTagList = filter(sortedTags, (tag) => indexOf(tags, tag.id) === -1);
+      const filteredTagList = filter(sortedTags, (tag) => indexOf(safeTags, tag.id) === -1);
 
       return {
-        tags: tags.reduce((acc, tag) => {
+        tags: safeTags.reduce((acc, tag) => {
           const matchingTag = find(tagList, { id: tag });
 
           if (matchingTag) {
@@ -76,7 +77,7 @@ class TagInputConnector extends Component {
       const existingTag = find(allTags, (t) => (t.label || '').trim().toLowerCase() === normalizedName);
 
       if (existingTag) {
-        const currentValue = value || [];
+        const currentValue = Array.isArray(value) ? value : [];
         if (!currentValue.includes(existingTag.id)) {
           this.props.onChange({ name, value: currentValue.concat(existingTag.id) });
         }
@@ -94,7 +95,7 @@ class TagInputConnector extends Component {
       return;
     }
 
-    const currentValue = value || [];
+    const currentValue = Array.isArray(value) ? value : [];
     if (currentValue.includes(tag.id)) {
       return;
     }
@@ -111,7 +112,7 @@ class TagInputConnector extends Component {
       value
     } = this.props;
 
-    const currentValue = value || [];
+    const currentValue = Array.isArray(value) ? value : [];
     if (id == null) {
       const newValue = currentValue.slice();
       newValue.splice(index, 1);
@@ -132,7 +133,7 @@ class TagInputConnector extends Component {
       value
     } = this.props;
 
-    const currentValue = value || [];
+    const currentValue = Array.isArray(value) ? value : [];
     if (currentValue.includes(tag.id)) {
       return;
     }
@@ -149,13 +150,14 @@ class TagInputConnector extends Component {
   render() {
     // Provider field tag selects may pass a `values` prop; TagInput doesn't use it.
     // Avoid leaking unknown props down to AutoSuggestInput.
-    const { values, ...otherProps } = this.props;
+    const { values, value, ...otherProps } = this.props;
 
     return (
       <TagInput
         onTagAdd={this.onTagAdd}
         onTagDelete={this.onTagDelete}
         onTagReplace={this.onTagReplace}
+        value={Array.isArray(value) ? value : []}
         {...otherProps}
       />
     );

@@ -13,6 +13,7 @@ using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Http;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Exceptions;
+using NzbDrone.Core.Books;
 using NzbDrone.Core.MetadataSource.BookInfo;
 using NzbDrone.Core.MetadataSource.Goodreads;
 using AuthorResource = NzbDrone.Core.MetadataSource.BookInfo.AuthorResource;
@@ -194,11 +195,15 @@ query GetWork($bookID: Int!) {
       }
     }
     book_series {
+      featured
       position
       series {
         id
         name
         description
+        slug
+        books_count
+        primary_books_count
       }
     }
     editions(order_by: { score: desc_nulls_last }) {
@@ -245,11 +250,15 @@ query GetWorksByIds($ids: [Int!]!) {
       }
     }
     book_series {
+      featured
       position
       series {
         id
         name
         description
+        slug
+        books_count
+        primary_books_count
       }
     }
     editions(order_by: { score: desc_nulls_last }) {
@@ -297,11 +306,15 @@ query GetEdition($editionID: Int!) {
         }
       }
       book_series {
+      featured
         position
         series {
           id
           name
           description
+        slug
+        books_count
+        primary_books_count
         }
       }
       editions(order_by: { score: desc_nulls_last }) {
@@ -819,7 +832,14 @@ query GetAuthorEditions($id: Int!, $limit: Int!, $offset: Int!) {
                     {
                         ForeignId = series.ForeignId,
                         Title = series.Title,
+                        TitleSlug = series.TitleSlug,
                         Description = series.Description,
+                        WorkCount = series.WorkCount,
+                        PrimaryWorkCount = series.PrimaryWorkCount,
+                        SeriesBooks = group.SelectMany(item => item.SeriesBooks ?? new List<SeriesBook>())
+                            .DistinctBy(book => book.BookId)
+                            .Take(3)
+                            .ToList(),
                         LinkItems = group.SelectMany(item => item.LinkItems)
                             .DistinctBy(link => link.ForeignWorkId)
                             .ToList()
@@ -861,7 +881,7 @@ query GetAuthorEditions($id: Int!, $limit: Int!, $offset: Int!) {
 
             var series = (work["book_series"] as JArray ?? new JArray())
                 .OfType<JObject>()
-                .Select(x => MapSeries(x, workId))
+                .Select(x => MapSeries(x, work))
                 .Where(x => x != null)
                 .ToList();
 
@@ -965,7 +985,7 @@ query GetAuthorEditions($id: Int!, $limit: Int!, $offset: Int!) {
             };
         }
 
-        private static SeriesResource MapSeries(JObject bookSeries, int workId)
+        private static SeriesResource MapSeries(JObject bookSeries, JObject work)
         {
             var series = bookSeries["series"] as JObject;
             var seriesId = GetInt(series?["id"]);
@@ -975,20 +995,37 @@ query GetAuthorEditions($id: Int!, $limit: Int!, $offset: Int!) {
             }
 
             var position = GetDouble(bookSeries["position"]);
+            var workId = GetInt(work["id"]);
+            var isPrimary = GetBoolean(bookSeries["featured"]);
+            var positionInSeries = position.ToString(CultureInfo.InvariantCulture);
 
             return new SeriesResource
             {
                 ForeignId = seriesId,
                 Title = GetString(series["name"]),
+                TitleSlug = GetString(series["slug"]),
                 Description = GetString(series["description"]),
+                WorkCount = GetInt(series["books_count"]),
+                PrimaryWorkCount = GetInt(series["primary_books_count"]),
+                SeriesBooks = new List<SeriesBook>
+                {
+                    new SeriesBook
+                    {
+                        BookId = ProviderIdHelper.WithPrefix("hc", workId.ToString(CultureInfo.InvariantCulture)),
+                        Title = GetString(work["title"]),
+                        Position = positionInSeries,
+                        CoverUrl = GetString(work["cached_image"]),
+                        IsPrimary = isPrimary
+                    }
+                },
                 LinkItems = new List<SeriesWorkLinkResource>
                 {
                     new SeriesWorkLinkResource
                     {
                         ForeignWorkId = workId,
-                        PositionInSeries = position.ToString(CultureInfo.InvariantCulture),
+                        PositionInSeries = positionInSeries,
                         SeriesPosition = (int)position,
-                        Primary = false
+                        Primary = isPrimary
                     }
                 }
             };
@@ -1586,6 +1623,11 @@ query GetAuthorEditions($id: Int!, $limit: Int!, $offset: Int!) {
             }
 
             return int.TryParse(token.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : 0;
+        }
+
+        private static bool GetBoolean(JToken token)
+        {
+            return token?.Type == JTokenType.Boolean && token.Value<bool>();
         }
 
         private static int? GetNullableInt(JToken token)
