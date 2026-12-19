@@ -1,4 +1,8 @@
 using DryIoc;
+using DryIoc.Microsoft.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting.Internal;
 using Moq;
 using NLog;
 using NUnit.Framework;
@@ -56,6 +60,21 @@ namespace Chaptarr.Core.Test.Host
             Bootstrap.RegisterEventAggregator(container);
 
             Assert.That(container.Resolve<IConfigService>(), Is.TypeOf<ConfigService>());
+        }
+
+        [Test]
+        public void should_resolve_host_lifetime_services_with_dryioc_host_builder()
+        {
+            using var container = new Container(rules => rules.WithNzbDroneRules());
+            var builder = new HostBuilder()
+                .UseServiceProviderFactory(new DryIocServiceProviderFactory(container))
+                .ConfigureContainer<DryIocServiceProvider>(provider =>
+                    Bootstrap.RegisterHostLifetimeServices(provider.Container));
+
+            using var host = builder.Build();
+
+            Assert.That(host.Services.GetRequiredService<IHostApplicationLifetime>(), Is.TypeOf<ApplicationLifetime>());
+            Assert.That(host.Services.GetRequiredService<IHostLifetime>(), Is.TypeOf<ConsoleLifetime>());
         }
     }
 }

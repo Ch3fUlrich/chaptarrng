@@ -15,6 +15,7 @@ history grouped from conventional commits.
 
 #### Fixed
 
+- On Linux x86, a failed migration health check now retains the failed ChaptarrNG database, restores the original BookshelfNG data, and restarts the previous service.
 - Fix Direct Download indexer Test and Save when the editor posts an informational message (#305).
 - Allow operators to opt into single-item queue removal for the SeerrNG service key (#304). See the [integration guide](docs/SEERRNG_INTEGRATION.md) for download deletion risks.
 

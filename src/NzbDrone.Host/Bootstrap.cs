@@ -75,6 +75,66 @@ namespace NzbDrone.Host
                 Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         }
 
+        internal static void RegisterStartupServices(IContainer container)
+        {
+            // On Linux x86 assembly discovery can omit dependencies of the early utility and host startup graphs.
+            container.Register<NzbDrone.Common.Processes.IProcessProvider, NzbDrone.Common.Processes.ProcessProvider>(
+                Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
+            container.Register<IConsoleService, ConsoleService>(
+                Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
+            container.Register<NzbDrone.Common.IServiceProvider, NzbDrone.Common.ServiceProvider>(
+                Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
+            container.Register<NzbDrone.Common.EnvironmentInfo.IRuntimeInfo, NzbDrone.Common.EnvironmentInfo.RuntimeInfo>(
+                Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
+            container.Register<NzbDrone.Common.EnvironmentInfo.IAppFolderInfo, NzbDrone.Common.EnvironmentInfo.AppFolderInfo>(
+                Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
+            container.Register<NzbDrone.Common.EnvironmentInfo.IAppFolderFactory, NzbDrone.Common.EnvironmentInfo.AppFolderFactory>(
+                Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
+            container.Register<NzbDrone.Common.Disk.IDiskTransferService, NzbDrone.Common.Disk.DiskTransferService>(
+                Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
+            container.Register<AccessControl.IFirewallAdapter, AccessControl.FirewallAdapter>(
+                Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
+
+            RegisterPlatformDiskServices(container);
+        }
+
+        internal static void RegisterHostLifetimeServices(IContainer container)
+        {
+            // The Linux x86 DryIoc adapter can omit the Generic Host lifetime service descriptors during rollback startup.
+            container.Register<IHostApplicationLifetime, Microsoft.Extensions.Hosting.Internal.ApplicationLifetime>(
+                Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
+            container.Register<IHostLifetime, Microsoft.Extensions.Hosting.Internal.ConsoleLifetime>(
+                Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
+        }
+
+        private static void RegisterPlatformDiskServices(IContainer container)
+        {
+            var assemblyName = OsInfo.IsWindows ? "Chaptarr.Windows" : "Chaptarr.Mono";
+            var namespaceName = OsInfo.IsWindows ? "NzbDrone.Windows.Disk" : "NzbDrone.Mono.Disk";
+            var platformAssembly = Assembly.Load(assemblyName);
+            RegisterPlatformService(container, platformAssembly, typeof(NzbDrone.Common.Disk.IDiskProvider), $"{namespaceName}.DiskProvider");
+
+            if (OsInfo.IsNotWindows)
+            {
+                RegisterPlatformService(container, platformAssembly, $"{namespaceName}.IProcMountProvider", $"{namespaceName}.ProcMountProvider");
+                RegisterPlatformService(container, platformAssembly, $"{namespaceName}.ISymbolicLinkResolver", $"{namespaceName}.SymbolicLinkResolver");
+                RegisterPlatformService(container, platformAssembly, $"{namespaceName}.IRefLinkCreator", $"{namespaceName}.RefLinkCreator");
+            }
+        }
+
+        private static void RegisterPlatformService(IContainer container, Assembly assembly, string serviceTypeName, string implementationTypeName)
+        {
+            var serviceType = assembly.GetType(serviceTypeName, throwOnError: true);
+            RegisterPlatformService(container, assembly, serviceType, implementationTypeName);
+        }
+
+        private static void RegisterPlatformService(IContainer container, Assembly assembly, Type serviceType, string implementationTypeName)
+        {
+            var implementationType = assembly.GetType(implementationTypeName, throwOnError: true);
+            container.Register(serviceType, implementationType,
+                Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
+        }
+
         // Linux x86 assembly discovery can miss dependencies of ApplicationStartingEvent handlers.
         // Keep explicit registrations supplied by either host.
         internal static void RegisterEventAggregator(IContainer container)
@@ -215,6 +275,7 @@ namespace NzbDrone.Host
                             RegisterUtilityModeRouter(utilityContainer);
                             RegisterRealRemotePathMappingService(utilityContainer);
                             RegisterUpdatePackageProviders(utilityContainer);
+                            RegisterStartupServices(utilityContainer);
                             RegisterEventAggregator(utilityContainer);
 
                             var utilityProvider = utilityFactory.CreateServiceProvider(utilityBuilder);
@@ -328,6 +389,8 @@ namespace NzbDrone.Host
 
                     RegisterRealRemotePathMappingService(c);
                     RegisterUpdatePackageProviders(c);
+                    RegisterStartupServices(c);
+                    RegisterHostLifetimeServices(c);
                     RegisterEventAggregator(c);
                 })
                 .ConfigureServices(services =>
