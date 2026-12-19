@@ -72,7 +72,7 @@ runs:
         set -euo pipefail
         python3 policy/scripts/check-scan-suppressions.py policy source
         docker pull ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
-        mkdir -p "$RUNNER_TEMP/trivy-cache" "$RUNNER_TEMP/container-scan"
+        mkdir -p "$RUNNER_TEMP/trivy-cache" "$RUNNER_TEMP/container-scan/trivy-tmp"
         docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e TRIVY_CACHE_DIR=/cache \
           --mount "type=bind,src=$RUNNER_TEMP/trivy-cache,dst=/cache" \
           ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
@@ -103,11 +103,14 @@ runs:
         no-cache-filters: ${{ inputs.fresh-stages }}
         provenance: false
         sbom: false
-    - name: Save built image for offline scanning
+    - name: Save image archive and free unpacked image storage
       shell: bash
       env:
         IMAGE: local/chaptarrng-${{ inputs.image }}:${{ github.run_id }}
-      run: docker save --output "$RUNNER_TEMP/container-scan/image.tar" "$IMAGE"
+      run: |
+        set -euo pipefail
+        docker save --output "$RUNNER_TEMP/container-scan/image.tar" "$IMAGE"
+        docker image rm "$IMAGE"
     - name: Scan rebuilt image for active HIGH and CRITICAL vulnerabilities
       shell: bash
       env:
@@ -115,8 +118,9 @@ runs:
       run: |
         set -euo pipefail
         docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
-          --read-only --pids-limit 256 --memory 4g --tmpfs /tmp:rw,nosuid,nodev,size=1g \
-          --user "$(id -u):$(id -g)" -e HOME=/tmp -e TRIVY_CACHE_DIR=/cache \
+          --read-only --pids-limit 256 --memory 4g \
+          --user "$(id -u):$(id -g)" -e HOME=/tmp -e TMPDIR=/tmp -e TRIVY_CACHE_DIR=/cache \
+          --mount "type=bind,src=$RUNNER_TEMP/container-scan/trivy-tmp,dst=/tmp" \
           --mount "type=bind,src=$RUNNER_TEMP/trivy-cache,dst=/cache" \
           --mount "type=bind,src=$RUNNER_TEMP/container-scan/image.tar,dst=/image.tar,readonly" \
           --mount "type=bind,src=$PWD/policy/.trivyignore.yaml,dst=/trivyignore.yaml,readonly" \
