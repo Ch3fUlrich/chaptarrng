@@ -1,6 +1,10 @@
 import json
+import re
+import subprocess
 import sys
-from collections.abc import Iterable
+import time
+from collections import Counter
+from collections.abc import Callable, Iterable
 
 
 EXPECTED_IMAGE_SCAN_NAMES = frozenset(
@@ -43,19 +47,90 @@ def verify_image_scan_jobs(jobs: Iterable[dict[str, object]]) -> None:
         if normalized is not None:
             selected.append((normalized, conclusion))
 
-    actual_names = {name for name, _ in selected}
+    selected_names = [name for name, _ in selected]
+    actual_names = set(selected_names)
+    duplicates = sorted(name for name, count in Counter(selected_names).items() if count > 1)
+    unsuccessful = sorted(
+        (name, str(conclusion)) for name, conclusion in selected if conclusion != "success"
+    )
     if (
         len(selected) != len(EXPECTED_IMAGE_SCAN_NAMES)
         or actual_names != EXPECTED_IMAGE_SCAN_NAMES
-        or any(conclusion != "success" for _, conclusion in selected)
+        or duplicates
+        or unsuccessful
     ):
-        raise ValueError("expected exactly 12 successful base-controlled image scans")
+        missing = sorted(EXPECTED_IMAGE_SCAN_NAMES - actual_names)
+        unexpected = sorted(actual_names - EXPECTED_IMAGE_SCAN_NAMES)
+        raise ValueError(
+            "expected exactly 12 successful base-controlled image scans"
+            f"; missing={missing}; unexpected={unexpected}; "
+            f"duplicates={duplicates}; non_successful={unsuccessful}"
+        )
+
+
+def wait_for_image_scan_jobs(
+    fetch_jobs: Callable[[], Iterable[dict[str, object]]],
+    *,
+    attempts: int = 12,
+    interval_seconds: float = 5,
+    sleep: Callable[[float], None] = time.sleep,
+) -> None:
+    if attempts < 1:
+        raise ValueError("attempts must be at least 1")
+    if interval_seconds < 0:
+        raise ValueError("interval_seconds must not be negative")
+
+    for attempt in range(attempts):
+        try:
+            verify_image_scan_jobs(fetch_jobs())
+            return
+        except ValueError as error:
+            if attempt + 1 == attempts:
+                raise ValueError(
+                    f"GitHub Actions job listing did not converge after {attempts} snapshots: {error}"
+                ) from error
+            sleep(interval_seconds)
+
+
+def fetch_github_action_jobs(repository: str, run_id: str) -> list[dict[str, object]]:
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+        raise ValueError("repository must be in owner/name form")
+    if not run_id.isdecimal():
+        raise ValueError("run_id must be numeric")
+
+    try:
+        response = subprocess.run(
+            [
+                "gh",
+                "api",
+                f"repos/{repository}/actions/runs/{run_id}/jobs?per_page=100",
+                "--jq",
+                "[.jobs[] | {name, conclusion}]",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except subprocess.CalledProcessError as error:
+        detail = error.stderr.strip() or f"gh api exited with status {error.returncode}"
+        raise RuntimeError(f"could not read GitHub Actions job results: {detail}") from error
+    jobs = json.loads(response.stdout)
+    if not isinstance(jobs, list):
+        raise ValueError("GitHub Actions returned a non-list job result")
+    return jobs
 
 
 def main() -> None:
-    if len(sys.argv) != 2:
-        raise SystemExit("usage: verify_security_image_scan_jobs.py <jobs-json>")
-    verify_image_scan_jobs(json.loads(sys.argv[1]))
+    if len(sys.argv) != 5 or sys.argv[1] != "--run-id" or sys.argv[3] != "--repository":
+        raise SystemExit(
+            "usage: verify_security_image_scan_jobs.py --run-id <id> --repository <owner/name>"
+        )
+    try:
+        wait_for_image_scan_jobs(
+            lambda: fetch_github_action_jobs(sys.argv[4], sys.argv[2])
+        )
+    except (RuntimeError, ValueError) as error:
+        raise SystemExit(str(error)) from error
 
 
 if __name__ == "__main__":

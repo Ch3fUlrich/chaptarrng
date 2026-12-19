@@ -2,7 +2,11 @@ import re
 import unittest
 from pathlib import Path
 
-from verify_security_image_scan_jobs import EXPECTED_IMAGE_SCAN_NAMES, verify_image_scan_jobs
+from verify_security_image_scan_jobs import (
+    EXPECTED_IMAGE_SCAN_NAMES,
+    verify_image_scan_jobs,
+    wait_for_image_scan_jobs,
+)
 
 
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "build.yml"
@@ -97,6 +101,10 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIn("needs: [status-pending, scan-trusted, scan-untrusted, container-images-trusted, container-images-untrusted]", security_gate)
         self.assertIn("expected exactly 12 successful base-controlled image scans", scan_result_verifier)
         self.assertIn("python3 scripts/verify_security_image_scan_jobs.py", security_gate)
+        self.assertIn(
+            '--run-id "$GITHUB_RUN_ID" --repository "$GITHUB_REPOSITORY"',
+            security_gate,
+        )
         self.assertIn("--severity HIGH,CRITICAL --exit-code 1", image_action)
         self.assertIn("allow-unsafe-pr-checkout: true", image_action)
         self.assertIn("allow-unsafe-pr-checkout: true", source_action)
@@ -137,6 +145,40 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         ]
         with self.assertRaisesRegex(ValueError, "expected exactly 12"):
             verify_image_scan_jobs(failed_jobs)
+
+    def test_security_scan_result_retries_until_all_image_jobs_are_visible(self) -> None:
+        jobs = [
+            {"name": f"security / {name}", "conclusion": "success"}
+            for name in EXPECTED_IMAGE_SCAN_NAMES
+        ]
+        snapshots = [jobs[:-1], jobs]
+        sleeps: list[float] = []
+
+        wait_for_image_scan_jobs(
+            lambda: snapshots.pop(0),
+            attempts=3,
+            interval_seconds=5,
+            sleep=sleeps.append,
+        )
+
+        self.assertEqual(sleeps, [5])
+
+    def test_security_scan_result_fails_closed_when_job_listing_never_converges(self) -> None:
+        jobs = [
+            {"name": f"security / {name}", "conclusion": "success"}
+            for name in sorted(EXPECTED_IMAGE_SCAN_NAMES)[:-1]
+        ]
+        sleeps: list[float] = []
+
+        with self.assertRaisesRegex(ValueError, "did not converge after 2 snapshots"):
+            wait_for_image_scan_jobs(
+                lambda: jobs,
+                attempts=2,
+                interval_seconds=5,
+                sleep=sleeps.append,
+            )
+
+        self.assertEqual(sleeps, [5])
 
     def test_security_image_builds_are_limited_to_main_and_trusted_owner_prs(self) -> None:
         security_gate = (WORKFLOW.parent / "security-gate.yml").read_text(encoding="utf-8")

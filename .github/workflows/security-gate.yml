@@ -508,8 +508,8 @@ jobs:
           fi
 
           if [[ "$state" == success ]]; then
-            jobs_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '[.jobs[] | {name, conclusion}]')"
-            python3 scripts/verify_security_image_scan_jobs.py "$jobs_json"
+            python3 scripts/verify_security_image_scan_jobs.py \
+              --run-id "$GITHUB_RUN_ID" --repository "$GITHUB_REPOSITORY"
             description='Source and all 12 image scans passed'
           fi
 
