@@ -33,7 +33,6 @@ using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Datastore.Extensions;
 using NzbDrone.Core.Http;
-using NzbDrone.Core.Lifecycle;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.RemotePathMappings;
 using NzbDrone.Core.Update;
@@ -83,6 +82,9 @@ namespace NzbDrone.Host
             container.Register<ICacheManager, CacheManager>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
             container.Register<IRateLimitService, RateLimitService>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
             container.Register<ICheckUpdateService, CheckUpdateService>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
+            // Startup.Configure publishes ApplicationStartingEvent after database initialization.
+            // Keep the settings binding explicit because Linux x86 assembly discovery can omit it.
+            container.Register<IConfigService, ConfigService>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
             container.Register<IServiceFactory, ServiceFactory>(
                 Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
             container.Register<IEventAggregator, EventAggregator>(
@@ -327,7 +329,6 @@ namespace NzbDrone.Host
                     RegisterRealRemotePathMappingService(c);
                     RegisterUpdatePackageProviders(c);
                     RegisterEventAggregator(c);
-                    c.Resolve<IEventAggregator>().PublishEvent(new ApplicationStartingEvent());
                 })
                 .ConfigureServices(services =>
                 {

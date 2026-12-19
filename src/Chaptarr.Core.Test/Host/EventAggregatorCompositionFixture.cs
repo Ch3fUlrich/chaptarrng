@@ -6,7 +6,9 @@ using NzbDrone.Common;
 using NzbDrone.Common.Cache;
 using NzbDrone.Common.TPL;
 using NzbDrone.Common.Composition.Extensions;
+using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Messaging.Events;
+using NzbDrone.Core.RootFolders;
 using NzbDrone.Core.Update;
 using NzbDrone.Host;
 
@@ -41,6 +43,19 @@ namespace Chaptarr.Core.Test.Host
             Bootstrap.RegisterEventAggregator(container);
 
             Assert.That(container.Resolve<IEventAggregator>(), Is.TypeOf<EventAggregator>());
+        }
+
+        [Test]
+        public void should_register_config_service_for_startup_events()
+        {
+            using var container = new Container(rules => rules.WithNzbDroneRules());
+            container.RegisterInstance(LogManager.GetLogger(nameof(EventAggregatorCompositionFixture)));
+            container.RegisterInstance<IConfigRepository>(Mock.Of<IConfigRepository>());
+            container.RegisterInstance<IRootFolderService>(Mock.Of<IRootFolderService>());
+
+            Bootstrap.RegisterEventAggregator(container);
+
+            Assert.That(container.Resolve<IConfigService>(), Is.TypeOf<ConfigService>());
         }
     }
 }
