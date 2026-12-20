@@ -743,6 +743,16 @@ jobs:
         qemu-platforms: ''
         fresh-stages: ''
         no-cache: true
+    - name: Restore scanned x86 fixture for installed acceptance
+      if: matrix.rid == 'linux-x86'
+      env:
+        IMAGE: local/chaptarrng-release-x86-handoff-fixture:${{ github.run_id }}
+      run: |
+        set -euo pipefail
+        archive="$RUNNER_TEMP/container-scan/image.tar"
+        test -s "$archive"
+        docker load --input "$archive"
+        docker image inspect "$IMAGE" >/dev/null
     - name: Exercise installed migration and forced rollback
       env:
         RID: ${{ matrix.rid }}
