@@ -29,6 +29,7 @@ from standalone_handoff_schema import expected_candidate_schema
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parent
 RUNNING: list[subprocess.Popen[bytes]] = []
+PREDECESSOR_STARTUP_SETTLE_SECONDS = 10
 
 
 def require(condition: bool, message: str) -> None:
@@ -164,9 +165,27 @@ def start_predecessor(app: Path, data_dir: Path, log_path: Path) -> subprocess.P
         env=env,
     )
     RUNNING.append(process)
-    # The 32-bit predecessor runs through CPU emulation on hosted x64 Linux.
-    # Keep the native-platform limit while allowing that slower source startup.
-    wait_http(process, 180 if struct.calcsize("P") == 4 else 90, "BookshelfNG predecessor")
+    # Use the predecessor executable architecture here. struct.calcsize("P")
+    # below describes this Python harness, which is 64-bit on hosted x64 Linux.
+    predecessor_elf = elf_identity(app)
+    startup_timeout = 180 if predecessor_elf is not None and predecessor_elf[0] == 32 else 90
+    wait_http(process, startup_timeout, "BookshelfNG predecessor")
+    # BookshelfNG publishes /ping before its asynchronous startup health checks
+    # have finished. Stopping at the first successful ping can dispose the event
+    # container while those checks are still running and make the next startup
+    # fail nondeterministically. Let startup settle and verify health throughout
+    # the window before a test-controlled shutdown.
+    settle_deadline = time.monotonic() + PREDECESSOR_STARTUP_SETTLE_SECONDS
+    while time.monotonic() < settle_deadline:
+        if process.poll() is not None:
+            raise RuntimeError("BookshelfNG predecessor exited during its startup settle window")
+        if not http_ready():
+            raise RuntimeError("BookshelfNG predecessor lost /ping during its startup settle window")
+        time.sleep(0.25)
+    print(
+        f"BookshelfNG predecessor: /ping remained healthy for {PREDECESSOR_STARTUP_SETTLE_SECONDS} seconds after startup",
+        flush=True,
+    )
     return process
 
 
