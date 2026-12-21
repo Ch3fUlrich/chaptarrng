@@ -12,6 +12,7 @@ using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.GrabBudget;
 using NzbDrone.Core.IndexerSearch;
 using NzbDrone.Core.Messaging.Commands;
+using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Queue;
 using QueueItem = NzbDrone.Core.Queue.Queue;
 
@@ -117,6 +118,48 @@ namespace Chaptarr.Core.Test.IndexerSearch
             Assert.That(result.Grabbed, Is.EqualTo(2));
             Assert.That(result.StopReason, Is.EqualTo(GrabBudgetStopReason.MaxPerRunReached));
             _budget.Verify(b => b.RecordBatch(2, 2, 0, GrabBudgetStopReason.MaxPerRunReached, It.IsAny<DateTime?>(), It.IsAny<string>()), Times.Once);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void records_only_the_run_batch_when_processing_a_book_stops_the_run(bool dryRun)
+        {
+            _config.SetupGet(c => c.GrabBudgetDryRun).Returns(dryRun);
+            var prior = new Mock<IPrioritizeDownloadDecision>();
+            prior.Setup(p => p.PrioritizeDecisions(It.IsAny<List<DownloadDecision>>()))
+                .Returns((List<DownloadDecision> decisions) => decisions);
+            var downloads = new Mock<IDownloadService>();
+            downloads.Setup(d => d.DownloadReport(It.IsAny<RemoteBook>(), null)).Returns(Task.CompletedTask);
+            _search.Setup(s => s.BookSearch(It.IsAny<Book>(), It.IsAny<List<Book>>(), false, false, false, false))
+                .Callback((Book book, List<Book> _, bool _1, bool _2, bool _3, bool _4) => _searched.Add(book.Id))
+                .ReturnsAsync((Book book, List<Book> _, bool _1, bool _2, bool _3, bool _4) => new List<DownloadDecision>
+                {
+                    new(new RemoteBook { Books = new List<Book> { book }, Release = new ReleaseInfo { Title = "Fixture release" } })
+                });
+
+            var additionalDailyGrabs = dryRun ? 1 : 0;
+            _budget.SetupSequence(b => b.CheckBudget(1, 1, null, additionalDailyGrabs))
+                .Returns(GrabBudgetResult.Allow())
+                .Returns(GrabBudgetResult.Block(GrabBudgetStopReason.MaxPerRunReached, "limit"));
+
+            var logger = LogManager.GetCurrentClassLogger();
+            var process = new ProcessDownloadDecisions(downloads.Object, prior.Object, null,
+                _config.Object, null, logger, _budget.Object, _queue.Object);
+            var subject = new ScheduledMissingSearch(_search.Object, _books.Object, _queue.Object, process,
+                _budget.Object, _config.Object, _attempts.Object, logger);
+
+            var result = subject.Run(null);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(_searched, Is.EqualTo(new[] { 1, 3 }));
+                Assert.That(result.Grabbed, Is.EqualTo(dryRun ? 0 : 1));
+                Assert.That(result.WouldGrab, Is.EqualTo(dryRun ? 1 : 0));
+                Assert.That(result.StopReason, Is.EqualTo(GrabBudgetStopReason.MaxPerRunReached));
+            });
+            _budget.Verify(b => b.RecordBatch(1, 2, 0, GrabBudgetStopReason.MaxPerRunReached, It.IsAny<DateTime?>(), result.Message), Times.Once);
+            _budget.Verify(b => b.RecordBatch(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<GrabBudgetStopReason>(),
+                It.IsAny<DateTime?>(), It.IsAny<string>()), Times.Once);
         }
 
         [Test]

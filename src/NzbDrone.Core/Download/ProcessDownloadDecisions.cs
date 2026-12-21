@@ -312,7 +312,8 @@ namespace NzbDrone.Core.Download
                 _pendingReleaseService.AddMany(pendingAddQueue);
             }
 
-            if (budgetEnabled && decisions != null && decisions.Any())
+            // ScheduledMissingSearch records the summary for the whole run.
+            if (run == null && budgetEnabled && decisions != null && decisions.Any())
             {
                 var details = isDryRun && detailsLines != null ? string.Join("\n", detailsLines) : null;
                 _grabBudgetService.RecordBatch(isDryRun ? wouldGrabCount : grabbed.Count, skippedCount, failedCount, budgetResult.StopReason, runStartedAt, details);
