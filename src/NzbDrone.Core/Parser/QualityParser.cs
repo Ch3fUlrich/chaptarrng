@@ -30,7 +30,13 @@ namespace NzbDrone.Core.Parser
         private static readonly Regex RealRegex = new(@"\b(?<real>REAL)\b",
                                                                 RegexOptions.Compiled);
 
-        private static readonly Regex CodecRegex = new(@"\b(?:(?<CBZ>CBZ)(?=[\])]?(?:\s*[\[(][^\])]*[\])])*\s*$)|(?<CBR>CBR)(?=[\])]?(?:\s*[\[(][^\])]*[\])])*\s*$)|(?<CB7>CB7)(?=[\])]?(?:\s*[\[(][^\])]*[\])])*\s*$)|(?<PDF>PDF)|(?<MOBI>MOBI)|(?<EPUB>EPUB)|(?<AZW3>AZW3?)|(?<MP1>MPEG Version \d(.5)? Audio, Layer 1|MP1)|(?<MP2>MPEG Version \d(.5)? Audio, Layer 2|MP2)|(?<MP3VBR>MP3.*VBR|MPEG Version \d(.5)? Audio, Layer 3 vbr)|(?<MP3CBR>MP3|MPEG Version \d(.5)? Audio, Layer 3)|(?<FLAC>flac)|(?<WAVPACK>wavpack|wv)|(?<ALAC>alac)|(?<WMA>WMA\d?)|(?<WAV>WAV|PCM)|(?<AAC>M4A|M4P|M4B|AAC|mp4a|MPEG-4 Audio(?!.*alac))|(?<OGG>OGG|OGA|Vorbis))\b|(?<APE>monkey's audio|[\[|\(].*\bape\b.*[\]|\)])|(?<OPUS>Opus Version \d(.5)? Audio|[\[|\(].*\bopus\b.*[\]|\)])",
+        private const string ArchiveCodecTail = @"[\])]?(?:\s*[\[(][^\])]*[\])])*\s*$";
+
+        internal static readonly Regex ArchiveCodecRegex = new(
+            @"(?:(?<extension>\.)|\s+[\[(]?)(?<codec>CBZ|CBR|CB7)" + ArchiveCodecTail,
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        private static readonly Regex CodecRegex = new(@"\b(?:(?<CBZ>CBZ)(?=" + ArchiveCodecTail + @")|(?<CBR>CBR)(?=" + ArchiveCodecTail + @")|(?<CB7>CB7)(?=" + ArchiveCodecTail + @")|(?<PDF>PDF)|(?<MOBI>MOBI)|(?<EPUB>EPUB)|(?<AZW3>AZW3?)|(?<MP1>MPEG Version \d(.5)? Audio, Layer 1|MP1)|(?<MP2>MPEG Version \d(.5)? Audio, Layer 2|MP2)|(?<MP3VBR>MP3.*VBR|MPEG Version \d(.5)? Audio, Layer 3 vbr)|(?<MP3CBR>MP3|MPEG Version \d(.5)? Audio, Layer 3)|(?<FLAC>flac)|(?<WAVPACK>wavpack|wv)|(?<ALAC>alac)|(?<WMA>WMA\d?)|(?<WAV>WAV|PCM)|(?<AAC>M4A|M4P|M4B|AAC|mp4a|MPEG-4 Audio(?!.*alac))|(?<OGG>OGG|OGA|Vorbis))\b|(?<APE>monkey's audio|[\[|\(].*\bape\b.*[\]|\)])|(?<OPUS>Opus Version \d(.5)? Audio|[\[|\(].*\bopus\b.*[\]|\)])",
                                                              RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         // Structural helpers for DetectTitleFormats. All language-neutral by design: delimiters,
@@ -215,6 +221,11 @@ namespace NzbDrone.Core.Parser
                 }
             }
 
+            if (qualities.Any(QualityMediaTypeHelper.IsAudiobookQuality))
+            {
+                qualities.Remove(Quality.CBR);
+            }
+
             return qualities;
         }
 
@@ -264,6 +275,14 @@ namespace NzbDrone.Core.Parser
                 {
                     tokens.Add((match, quality));
                 }
+            }
+
+            // A CBR token next to audio format evidence describes bitrate. A real .cbr
+            // payload still wins as a terminal extension below.
+            if (QualityMediaTypeHelper.IsAudiobookQuality(extensionQuality) ||
+                tokens.Any(token => QualityMediaTypeHelper.IsAudiobookQuality(token.Quality)))
+            {
+                tokens.RemoveAll(token => token.Quality == Quality.CBR);
             }
 
             var groupedInOtherSegment = new List<Quality>();
@@ -420,10 +439,23 @@ namespace NzbDrone.Core.Parser
                 return Codec.Unknown;
             }
 
-            var archive = Regex.Match(name, @"(?:\.|\s+[\[(]?)(CBZ|CBR|CB7)[\])]?(?:\s*[\[(][^\])]*[\])])*\s*$", RegexOptions.IgnoreCase);
+            var archive = ArchiveCodecRegex.Match(name);
             if (archive.Success)
             {
-                return Enum.Parse<Codec>(archive.Groups[1].Value.ToUpperInvariant());
+                var codec = Enum.Parse<Codec>(archive.Groups["codec"].Value, ignoreCase: true);
+                if (codec == Codec.CBR && !archive.Groups["extension"].Success)
+                {
+                    foreach (Match candidateMatch in CodecRegex.Matches(name))
+                    {
+                        var candidate = CodecFromMatch(candidateMatch);
+                        if (QualityMediaTypeHelper.IsAudiobookQuality(MapCodecToQuality(candidate)))
+                        {
+                            return candidate;
+                        }
+                    }
+                }
+
+                return codec;
             }
 
             var match = CodecRegex.Match(name);
@@ -627,9 +659,9 @@ namespace NzbDrone.Core.Parser
         EPUB,
         MOBI,
         AZW3,
+        Unknown,
         CBZ,
         CBR,
-        CB7,
-        Unknown
+        CB7
     }
 }

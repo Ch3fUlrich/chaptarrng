@@ -41,11 +41,11 @@ namespace Chaptarr.Core.Test.DecisionEngine
         }
 
         [Test]
-        public void should_accept_sons_of_ares_cbr_before_download()
+        public void should_accept_copper_guard_cbr_before_download()
         {
             var remoteBook = BuildRemoteBook(
                 "cbr",
-                "Pierce Brown's Red Rising - Sons of Ares v02 - Wrath (2020) (digital) (Son of Ultron-Empire)");
+                "Velrina Quorvale - Copper Guard v02 - The Glass Watch (2020) (digital) (Velnox Press)");
 
             var decision = CreateSubject().IsSatisfiedBy(remoteBook, null);
 
@@ -123,7 +123,7 @@ namespace Chaptarr.Core.Test.DecisionEngine
         [Test]
         public void should_accept_comic_title_extension_when_indexer_file_type_is_missing()
         {
-            var decision = CreateSubject().IsSatisfiedBy(BuildRemoteBook(null, "Free.Comic.Book.Day.2025.cbz-xpost"), null);
+            var decision = CreateSubject().IsSatisfiedBy(BuildRemoteBook(null, "Quartz.Comic.Festival.2025.cbz-xpost"), null);
 
             Assert.That(decision.Accepted, Is.True);
         }
@@ -249,7 +249,7 @@ namespace Chaptarr.Core.Test.DecisionEngine
                 Quality.Unknown,
                 new TorrentInfo
                 {
-                    Title = "Red Rising: Sons of Ares Vol. 2: Wrath",
+                    Title = "Copper Guard Vol. 2: The Glass Watch",
                     FileType = "cbr"
                 });
 
