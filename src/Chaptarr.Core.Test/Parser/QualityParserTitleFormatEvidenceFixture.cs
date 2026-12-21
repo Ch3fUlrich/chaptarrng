@@ -115,6 +115,14 @@ namespace Chaptarr.Core.Test.Parser
             Assert.That(quality.Quality.Name, Is.EqualTo(expectedQualityName));
         }
 
+        [TestCase("Velrina Quorvale - The Glass Watch (MP3 CBR)")]
+        [TestCase("Velrina Quorvale - The Glass Watch [CBR] [MP3]")]
+        public void should_keep_cbr_bitrate_markers_in_audiobook_format_evidence(string title)
+        {
+            Assert.That(QualityParser.DetectTitleFormats(title).Qualities, Is.EqualTo(new[] { Quality.MP3 }));
+            Assert.That(QualityParser.ParseCodec(title, title), Is.EqualTo(Codec.MP3CBR));
+        }
+
         [Test]
         public void should_be_language_neutral_for_non_english_titles()
         {

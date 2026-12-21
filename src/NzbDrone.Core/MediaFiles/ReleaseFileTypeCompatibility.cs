@@ -25,8 +25,6 @@ namespace NzbDrone.Core.MediaFiles
 
         private static readonly HashSet<string> KnownUnsupportedFileTypeTokens = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "cbr",
-            "cbz",
             "djvu",
             "fb2",
             "lit",

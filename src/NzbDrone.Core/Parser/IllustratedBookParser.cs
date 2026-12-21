@@ -15,15 +15,25 @@ namespace NzbDrone.Core.Parser
 
         public static ParsedBookInfo Parse(string title)
         {
+            var name = Path.GetFileName(title);
+            if (string.IsNullOrEmpty(name))
+            {
+                return null;
+            }
+
+            var archive = QualityParser.ArchiveCodecRegex.Match(name);
+            if (!archive.Success)
+            {
+                return null;
+            }
+
             var quality = QualityParser.ParseQuality(title);
-            // Do not intercept ordinary numbered ebook titles in the author parser.
             if (quality.Quality != Quality.CBZ && quality.Quality != Quality.CBR && quality.Quality != Quality.CB7)
             {
                 return null;
             }
 
-            var name = Path.GetFileName(title);
-            name = Regex.Replace(name, @"(?:\.(?:cbz|cbr|cb7)|\s+[\[(]?(?:CBZ|CBR|CB7)[\])]?(?:\s*[\[(][^\])]*[\])])*)$", "", RegexOptions.IgnoreCase);
+            name = name[..archive.Index];
             var dated = Dated.Match(name);
             var numbered = Numbered.Match(name);
             if (!dated.Success && Regex.IsMatch(name, @"\s\d{4}-\d+(?:-\d+)?$"))
