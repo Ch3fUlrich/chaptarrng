@@ -180,7 +180,7 @@ namespace NzbDrone.Core.Download.Clients.Slskd
                 var state = _apiClient.GetApplicationAsync(Connection).GetAwaiter().GetResult();
                 if (Version.TryParse(state?.Version?.Current, out var version) && version < MinimumVersion)
                 {
-                    failures.Add(NzbDroneValidationFailure.ForMessage(nameof(Settings.BaseUrl), $"slskd {version} is too old for download batches. Version 0.26.0 or newer is required.", "server.message.slskdVersionTooOld", new { version = version.ToString() }));
+                    failures.Add(NzbDroneValidationFailure.ForMessage(nameof(Settings.BaseUrl), $"slskd {version} is too old for download batches. Version 0.26.0 or newer is required.", "server.message.slskdVersionTooOld", new { value0 = version.ToString() }));
                 }
 
                 failures.AddIfNotNull(SlskdConnection.ValidateServer(state));

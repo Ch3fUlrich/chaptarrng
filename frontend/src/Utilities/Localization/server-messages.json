@@ -6032,7 +6032,7 @@
     ]
   },
   {
-    "id": "server.message.slskdindexerInfo",
+    "id": "server.message.slskdIndexerInfo",
     "source": "Searches Soulseek through slskd. A higher indexer priority number makes Soulseek a fallback when the delay profile does not prefer a competing protocol.",
     "parameters": [],
     "patterns": [
@@ -6040,7 +6040,7 @@
     ]
   },
   {
-    "id": "server.message.slskdinvalidUrl",
+    "id": "server.message.slskdInvalidUrl",
     "source": "The slskd URL must start with http:// or https:// and omit credentials, query strings and fragments.",
     "parameters": [],
     "patterns": [
@@ -6048,7 +6048,7 @@
     ]
   },
   {
-    "id": "server.message.slskdinvalidLanguages",
+    "id": "server.message.slskdInvalidLanguages",
     "source": "Enter known language names, such as German, English.",
     "parameters": [],
     "patterns": [
@@ -6056,7 +6056,7 @@
     ]
   },
   {
-    "id": "server.message.slskdstateUnavailable",
+    "id": "server.message.slskdStateUnavailable",
     "source": "Unable to read the slskd application state. Check the URL.",
     "parameters": [],
     "patterns": [
@@ -6064,7 +6064,7 @@
     ]
   },
   {
-    "id": "server.message.slskdnotLoggedIn",
+    "id": "server.message.slskdNotLoggedIn",
     "source": "slskd is reachable but not logged in to the Soulseek network (state: {value0}).",
     "parameters": [
       {
@@ -6078,7 +6078,7 @@
     ]
   },
   {
-    "id": "server.message.slskdrequestFailed",
+    "id": "server.message.slskdRequestFailed",
     "source": "slskd request failed: {value0}",
     "parameters": [
       {
@@ -6092,7 +6092,7 @@
     ]
   },
   {
-    "id": "server.message.slskdunreachable",
+    "id": "server.message.slskdUnreachable",
     "source": "Unable to reach slskd: {value0}",
     "parameters": [
       {
@@ -6106,7 +6106,7 @@
     ]
   },
   {
-    "id": "server.message.slskdversionTooOld",
+    "id": "server.message.slskdVersionTooOld",
     "source": "slskd {value0} is too old for download batches. Version 0.26.0 or newer is required.",
     "parameters": [
       {

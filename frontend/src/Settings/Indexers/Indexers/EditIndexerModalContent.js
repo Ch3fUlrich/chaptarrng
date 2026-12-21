@@ -110,7 +110,7 @@ function EditIndexerModalContent(props) {
   const protocolValue = protocol?.value;
   let protocolLabel = '';
   if (protocolValue) {
-    protocolLabel = protocolValue === 'direct' ? translate('DirectDownload') : titleCase(protocolValue);
+    protocolLabel = isDirectDownload ? translate('DirectDownload') : titleCase(protocolValue);
   }
 
   return (
@@ -145,7 +145,7 @@ function EditIndexerModalContent(props) {
               }
 
               {
-                isDirectDownload && item.message?.message &&
+                (isDirectDownload || protocolValue === 'soulseek') && item.message?.message &&
                   <Alert kind={kinds.INFO}>
                     <LocalizedServerMessage
                       message={item.message.message}

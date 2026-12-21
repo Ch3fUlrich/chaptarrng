@@ -118,3 +118,47 @@ test('display-only message values cannot close or bypass their directional isola
   assert.equal(isolateBidiText(embeddedControls), '\u2068Bookapproved\u2069');
   assert.equal(stored.message, original);
 });
+
+test('Soulseek server-message IDs and parameters emitted by C# resolve in both catalogs', () => {
+  const core = path.resolve(__dirname, '../../../../src/NzbDrone.Core');
+  const readCatalog = (locale) => JSON.parse(fs.readFileSync(path.join(core, 'Localization/Core', `${locale}.json`), 'utf8'));
+  const english = readCatalog('en');
+  const german = readCatalog('de');
+  const { presentById } = loadPresenter(german);
+  const sources = ['Soulseek', 'Download/Clients/Slskd', 'Indexers/Soulseek'];
+  const emitted = new Set();
+
+  for (const directory of sources) {
+    const files = fs.readdirSync(path.join(core, directory), { recursive: true });
+
+    for (const file of files.filter((entry) => entry.endsWith('.cs'))) {
+      const source = fs.readFileSync(path.join(core, directory, file), 'utf8');
+
+      for (const [, id, parameterObject = ''] of source.matchAll(/"(server\.message\.[\w.]+)"(?:\s*,\s*new\s*\{([^}]+)\})?/g)) {
+        const record = records.find((entry) => entry.id === id);
+        assert.ok(record, id);
+        assert.equal(english[id], record.source, id);
+        assert.equal(typeof german[id], 'string', id);
+        const parameters = Object.fromEntries([...parameterObject.matchAll(/\b(\w+)\s*=/g)]
+          .map(([, name]) => [name, `fixture-${name}`]));
+
+        assert.deepEqual(Object.keys(parameters).sort(), record.parameters.map(({ name }) => name).sort(), id);
+        const expected = german[id].replace(/\{(value\d+)\}/g, (_, name) => `\u2068${parameters[name]}\u2069`);
+        assert.equal(presentById(id, parameters), expected, id);
+        emitted.add(id);
+      }
+    }
+  }
+
+  assert.equal(emitted.size, 8);
+});
+
+test('missing download client messages translate Soulseek alongside other alternate protocols', () => {
+  const { present } = loadPresenter({
+    'server.message.m7842e5a82f2c': 'Kein {value0}-Client. {value1} {value2}-Client hinzufügen.',
+    'server.message.mae71772271ad': '{value0} aktivierte {value1}-Clients gefunden.'
+  });
+  const result = present('No enabled usenet download client is configured. Found 1 enabled torrent client(s). Found 2 enabled soulseek client(s). Add and enable a usenet-capable download client, then retry.');
+
+  assert.equal(result.replace(/[\u2068\u2069]/g, ''), 'Kein usenet-Client. 1 aktivierte torrent-Clients gefunden. 2 aktivierte soulseek-Clients gefunden. usenet-Client hinzufügen.');
+});

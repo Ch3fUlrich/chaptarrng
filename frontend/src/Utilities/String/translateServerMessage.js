@@ -85,7 +85,7 @@ function translateAlternateDownloadClients(match) {
   let suffix = remaining;
 
   while (suffix) {
-    const phraseMatch = /^(Found \d+ enabled (?:direct|torrent|usenet) client\(s\)\.)/.exec(suffix);
+    const phraseMatch = (/^(Found \d+ enabled (?:direct|soulseek|torrent|usenet) client\(s\)\.)/).exec(suffix);
 
     if (!phraseMatch) {
       return null;
