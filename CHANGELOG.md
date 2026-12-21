@@ -10,6 +10,8 @@ history grouped from conventional commits.
 
 #### Added
 
+- Apply the grab budget, a per-run search cap, a cool-down, and a retry limit to scheduled searches for missing books. Configure the limits in Indexer settings.
+
 - Set wanted languages and file formats for ebooks and audiobooks. Request versions for a title from the author’s Works tab or enable automatic version creation when monitoring all works.
 
 - Search and download ebooks and audiobooks through Soulseek with slskd. Soulseek observes the longer of the Usenet and torrent delays. [@olnir](https://github.com/olnir) requested [slskd support upstream](https://github.com/Chaptarr/chaptarr/issues/138). ChaptarrNG independently integrated the indexer and download client.

@@ -54,7 +54,7 @@ namespace NzbDrone.Core.IndexerSearch
                             now - last >= options.Cooldown)
                 .ToList();
 
-            var queues = eligible
+            var authorQueues = eligible
                 .GroupBy(c => c.AuthorId)
                 .Select(g => new Queue<MissingSearchCandidate>(g
                     .OrderBy(c => EffectiveLastSearch(c) ?? DateTime.MinValue)
@@ -63,17 +63,16 @@ namespace NzbDrone.Core.IndexerSearch
                 .ThenBy(q => q.Peek().AuthorId)
                 .ToList();
 
+            var queues = new Queue<Queue<MissingSearchCandidate>>(authorQueues);
             var limit = options.MaxRows > 0 ? options.MaxRows : int.MaxValue;
             var plan = new List<MissingSearchCandidate>();
 
-            while (plan.Count < limit && queues.Any(q => q.Count > 0))
+            while (plan.Count < limit && queues.TryDequeue(out var queue))
             {
-                foreach (var queue in queues)
+                plan.Add(queue.Dequeue());
+                if (queue.Count > 0)
                 {
-                    if (queue.Count > 0 && plan.Count < limit)
-                    {
-                        plan.Add(queue.Dequeue());
-                    }
+                    queues.Enqueue(queue);
                 }
             }
 

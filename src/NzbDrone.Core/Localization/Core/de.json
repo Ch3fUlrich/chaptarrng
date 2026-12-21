@@ -4230,5 +4230,12 @@
   "ui.author.works.configureLanguages": "Lege zuerst die gewünschten Sprachen unter Einstellungen > Versionen fest",
   "ui.author.works.requestFailed": "Versionen für dieses Werk konnten nicht angefragt werden",
   "server.message.wantedFormatRejected": "Das Format {value0} gehört nicht zu den gewünschten {value1}-Formaten",
-  "server.message.worksAuthorIdRequired": "authorId ist erforderlich"
+  "server.message.worksAuthorIdRequired": "authorId ist erforderlich",
+  "ui.settings.indexers.missingSearch.maxRows": "Fehlende Bücher pro Suchlauf",
+  "ui.settings.indexers.missingSearch.maxRowsHelp": "Höchstzahl der Bucheinträge pro Suchlauf, verteilt auf die Autoren und mit Vorrang für die älteste Suche. Null bedeutet unbegrenzt.",
+  "ui.settings.indexers.missingSearch.cooldown": "Wartezeit für fehlende Bücher",
+  "ui.settings.indexers.missingSearch.cooldownHelp": "Überspringt einen Bucheintrag, wenn innerhalb dieser Stundenzahl bereits manuell oder geplant danach gesucht wurde. Null deaktiviert die Wartezeit.",
+  "ui.settings.indexers.missingSearch.maxAttempts": "Versuchslimit für fehlende Bücher",
+  "ui.settings.indexers.missingSearch.maxAttemptsHelp": "Pausiert nach dieser Anzahl geplanter Suchversuche für einen Bucheintrag. Nach 30 Tagen werden Versuche fortgesetzt. Null deaktiviert das Limit.",
+  "health.missingSearch.budgetDisabled": "Die geplante Suche nach fehlenden Büchern benötigt das Download-Budget. Aktiviere es in den Download-Client-Einstellungen. Der Testlaufmodus wird unterstützt."
 }

@@ -2,7 +2,9 @@ using System;
 using Chaptarr.Http;
 using Microsoft.AspNetCore.Mvc;
 using NzbDrone.Core.Configuration;
+using NzbDrone.Core.Configuration.Events;
 using NzbDrone.Core.Download.GrabBudget;
+using NzbDrone.Core.Messaging.Events;
 
 namespace Chaptarr.Api.V1.GrabBudget
 {
@@ -11,11 +13,13 @@ namespace Chaptarr.Api.V1.GrabBudget
     {
         private readonly IGrabBudgetService _grabBudgetService;
         private readonly IConfigService _configService;
+        private readonly IEventAggregator _eventAggregator;
 
-        public GrabBudgetStatusController(IGrabBudgetService grabBudgetService, IConfigService configService)
+        public GrabBudgetStatusController(IGrabBudgetService grabBudgetService, IConfigService configService, IEventAggregator eventAggregator)
         {
             _grabBudgetService = grabBudgetService;
             _configService = configService;
+            _eventAggregator = eventAggregator;
         }
 
         [HttpGet]
@@ -36,6 +40,11 @@ namespace Chaptarr.Api.V1.GrabBudget
             if (update?.DryRun != null)
             {
                 _grabBudgetService.SetDryRun(update.DryRun.Value);
+            }
+
+            if (update?.Enabled != null)
+            {
+                _eventAggregator.PublishEvent(new ConfigSavedEvent());
             }
 
             return BuildStatus();

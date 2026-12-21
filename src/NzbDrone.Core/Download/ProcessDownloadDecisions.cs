@@ -22,7 +22,14 @@ namespace NzbDrone.Core.Download
         Task<ProcessedDecisionResult> ProcessDecision(DownloadDecision decision, int? downloadClientId);
     }
 
-    public class ProcessDownloadDecisions : IProcessDownloadDecisions
+    public sealed record ScheduledGrabBudget(int Grabbed, int WouldGrab, int InitialQueueCount);
+
+    public interface IProcessScheduledDownloadDecisions
+    {
+        Task<ProcessedDecisions> ProcessScheduledDecisions(List<DownloadDecision> decisions, ScheduledGrabBudget run);
+    }
+
+    public class ProcessDownloadDecisions : IProcessDownloadDecisions, IProcessScheduledDownloadDecisions
     {
         private readonly IDownloadService _downloadService;
         private readonly IPrioritizeDownloadDecision _prioritizeDownloadDecision;
@@ -58,7 +65,18 @@ namespace NzbDrone.Core.Download
             _indexerStatusService = indexerStatusService;
         }
 
-        public async Task<ProcessedDecisions> ProcessDecisions(List<DownloadDecision> decisions)
+        public Task<ProcessedDecisions> ProcessDecisions(List<DownloadDecision> decisions)
+        {
+            return ProcessDecisions(decisions, null);
+        }
+
+        public Task<ProcessedDecisions> ProcessScheduledDecisions(List<DownloadDecision> decisions, ScheduledGrabBudget run)
+        {
+            ArgumentNullException.ThrowIfNull(run);
+            return ProcessDecisions(decisions, run);
+        }
+
+        private async Task<ProcessedDecisions> ProcessDecisions(List<DownloadDecision> decisions, ScheduledGrabBudget run)
         {
             // Run-local: this class is a singleton and RSS sync and search commands call it concurrently.
             var budgetResult = GrabBudgetResult.Allow();
@@ -78,6 +96,10 @@ namespace NzbDrone.Core.Download
 
             var budgetEnabled = IsGrabBudgetEnabled();
             var queueSnapshot = budgetEnabled ? GetActiveQueueCount() : 0;
+            if (run != null)
+            {
+                queueSnapshot = Math.Max(queueSnapshot, run.InitialQueueCount + run.Grabbed);
+            }
             var maxConsecutiveFailures = budgetEnabled ? _configService.GrabBudgetMaxConsecutiveFailures : 0;
             var consecutiveFailures = 0;
             var skippedCount = 0;
@@ -92,6 +114,12 @@ namespace NzbDrone.Core.Download
 
             for (var index = 0; index < prioritizedDecisions.Count; index++)
             {
+                if (run != null && (!budgetEnabled || !IsGrabBudgetEnabled()))
+                {
+                    budgetResult = GrabBudgetResult.Block(GrabBudgetStopReason.None, "The grab budget was disabled during scheduled missing search.");
+                    break;
+                }
+
                 var report = prioritizedDecisions[index];
                 var downloadProtocol = report.RemoteBook.Release.DownloadProtocol;
 
@@ -122,8 +150,9 @@ namespace NzbDrone.Core.Download
 
                 if (budgetEnabled)
                 {
-                    var effectiveGrabbedCount = isDryRun ? wouldGrabCount : grabbed.Count;
-                    var budget = _grabBudgetService.CheckBudget(effectiveGrabbedCount, queueSnapshot + effectiveGrabbedCount, additionalDailyGrabs: isDryRun ? wouldGrabCount : 0);
+                    var simulatedGrabs = isDryRun ? wouldGrabCount + (run?.WouldGrab ?? 0) : 0;
+                    var effectiveGrabbedCount = (run?.Grabbed ?? 0) + grabbed.Count + simulatedGrabs;
+                    var budget = _grabBudgetService.CheckBudget(effectiveGrabbedCount, queueSnapshot + grabbed.Count + simulatedGrabs, additionalDailyGrabs: simulatedGrabs);
 
                     if (!budget.Allowed)
                     {
@@ -179,12 +208,13 @@ namespace NzbDrone.Core.Download
                     var authorId = report.RemoteBook?.Author?.Id ?? 0;
                     var bookIds = string.Join(",", report.RemoteBook?.Books?.Select(b => b.Id) ?? Enumerable.Empty<int>());
                     var runLimit = _configService?.GrabBudgetMaxPerRun ?? 0;
+                    var totalWouldGrab = wouldGrabCount + (run?.WouldGrab ?? 0);
 
                     _logger.Info("[dry-run] would grab '{0}' (author {1}/book {2}, {3} of {4})",
                         report.RemoteBook?.Release?.Title,
                         authorId,
                         bookIds,
-                        wouldGrabCount,
+                        totalWouldGrab,
                         runLimit);
 
                     if (detailsLines.Count < 50)
@@ -290,7 +320,11 @@ namespace NzbDrone.Core.Download
 
             GrabBudgetResult = budgetResult;
 
-            return new ProcessedDecisions(grabbed, pending, rejected);
+            return new ProcessedDecisions(grabbed, pending, rejected)
+            {
+                WouldGrabCount = wouldGrabCount,
+                Budget = budgetResult
+            };
         }
 
         public async Task<ProcessedDecisionResult> ProcessDecision(DownloadDecision decision, int? downloadClientId)

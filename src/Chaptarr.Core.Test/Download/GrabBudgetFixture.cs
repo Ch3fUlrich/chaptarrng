@@ -46,6 +46,30 @@ namespace Chaptarr.Core.Test.Download
             });
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task scheduled_batches_share_the_run_limit(bool dryRun)
+        {
+            var repo = InMemoryGrabBudgetLogRepository.Create();
+            var config = GrabBudgetConfigProxy.Create(enabled: true, maxPerRun: 3, maxPerDay: 20, dryRun: dryRun);
+            var subject = BuildSubject(repo, config, Now, out var downloads, out _);
+            var first = await subject.ProcessScheduledDecisions(
+                BuildDecisions(2, BookMediaType.Audiobook, Quality.M4B, startId: 1500),
+                new ScheduledGrabBudget(0, 0, 0));
+            var second = await subject.ProcessScheduledDecisions(
+                BuildDecisions(3, BookMediaType.Ebook, Quality.EPUB, startId: 1600),
+                new ScheduledGrabBudget(first.Grabbed.Count, first.WouldGrabCount, 0));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(first.Grabbed.Count + first.WouldGrabCount, Is.EqualTo(2));
+                Assert.That(second.Grabbed.Count + second.WouldGrabCount, Is.EqualTo(1));
+                Assert.That(second.Budget.StopReason, Is.EqualTo(GrabBudgetStopReason.MaxPerRunReached));
+                Assert.That(downloads.Downloaded, Has.Count.EqualTo(dryRun ? 0 : 3));
+                Assert.That(repo.Store, Has.Count.EqualTo(dryRun ? 0 : 3));
+            });
+        }
+
         [Test]
         public async Task queue_ceiling_reached_grabs_zero_ebooks()
         {
