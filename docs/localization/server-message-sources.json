@@ -14264,7 +14264,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/BookFiles/BookFileController.cs",
-          "line": 408,
+          "line": 416,
           "sourceLine": "throw new BadRequestException(\"authorId, bookId, bookFileIds or unmapped must be provided\");",
           "sourceLineSha256": "2858f19da46f3408d7bcb187d8755ddbb398c4f89c8d6b6a92cd5e575e641c07",
           "category": "api-error",

@@ -235,7 +235,7 @@ namespace NzbDrone.Core.DecisionEngine
 
                 case "Format Type":
                     var quality = winner.RemoteBook.ParsedBookInfo.Quality.Quality;
-                    var isEbook = IsEbookFormat(quality);
+                    var isEbook = QualityMediaTypeHelper.IsEbookFileQuality(quality);
                     return isEbook ? "Ebook format" : "Audiobook format preferred";
 
                 case "Profile Preference":
@@ -326,8 +326,8 @@ namespace NzbDrone.Core.DecisionEngine
             var xQuality = x.RemoteBook.ParsedBookInfo.Quality.Quality;
             var yQuality = y.RemoteBook.ParsedBookInfo.Quality.Quality;
 
-            var xIsEbook = IsEbookFormat(xQuality);
-            var yIsEbook = IsEbookFormat(yQuality);
+            var xIsEbook = QualityMediaTypeHelper.IsEbookFileQuality(xQuality);
+            var yIsEbook = QualityMediaTypeHelper.IsEbookFileQuality(yQuality);
 
             // If both are the same format type, they're equal in this comparison
             if (xIsEbook == yIsEbook)
@@ -344,15 +344,6 @@ namespace NzbDrone.Core.DecisionEngine
 
             _logger.Debug("Format Type - X is ebook, Y is audiobook. Y wins.");
             return -1; // y (audiobook) is better
-        }
-
-        private bool IsEbookFormat(Quality quality)
-        {
-            return quality.Id == Quality.Unknown.Id ||
-                   quality.Id == Quality.PDF.Id ||
-                   quality.Id == Quality.MOBI.Id ||
-                   quality.Id == Quality.EPUB.Id ||
-                   quality.Id == Quality.AZW3.Id;
         }
 
         // MAM-specific ranking is handled through quality profiles and custom formats.

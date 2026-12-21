@@ -1,11 +1,13 @@
 using System.Collections.Generic;
 using System.Linq;
 using Chaptarr.Core.Test;
+using Moq;
 using NLog;
 using NUnit.Framework;
 using NzbDrone.Core.Books;
 using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Parser.Model;
+using NzbDrone.Core.Profiles.Delay;
 using NzbDrone.Core.Profiles.Qualities;
 using NzbDrone.Core.Qualities;
 
@@ -14,8 +16,12 @@ namespace Chaptarr.Core.Test.DecisionEngine
     [TestFixture]
     public class DownloadDecisionComparerMediaTypeFixture
     {
-        [Test]
-        public void compare_should_be_antisymmetric_across_audiobook_and_ebook()
+        [TestCase(0)]
+        [TestCase(3)]
+        [TestCase(5)]
+        [TestCase(6)]
+        [TestCase(7)]
+        public void compare_should_be_antisymmetric_across_audiobook_and_ebook(int ebookQualityId)
         {
             var logger = LogManager.GetCurrentClassLogger();
             var configService = ConfigServiceTestProxy.Create();
@@ -65,14 +71,18 @@ namespace Chaptarr.Core.Test.DecisionEngine
             }
 
             var audiobookDecision = CreateDecision("Audio", Quality.M4B);
-            var ebookDecision = CreateDecision("Ebook", Quality.EPUB);
+            var ebookDecision = CreateDecision("Ebook", Quality.FindById(ebookQualityId));
 
-            var comparer = new DownloadDecisionComparer(configService, null, null, logger);
+            var delayProfiles = new Mock<IDelayProfileService>();
+            delayProfiles.Setup(service => service.BestForTags(It.IsAny<HashSet<int>>())).Returns(new DelayProfile());
+            var comparer = new DownloadDecisionComparer(configService, delayProfiles.Object, null, logger);
 
             var audioVsEbook = comparer.Compare(audiobookDecision, ebookDecision);
             var ebookVsAudio = comparer.Compare(ebookDecision, audiobookDecision);
 
-            Assert.That(audioVsEbook, Is.Not.EqualTo(0));
+            Assert.That(audioVsEbook, Is.GreaterThan(0));
+            Assert.That(comparer.CompareWithReasons(audiobookDecision, ebookDecision).Reasons.Single().Reason,
+                Is.EqualTo("Audiobook format preferred"));
             Assert.That(ebookVsAudio, Is.EqualTo(-audioVsEbook));
 
             Assert.DoesNotThrow(() =>
