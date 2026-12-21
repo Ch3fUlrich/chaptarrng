@@ -64,17 +64,25 @@ namespace Chaptarr.Core.Test.Books
         [Test]
         public void missing_search_targets_should_snapshot_ids_grouped_by_local_author()
         {
-            WithRepository(sut =>
+            WithRepository((sut, connectionString) =>
             {
+                var lastSearchTime = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+                using (var connection = new SqliteConnection(connectionString))
+                {
+                    connection.Execute(@"UPDATE ""Books"" SET ""LastSearchTime"" = @lastSearchTime WHERE ""Id"" = 1", new { lastSearchTime });
+                }
+
                 var ebookTargets = sut.GetMissingBookSearchTargets(BookMediaType.Ebook, authorId: null);
 
                 Assert.That(ebookTargets.Select(target => (target.AuthorId, target.BookId)),
                     Is.EqualTo(new[] { (10, 1) }));
+                Assert.That(ebookTargets.Single().LastSearchTime, Is.EqualTo(lastSearchTime));
 
                 var scopedAudiobookTargets = sut.GetMissingBookSearchTargets(BookMediaType.Audiobook, authorId: 20);
 
                 Assert.That(scopedAudiobookTargets.Select(target => (target.AuthorId, target.BookId)),
                     Is.EqualTo(new[] { (20, 7) }));
+                Assert.That(scopedAudiobookTargets.Single().LastSearchTime, Is.Null);
             });
         }
 
@@ -587,6 +595,7 @@ INSERT INTO ""Editions"" (""Id"", ""BookId"", ""Monitored"", ""ManualAdd"", ""Re
                     ""EbookMonitored"" INTEGER NOT NULL,
                     ""AnyEditionOk"" INTEGER NOT NULL DEFAULT 1,
                     ""ReleaseDate"" TEXT NULL,
+                    ""LastSearchTime"" DATETIME NULL,
                     ""DurationMinutes"" INTEGER NULL
                 );
             ");
