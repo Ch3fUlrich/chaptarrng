@@ -11,14 +11,20 @@ namespace Chaptarr.Core.Test.Datastore
     [TestFixture]
     public class PostgresTimestampMigrationFixture
     {
-        [TestCase(MigrationType.Main, "Blocklist", "PublishedDate",
+        [TestCase(MigrationType.Main, 128, "Blocklist", "PublishedDate",
             """INSERT INTO "Blocklist" ("SourceTitle", "Quality", "Date", "PublishedDate", "AuthorProviderIds", "BookProviderIds") VALUES ('fixture', '{}', @stamp, @stamp, '[]', '[]')""")]
-        [TestCase(MigrationType.Log, "Logs", "Time",
+        [TestCase(MigrationType.Log, 128, "Logs", "Time",
             """INSERT INTO "Logs" ("Message", "Time", "Logger", "Level") VALUES ('fixture', @stamp, 'fixture', 'Info')""")]
-        [TestCase(MigrationType.Cache, "HttpResponse", "Expiry",
+        [TestCase(MigrationType.Cache, 128, "HttpResponse", "Expiry",
             """INSERT INTO "HttpResponse" ("Url", "LastRefresh", "Expiry", "Value", "StatusCode") VALUES ('fixture', @stamp, @stamp, '{}', 200)""")]
+        [TestCase(MigrationType.Main, 133, "GrabBudgetLog", "GrabbedAt",
+            """INSERT INTO "GrabBudgetLog" ("GrabbedAt") VALUES (@stamp)""")]
+        [TestCase(MigrationType.Main, 133, "GrabBudgetBatch", "StartedAt",
+            """INSERT INTO "GrabBudgetBatch" ("StartedAt", "Grabbed", "Skipped", "Failed", "StopReason") VALUES (@stamp, 1, 0, 0, 0)""")]
+        [TestCase(MigrationType.Main, 133, "MissingSearchAttempt", "LastAttemptAt",
+            """INSERT INTO "MissingSearchAttempt" ("LastAttemptAt", "BookId", "Attempts") VALUES (@stamp, @bookId, 1)""")]
         public void timestamps_preserve_saved_clock_values_and_store_new_utc_instants(
-            MigrationType type, string table, string column, string insert)
+            MigrationType type, int migrationVersion, string table, string column, string insert)
         {
             var testConnection = Environment.GetEnvironmentVariable("CHAPTARRNG_POSTGRES_TEST_CONNECTION");
             if (string.IsNullOrWhiteSpace(testConnection))
@@ -39,17 +45,17 @@ namespace Chaptarr.Core.Test.Datastore
                     Pooling = false
                 };
                 var migrations = new MigrationController(LogManager.GetCurrentClassLogger(), null);
-                migrations.Migrate(builder.ConnectionString, new MigrationContext(type, 127), DatabaseType.PostgreSQL);
+                migrations.Migrate(builder.ConnectionString, new MigrationContext(type, migrationVersion - 1), DatabaseType.PostgreSQL);
                 using var connection = new NpgsqlConnection(builder.ConnectionString);
                 connection.Open();
                 var saved = new DateTime(2026, 11, 1, 5, 30, 0);
-                connection.Execute(insert, new { stamp = saved });
+                connection.Execute(insert, new { stamp = saved, bookId = 42 });
                 connection.Execute("""CREATE TABLE "Unrelated" ("When" timestamp without time zone);""");
                 var before = connection.ExecuteScalar<DateTime>($"""SELECT "{column}" FROM "{table}" """);
                 Assert.That(before, Is.EqualTo(saved));
                 var oldHeap = connection.ExecuteScalar<uint>("SELECT pg_relation_filenode(to_regclass(@table))", new { table = $"\"{table}\"" });
 
-                migrations.Migrate(builder.ConnectionString, new MigrationContext(type, 128), DatabaseType.PostgreSQL);
+                migrations.Migrate(builder.ConnectionString, new MigrationContext(type, migrationVersion), DatabaseType.PostgreSQL);
 
                 Assert.That(connection.ExecuteScalar<uint>("SELECT pg_relation_filenode(to_regclass(@table))", new { table = $"\"{table}\"" }), Is.EqualTo(oldHeap));
                 Assert.That(connection.ExecuteScalar<string>($"""SELECT pg_typeof("{column}")::text FROM "{table}" """),
@@ -62,7 +68,7 @@ namespace Chaptarr.Core.Test.Datastore
                     """), Is.EqualTo("timestamp without time zone"));
 
                 var current = new DateTime(2026, 12, 12, 17, 12, 1, DateTimeKind.Utc);
-                connection.Execute(insert.Replace("'fixture'", "'fixture-new'"), new { stamp = current });
+                connection.Execute(insert.Replace("'fixture'", "'fixture-new'"), new { stamp = current, bookId = 43 });
                 var reloaded = connection.ExecuteScalar<DateTime>($"""SELECT "{column}" FROM "{table}" ORDER BY "Id" DESC LIMIT 1""");
                 Assert.That(reloaded, Is.EqualTo(current));
                 Assert.That(reloaded.Kind, Is.EqualTo(DateTimeKind.Utc));

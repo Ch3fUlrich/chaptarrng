@@ -152,6 +152,46 @@ namespace Chaptarr.Core.Test.Datastore
             Assert.That(ReadHistory(db).Single(r => r.Version == 131).Description, Is.EqualTo("add_missing_search_attempt"));
         }
 
+        [Test]
+        public void should_apply_and_reapply_migration_133_without_changing_sqlite_schema()
+        {
+            MigrateTo(132);
+            using var db = new SqliteConnection(_connectionString);
+            db.Execute("INSERT INTO GrabBudgetLog (GrabbedAt) VALUES (@AppliedOn)", new { AppliedOn });
+            var schemaVersion = db.QuerySingle<int>("PRAGMA schema_version");
+
+            MigrateTo();
+            Assert.That(ReadHistory(db).SingleOrDefault(r => r.Version == 133).Description, Is.EqualTo("homelab_postgres_timestamps"));
+            db.Execute("DELETE FROM VersionInfo WHERE Version = 133");
+
+            MigrateTo();
+            Assert.That(ReadHistory(db).Single(r => r.Version == 133).Description, Is.EqualTo("homelab_postgres_timestamps"));
+            Assert.That(db.QuerySingle<int>("PRAGMA schema_version"), Is.EqualTo(schemaVersion));
+            Assert.That(db.QuerySingle<string>("SELECT GrabbedAt FROM GrabBudgetLog"), Is.EqualTo(AppliedOn));
+        }
+
+        [Test]
+        public void should_log_duplicate_history_removal_even_when_index_tables_are_absent()
+        {
+            using var db = new SqliteConnection(_connectionString);
+            db.Execute("""
+                CREATE TABLE "VersionInfo" ("Version" INTEGER NOT NULL, "Description" TEXT NOT NULL);
+                INSERT INTO "VersionInfo" VALUES (121, 'add_grab_budget_log'), (129, 'add_grab_budget_log');
+                """);
+
+            using var logFactory = new LogFactory();
+            var target = new NLog.Targets.MemoryTarget { Layout = "${level} ${message}" };
+            var config = new NLog.Config.LoggingConfiguration();
+            config.AddRule(LogLevel.Info, LogLevel.Info, target);
+            logFactory.Configuration = config;
+
+            HomelabMigrationHistory.Remap(_connectionString, DatabaseType.SQLite, logFactory.GetCurrentClassLogger());
+
+            Assert.That(db.Query<int>("SELECT Version FROM VersionInfo"), Is.EqualTo(new[] { 129 }));
+            Assert.That(target.Logs, Has.Exactly(1).Matches<string>(message =>
+                message.StartsWith("Info Removed duplicate fork migration 121 (add_grab_budget_log)", StringComparison.Ordinal) && message.Contains("129")));
+        }
+
         private void MigrateTo(long? version = null)
         {
             _controller.Migrate(_connectionString, new MigrationContext(MigrationType.Main, version), DatabaseType.SQLite);
