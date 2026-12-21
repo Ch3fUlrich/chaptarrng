@@ -130,14 +130,14 @@ function IndexerOptions(props) {
               isAdvanced={true}
             >
               <FormLabel>
-                {translate('MissingSearchMaxRows')}
+                {translate('ui.settings.indexers.missingSearch.maxRows')}
               </FormLabel>
 
               <FormInputGroup
                 type={inputTypes.NUMBER}
                 name="missingSearchMaxRows"
                 min={0}
-                helpText={translate('MissingSearchMaxRowsHelpText')}
+                helpText={translate('ui.settings.indexers.missingSearch.maxRowsHelp')}
                 onChange={onInputChange}
                 {...settings.missingSearchMaxRows}
               />
@@ -148,15 +148,15 @@ function IndexerOptions(props) {
               isAdvanced={true}
             >
               <FormLabel>
-                {translate('MissingSearchCooldownHours')}
+                {translate('ui.settings.indexers.missingSearch.cooldown')}
               </FormLabel>
 
               <FormInputGroup
                 type={inputTypes.NUMBER}
                 name="missingSearchCooldownHours"
                 min={0}
-                unit="hours"
-                helpText={translate('MissingSearchCooldownHoursHelpText')}
+                unit={translate('FormatAgeHours')}
+                helpText={translate('ui.settings.indexers.missingSearch.cooldownHelp')}
                 onChange={onInputChange}
                 {...settings.missingSearchCooldownHours}
               />
@@ -167,14 +167,14 @@ function IndexerOptions(props) {
               isAdvanced={true}
             >
               <FormLabel>
-                {translate('MissingSearchMaxAttempts')}
+                {translate('ui.settings.indexers.missingSearch.maxAttempts')}
               </FormLabel>
 
               <FormInputGroup
                 type={inputTypes.NUMBER}
                 name="missingSearchMaxAttempts"
                 min={0}
-                helpText={translate('MissingSearchMaxAttemptsHelpText')}
+                helpText={translate('ui.settings.indexers.missingSearch.maxAttemptsHelp')}
                 onChange={onInputChange}
                 {...settings.missingSearchMaxAttempts}
               />

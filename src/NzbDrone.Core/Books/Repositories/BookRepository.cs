@@ -16,6 +16,7 @@ namespace NzbDrone.Core.Books
     {
         public int BookId { get; set; }
         public int AuthorId { get; set; }
+        public DateTime? LastSearchTime { get; set; }
     }
 
     public sealed class AuthorBookCount
@@ -623,7 +624,8 @@ namespace NzbDrone.Core.Books
             var template = builder.AddTemplate(@"
                 SELECT DISTINCT
                     ""Books"".""Id"" AS ""BookId"",
-                    ""Books"".""AuthorId"" AS ""AuthorId""
+                    ""Books"".""AuthorId"" AS ""AuthorId"",
+                    ""Books"".""LastSearchTime"" AS ""LastSearchTime""
                 FROM ""Books""
                 /**join**/
                 /**leftjoin**/

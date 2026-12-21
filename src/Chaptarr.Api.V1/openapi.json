@@ -19202,6 +19202,21 @@
           "missingBookSearchInterval": {
             "type": "integer",
             "format": "int32"
+          },
+          "missingSearchMaxRows": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "missingSearchCooldownHours": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "missingSearchMaxAttempts": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
           }
         },
         "additionalProperties": false

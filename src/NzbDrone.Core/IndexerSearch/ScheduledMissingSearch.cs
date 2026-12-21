@@ -16,6 +16,7 @@ namespace NzbDrone.Core.IndexerSearch
         public int Planned { get; set; }
         public int Searched { get; set; }
         public int Grabbed { get; set; }
+        public int WouldGrab { get; set; }
         public GrabBudgetStopReason StopReason { get; set; }
         public string Message { get; set; }
     }
@@ -35,7 +36,7 @@ namespace NzbDrone.Core.IndexerSearch
         private readonly ISearchForReleases _releaseSearchService;
         private readonly IBookService _bookService;
         private readonly IQueueService _queueService;
-        private readonly IProcessDownloadDecisions _processDownloadDecisions;
+        private readonly IProcessScheduledDownloadDecisions _processDownloadDecisions;
         private readonly IGrabBudgetService _grabBudgetService;
         private readonly IConfigService _configService;
         private readonly IMissingSearchAttemptRepository _attempts;
@@ -44,7 +45,7 @@ namespace NzbDrone.Core.IndexerSearch
         public ScheduledMissingSearch(ISearchForReleases releaseSearchService,
             IBookService bookService,
             IQueueService queueService,
-            IProcessDownloadDecisions processDownloadDecisions,
+            IProcessScheduledDownloadDecisions processDownloadDecisions,
             IGrabBudgetService grabBudgetService,
             IConfigService configService,
             IMissingSearchAttemptRepository attempts,
@@ -73,83 +74,111 @@ namespace NzbDrone.Core.IndexerSearch
                 return result;
             }
 
-            var queued = GetQueuedBookIds();
-            var entry = _grabBudgetService.CheckBudget(0, queued.Count);
+            var initialQueue = _queueService.GetQueue();
+            var initialQueueCount = initialQueue?.Count ?? 0;
+            var entry = _grabBudgetService.CheckBudget(0, initialQueueCount);
             if (!entry.Allowed)
             {
-                return Stop(result, entry, startedAt);
+                return Stop(result, entry, 0, startedAt);
             }
 
             result.Ran = true;
 
-            var targets = _bookService.GetMissingBookSearchTargets(mediaType, null)
-                .Where(t => !queued.Contains(t.BookId))
-                .ToList();
+            var targets = _bookService.GetMissingBookSearchTargets(mediaType, null);
+            var missingIds = targets.Select(target => target.BookId).ToHashSet();
+            // The complete missing set includes queued books, which can return to the search
+            // pool if their downloads fail. A media-scoped snapshot cannot prove a row recovered.
+            if (!mediaType.HasValue)
+            {
+                _attempts.DeleteExcept(missingIds);
+            }
 
-            var books = _bookService.GetBooks(targets.Select(t => t.BookId)).ToDictionary(b => b.Id);
-            var attempts = _attempts.ForBooks(targets.Select(t => t.BookId)).ToDictionary(a => a.BookId);
-            _attempts.DeleteExcept(targets.Select(t => t.BookId).ToList());
-
-            var candidates = targets
-                .Where(t => books.ContainsKey(t.BookId))
-                .Select(t => new MissingSearchCandidate
+            var queued = BookSearchService.GetQueuedBookIds(initialQueue);
+            var attempts = _attempts.ForBooks(missingIds).ToDictionary(attempt => attempt.BookId);
+            var candidates = targets.Where(target => !queued.Contains(target.BookId))
+                .Select(target =>
                 {
-                    BookId = t.BookId,
-                    AuthorId = t.AuthorId,
-                    LastSearchTime = books[t.BookId].LastSearchTime,
-                    Attempts = attempts.TryGetValue(t.BookId, out var a) ? a.Attempts : 0,
-                    LastAttemptAt = attempts.TryGetValue(t.BookId, out var b) ? b.LastAttemptAt : null
-                })
-                .ToList();
+                    attempts.TryGetValue(target.BookId, out var attempt);
+                    return new MissingSearchCandidate
+                    {
+                        BookId = target.BookId,
+                        AuthorId = target.AuthorId,
+                        LastSearchTime = target.LastSearchTime,
+                        Attempts = attempt?.Attempts ?? 0,
+                        LastAttemptAt = attempt?.LastAttemptAt
+                    };
+                });
 
             var options = new MissingSearchPlanOptions
             {
                 MaxRows = _configService.MissingSearchMaxRows,
-                Cooldown = TimeSpan.FromHours(Math.Max(0, _configService.MissingSearchCooldownHours)),
+                Cooldown = TimeSpan.FromHours(Math.Clamp(_configService.MissingSearchCooldownHours, 0, (int)TimeSpan.MaxValue.TotalHours)),
                 MaxAttempts = _configService.MissingSearchMaxAttempts
             };
 
             var plan = MissingSearchPlanner.Plan(candidates, startedAt, options);
             result.Planned = plan.Count;
 
-            var catalogs = new Dictionary<int, List<Book>>();
+            var targetsByAuthor = targets.ToLookup(target => target.AuthorId);
+            var lastPlannedBookByAuthor = plan.GroupBy(item => item.AuthorId)
+                .ToDictionary(group => group.Key, group => group.Last().BookId);
+            var catalogs = new Dictionary<int, (HashSet<int> CurrentIds, List<Book> Books)>();
             var errors = 0;
-            var skippedBudget = 0;
 
-            foreach (var item in plan)
+            for (var index = 0; index < plan.Count; index++)
             {
-                var check = _grabBudgetService.CheckBudget(result.Grabbed, queued.Count + result.Grabbed);
+                var item = plan[index];
+                var queue = _queueService.GetQueue();
+                var currentQueued = BookSearchService.GetQueuedBookIds(queue);
+                var effectiveWouldGrab = _configService.GrabBudgetDryRun ? result.WouldGrab : 0;
+                var queueCount = Math.Max(queue?.Count ?? 0, initialQueueCount + result.Grabbed);
+
+                var check = _configService.GrabBudgetEnabled
+                    ? _grabBudgetService.CheckBudget(result.Grabbed + effectiveWouldGrab, queueCount + effectiveWouldGrab, additionalDailyGrabs: effectiveWouldGrab)
+                    : GrabBudgetResult.Block(GrabBudgetStopReason.None, "The grab budget was disabled during scheduled missing search.");
+
                 if (!check.Allowed)
                 {
-                    result.StopReason = check.StopReason;
-                    result.Message = $"Scheduled missing search stopped early after {result.Searched} of {plan.Count} rows: {check.Reason}";
-                    skippedBudget = plan.Count - result.Searched;
-                    _logger.Info(result.Message);
-                    break;
-                }
-
-                var book = books[item.BookId];
-
-                if (book.Author != null && !ReleaseSearchService.HasConfiguredQualityProfileForMediaType(book.Author, book.MediaType))
-                {
-                    continue;
+                    return Stop(result, check, plan.Count - index, startedAt);
                 }
 
                 if (!catalogs.TryGetValue(item.AuthorId, out var catalog))
                 {
-                    catalog = _bookService.GetBooksByAuthor(item.AuthorId);
-                    catalogs[item.AuthorId] = catalog;
+                    var currentIds = BookSearchService.GetCurrentSearchTargetIds(targetsByAuthor[item.AuthorId],
+                        _bookService.GetMissingBookSearchTargets(mediaType, item.AuthorId), currentQueued);
+                    var authorBooks = currentIds.Count > 0 ? _bookService.GetBooksByAuthor(item.AuthorId) : null;
+                    catalog = (currentIds, authorBooks);
+                    catalogs.Add(item.AuthorId, catalog);
                 }
 
-                // A capped row only gets here after the reset window passed: start a new count.
+                if (lastPlannedBookByAuthor[item.AuthorId] == item.BookId)
+                {
+                    catalogs.Remove(item.AuthorId);
+                }
+
+                if (!catalog.CurrentIds.Contains(item.BookId) || currentQueued.Contains(item.BookId))
+                {
+                    continue;
+                }
+
+                var book = catalog.Books?.FirstOrDefault(candidate => candidate?.Id == item.BookId);
+                if (!BookSearchService.HasSearchProfile(book, _logger))
+                {
+                    continue;
+                }
+
+                // Reaching the plan after the reset window begins a new count.
                 var restart = options.MaxAttempts > 0 && item.Attempts >= options.MaxAttempts;
                 result.Searched++;
 
+                ProcessedDecisions processed = null;
                 try
                 {
-                    var decisions = _releaseSearchService.BookSearch(book, catalog, false, false, false).GetAwaiter().GetResult();
-                    var processed = _processDownloadDecisions.ProcessDecisions(decisions).GetAwaiter().GetResult();
+                    var decisions = _releaseSearchService.BookSearch(book, catalog.Books, false, false, false).GetAwaiter().GetResult();
+                    processed = _processDownloadDecisions.ProcessScheduledDecisions(decisions,
+                        new ScheduledGrabBudget(result.Grabbed, result.WouldGrab, initialQueueCount)).GetAwaiter().GetResult();
                     result.Grabbed += processed.Grabbed.Count;
+                    result.WouldGrab += processed.WouldGrabCount;
                     errors = 0;
                 }
                 catch (Exception ex)
@@ -158,52 +187,36 @@ namespace NzbDrone.Core.IndexerSearch
                     errors++;
                 }
 
-                // Every attempt counts, grabbed or not: a grab that later fails and re-enters "missing"
-                // is capped by the same counter, so a bad release cannot be re-grabbed forever.
+                // A failed download can become missing again, so a grab still consumes an attempt.
                 _attempts.RecordAttempt(item.BookId, DateTime.UtcNow, restart);
+
+                if (processed?.Budget is { Allowed: false } budget && budget.StopReason != GrabBudgetStopReason.IndexerCooldown)
+                {
+                    return Stop(result, budget, plan.Count - index - 1, startedAt);
+                }
 
                 if (errors >= MaxConsecutiveSearchErrors)
                 {
                     result.Message = $"Scheduled missing search aborted after {errors} consecutive search errors.";
                     _logger.Warn(result.Message);
-                    break;
+                    return result;
                 }
             }
 
-            result.Message ??= $"Scheduled missing search finished: {result.Searched} of {result.Planned} planned rows searched, {result.Grabbed} grabbed.";
+            result.Message = $"Scheduled missing search finished: {result.Searched} of {result.Planned} planned rows searched, {result.Grabbed} grabbed, {result.WouldGrab} would grab.";
             _logger.Info(result.Message);
-
-            if (result.StopReason != GrabBudgetStopReason.None)
-            {
-                _grabBudgetService.RecordBatch(result.Grabbed, skippedBudget, 0, result.StopReason, startedAt, result.Message);
-            }
-
             return result;
         }
 
-        private ScheduledMissingSearchResult Stop(ScheduledMissingSearchResult result, GrabBudgetResult budget, DateTime startedAt)
+        private ScheduledMissingSearchResult Stop(ScheduledMissingSearchResult result, GrabBudgetResult budget, int skipped, DateTime startedAt)
         {
             result.StopReason = budget.StopReason;
-            result.Message = $"Scheduled missing search not started: {budget.Reason}";
+            result.Message = result.Ran
+                ? $"Scheduled missing search stopped after {result.Searched} of {result.Planned} planned rows: {budget.Reason}"
+                : $"Scheduled missing search not started: {budget.Reason}";
             _logger.Info(result.Message);
-            _grabBudgetService.RecordBatch(0, 0, 0, budget.StopReason, startedAt, result.Message);
+            _grabBudgetService.RecordBatch(result.Grabbed + result.WouldGrab, skipped, 0, budget.StopReason, startedAt, result.Message);
             return result;
-        }
-
-        private HashSet<int> GetQueuedBookIds()
-        {
-            var ids = new HashSet<int>();
-
-            foreach (var item in _queueService.GetQueue() ?? new List<Queue.Queue>())
-            {
-                var books = item.Book != null ? new List<Book> { item.Book } : item.RemoteBook?.Books ?? new List<Book>();
-                foreach (var book in books.Where(b => b?.Id > 0))
-                {
-                    ids.Add(book.Id);
-                }
-            }
-
-            return ids;
         }
     }
 }

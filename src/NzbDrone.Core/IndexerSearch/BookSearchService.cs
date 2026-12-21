@@ -90,33 +90,26 @@ namespace NzbDrone.Core.IndexerSearch
             return downloadedCount;
         }
 
-        private List<Book> FilterBooksWithConfiguredProfiles(IEnumerable<Book> books)
+        internal static bool HasSearchProfile(Book book, Logger logger)
         {
-            var eligibleBooks = new List<Book>();
-
-            foreach (var book in books ?? Enumerable.Empty<Book>())
+            if (book == null)
             {
-                if (book == null)
-                {
-                    continue;
-                }
-
-                if (book.Author == null || ReleaseSearchService.HasConfiguredQualityProfileForMediaType(book.Author, book.MediaType))
-                {
-                    eligibleBooks.Add(book);
-                    continue;
-                }
-
-                _logger.Debug("Skipping queued {0} search for '{1}' because author '{2}' has no configured quality profile for that media type",
-                    book.MediaType,
-                    book.Title,
-                    book.Author?.Name ?? "Unknown");
+                return false;
             }
 
-            return eligibleBooks;
+            if (book.Author == null || ReleaseSearchService.HasConfiguredQualityProfileForMediaType(book.Author, book.MediaType))
+            {
+                return true;
+            }
+
+            logger.Debug("Skipping queued {0} search for '{1}' because author '{2}' has no configured quality profile for that media type",
+                book.MediaType,
+                book.Title,
+                book.Author.Name ?? "Unknown");
+            return false;
         }
 
-        private static HashSet<int> GetQueuedBookIds(IEnumerable<Queue.Queue> queue)
+        internal static HashSet<int> GetQueuedBookIds(IEnumerable<Queue.Queue> queue)
         {
             var queuedBookIds = new HashSet<int>();
 
@@ -146,10 +139,10 @@ namespace NzbDrone.Core.IndexerSearch
             return queuedBookIds;
         }
 
-        private HashSet<int> GetCurrentSearchTargetIds(IEnumerable<BookSearchTarget> snapshottedTargets, IEnumerable<BookSearchTarget> currentTargets)
+        internal static HashSet<int> GetCurrentSearchTargetIds(IEnumerable<BookSearchTarget> snapshottedTargets, IEnumerable<BookSearchTarget> currentTargets, ISet<int> queuedBookIds)
         {
             var currentTargetIds = currentTargets.Select(target => target.BookId).ToHashSet();
-            currentTargetIds.ExceptWith(GetQueuedBookIds(_queueService.GetQueue()));
+            currentTargetIds.ExceptWith(queuedBookIds);
 
             return snapshottedTargets.Select(target => target.BookId)
                 .Where(currentTargetIds.Contains)
@@ -185,9 +178,9 @@ namespace NzbDrone.Core.IndexerSearch
             var requestedMediaType = ParseMediaType(message.MediaType);
 
             // The interval-driven whole-library run is budget-gated, capped and rate-limited.
-            if (message.Trigger == CommandTrigger.Scheduled && !message.AuthorId.HasValue && _scheduledMissingSearch != null)
+            if (message.Trigger == CommandTrigger.Scheduled && !message.AuthorId.HasValue)
             {
-                _scheduledMissingSearch.Run(requestedMediaType);
+                (_scheduledMissingSearch ?? throw new InvalidOperationException("The scheduled missing-search policy is unavailable.")).Run(requestedMediaType);
                 return;
             }
 
@@ -203,7 +196,7 @@ namespace NzbDrone.Core.IndexerSearch
             foreach (var authorTargets in targets.GroupBy(target => target.AuthorId).OrderBy(group => group.Key))
             {
                 var targetBookIds = GetCurrentSearchTargetIds(
-                    authorTargets, _bookService.GetMissingBookSearchTargets(requestedMediaType, authorTargets.Key));
+                    authorTargets, _bookService.GetMissingBookSearchTargets(requestedMediaType, authorTargets.Key), GetQueuedBookIds(_queueService.GetQueue()));
                 if (targetBookIds.Count == 0)
                 {
                     continue;
@@ -216,7 +209,7 @@ namespace NzbDrone.Core.IndexerSearch
                 }
 
                 var missing = authorBooks.Where(book => book != null && targetBookIds.Contains(book.Id)).ToList();
-                missing = FilterBooksWithConfiguredProfiles(missing);
+                missing = missing.Where(book => HasSearchProfile(book, _logger)).ToList();
                 totalBooks += missing.Count;
                 totalDownloaded += SearchForBooks(missing, userInvokedSearch, searchedBookIds, authorBooks).GetAwaiter().GetResult();
             }
@@ -240,7 +233,7 @@ namespace NzbDrone.Core.IndexerSearch
             foreach (var authorTargets in targets.GroupBy(target => target.AuthorId).OrderBy(group => group.Key))
             {
                 var targetBookIds = GetCurrentSearchTargetIds(
-                    authorTargets, _bookCutoffService.GetCutoffUnmetSearchTargets(qualitiesBelowCutoff, requestedMediaType, authorTargets.Key));
+                    authorTargets, _bookCutoffService.GetCutoffUnmetSearchTargets(qualitiesBelowCutoff, requestedMediaType, authorTargets.Key), GetQueuedBookIds(_queueService.GetQueue()));
 
                 if (targetBookIds.Count == 0)
                 {
@@ -254,7 +247,7 @@ namespace NzbDrone.Core.IndexerSearch
                 }
 
                 var cutoffUnmet = authorBooks.Where(book => book != null && targetBookIds.Contains(book.Id)).ToList();
-                cutoffUnmet = FilterBooksWithConfiguredProfiles(cutoffUnmet);
+                cutoffUnmet = cutoffUnmet.Where(book => HasSearchProfile(book, _logger)).ToList();
                 totalBooks += cutoffUnmet.Count;
                 totalDownloaded += SearchForBooks(cutoffUnmet, userInvokedSearch, searchedBookIds, authorBooks).GetAwaiter().GetResult();
             }

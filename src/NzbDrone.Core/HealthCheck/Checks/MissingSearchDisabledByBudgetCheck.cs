@@ -19,7 +19,7 @@ namespace NzbDrone.Core.HealthCheck.Checks
         {
             if (_configService.MissingBookSearchInterval > 0 && !_configService.GrabBudgetEnabled)
             {
-                return new HealthCheck(GetType(), HealthCheckResult.Warning, _localizationService.GetLocalizedString("MissingSearchDisabledByBudgetMessage"));
+                return new HealthCheck(GetType(), HealthCheckResult.Warning, _localizationService.GetLocalizedString("health.missingSearch.budgetDisabled"));
             }
 
             return new HealthCheck(GetType());

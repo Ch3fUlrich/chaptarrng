@@ -23,7 +23,7 @@ namespace Chaptarr.Core.Test.IndexerSearch
         private Mock<ISearchForReleases> _search;
         private Mock<IBookService> _books;
         private Mock<IQueueService> _queue;
-        private Mock<IProcessDownloadDecisions> _process;
+        private Mock<IProcessScheduledDownloadDecisions> _process;
         private Mock<IGrabBudgetService> _budget;
         private Mock<IConfigService> _config;
         private Mock<IMissingSearchAttemptRepository> _attempts;
@@ -39,7 +39,7 @@ namespace Chaptarr.Core.Test.IndexerSearch
             _search = new Mock<ISearchForReleases>();
             _books = new Mock<IBookService>();
             _queue = new Mock<IQueueService>();
-            _process = new Mock<IProcessDownloadDecisions>();
+            _process = new Mock<IProcessScheduledDownloadDecisions>();
             _budget = new Mock<IGrabBudgetService>();
             _config = new Mock<IConfigService>();
             _attempts = new Mock<IMissingSearchAttemptRepository>();
@@ -55,24 +55,26 @@ namespace Chaptarr.Core.Test.IndexerSearch
             };
 
             _books.Setup(b => b.GetMissingBookSearchTargets(It.IsAny<BookMediaType?>(), It.IsAny<int?>()))
-                .Returns(() => _library.Select(b => new BookSearchTarget { BookId = b.Id, AuthorId = b.AuthorId }).ToList());
-            _books.Setup(b => b.GetBooks(It.IsAny<IEnumerable<int>>()))
-                .Returns((IEnumerable<int> ids) => _library.Where(b => ids.Contains(b.Id)).ToList());
-            _books.Setup(b => b.GetBooksByAuthor(It.IsAny<int>())).Returns(new List<Book>());
+                .Returns((BookMediaType? media, int? author) => _library
+                    .Where(b => (!media.HasValue || media == b.MediaType) && (!author.HasValue || author == b.AuthorId))
+                    .Select(b => new BookSearchTarget { BookId = b.Id, AuthorId = b.AuthorId, LastSearchTime = b.LastSearchTime })
+                    .ToList());
+            _books.Setup(b => b.GetBooksByAuthor(It.IsAny<int>()))
+                .Returns((int author) => _library.Where(b => b.AuthorId == author).ToList());
             _queue.Setup(q => q.GetQueue()).Returns(new List<QueueItem>());
             _attempts.Setup(a => a.ForBooks(It.IsAny<IEnumerable<int>>())).Returns(new List<MissingSearchAttempt>());
 
-            _search.Setup(s => s.BookSearch(It.IsAny<Book>(), It.IsAny<List<Book>>(), false, false, false, false))
+            _search.Setup(s => s.BookSearch(It.IsAny<Book>(), It.IsAny<List<Book>>(), false, It.IsAny<bool>(), false, false))
                 .Callback((Book b, List<Book> c, bool m, bool u, bool i, bool a) => _searched.Add(b.Id))
                 .Returns(Task.FromResult(new List<DownloadDecision>()));
-            _process.Setup(p => p.ProcessDecisions(It.IsAny<List<DownloadDecision>>()))
+            _process.Setup(p => p.ProcessScheduledDecisions(It.IsAny<List<DownloadDecision>>(), It.IsAny<ScheduledGrabBudget>()))
                 .Returns(Task.FromResult(new ProcessedDecisions(new List<DownloadDecision> { new DownloadDecision(null) }, new List<DownloadDecision>(), new List<DownloadDecision>())));
 
             _config.SetupGet(c => c.GrabBudgetEnabled).Returns(true);
             _config.SetupGet(c => c.MissingSearchMaxRows).Returns(10);
             _config.SetupGet(c => c.MissingSearchCooldownHours).Returns(24);
             _config.SetupGet(c => c.MissingSearchMaxAttempts).Returns(5);
-            _budget.Setup(b => b.CheckBudget(It.IsAny<int>(), It.IsAny<int>(), null)).Returns(GrabBudgetResult.Allow());
+            _budget.Setup(b => b.CheckBudget(It.IsAny<int>(), It.IsAny<int>(), null, It.IsAny<int>())).Returns(GrabBudgetResult.Allow());
 
             _subject = new ScheduledMissingSearch(_search.Object, _books.Object, _queue.Object, _process.Object,
                 _budget.Object, _config.Object, _attempts.Object, LogManager.GetLogger("ScheduledMissingSearchFixture"));
@@ -118,6 +120,39 @@ namespace Chaptarr.Core.Test.IndexerSearch
         }
 
         [Test]
+        public void dry_run_counts_would_grabs_across_book_searches()
+        {
+            _config.SetupGet(c => c.GrabBudgetDryRun).Returns(true);
+            _process.Setup(p => p.ProcessScheduledDecisions(It.IsAny<List<DownloadDecision>>(), It.IsAny<ScheduledGrabBudget>()))
+                .ReturnsAsync(new ProcessedDecisions(new(), new(), new()) { WouldGrabCount = 1 });
+            _budget.Setup(b => b.CheckBudget(2, 2, null, 2))
+                .Returns(GrabBudgetResult.Block(GrabBudgetStopReason.MaxPerRunReached, "limit"));
+
+            var result = _subject.Run(null);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(_searched, Is.EqualTo(new[] { 1, 3 }));
+                Assert.That(result.Grabbed, Is.Zero);
+                Assert.That(result.WouldGrab, Is.EqualTo(2));
+                Assert.That(result.StopReason, Is.EqualTo(GrabBudgetStopReason.MaxPerRunReached));
+            });
+            _process.Verify(p => p.ProcessScheduledDecisions(It.IsAny<List<DownloadDecision>>(), new ScheduledGrabBudget(0, 1, 0)), Times.Once);
+        }
+
+        [Test]
+        public void scheduled_search_uses_projected_last_search_time_for_cooldown()
+        {
+            _library[0].LastSearchTime = DateTime.UtcNow.AddHours(-1);
+
+            _subject.Run(null);
+
+            Assert.That(_searched, Is.EquivalentTo(new[] { 2, 3, 4 }));
+            _attempts.Verify(a => a.RecordAttempt(1, It.IsAny<DateTime>(), It.IsAny<bool>()), Times.Never);
+            _books.Verify(b => b.GetBooks(It.IsAny<IEnumerable<int>>()), Times.Never);
+        }
+
+        [Test]
         public void does_not_start_when_the_daily_budget_is_already_exhausted()
         {
             _budget.Setup(b => b.CheckBudget(0, 0, null))
@@ -142,6 +177,30 @@ namespace Chaptarr.Core.Test.IndexerSearch
             _subject.Run(null);
 
             Assert.That(_searched, Is.EquivalentTo(new[] { 2, 3 }));
+        }
+
+        [Test]
+        public void retains_attempt_history_for_queued_rows_and_skips_pruning_on_a_scoped_run()
+        {
+            _queue.Setup(q => q.GetQueue()).Returns(new List<QueueItem> { new() { Book = new Book { Id = 4 } } });
+
+            _subject.Run(null);
+            _attempts.Verify(a => a.DeleteExcept(It.Is<ICollection<int>>(ids => ids.Contains(4))), Times.Once);
+
+            _subject.Run(BookMediaType.Audiobook);
+            _attempts.Verify(a => a.DeleteExcept(It.IsAny<ICollection<int>>()), Times.Once);
+        }
+
+        [Test]
+        public void revalidates_missing_rows_before_searching_an_author()
+        {
+            _books.Setup(b => b.GetMissingBookSearchTargets(null, 10))
+                .Returns(new List<BookSearchTarget> { new() { BookId = 2, AuthorId = 10 } });
+
+            _subject.Run(null);
+
+            Assert.That(_searched, Is.EqualTo(new[] { 3, 4, 2 }));
+            _attempts.Verify(a => a.RecordAttempt(1, It.IsAny<DateTime>(), It.IsAny<bool>()), Times.Never);
         }
 
         [Test]
@@ -170,7 +229,10 @@ namespace Chaptarr.Core.Test.IndexerSearch
         {
             var scheduled = new Mock<IScheduledMissingSearch>();
             scheduled.Setup(s => s.Run(It.IsAny<BookMediaType?>())).Returns(new ScheduledMissingSearchResult());
-            var service = new BookSearchService(_search.Object, _books.Object, null, _queue.Object, _process.Object,
+            var interactiveProcess = new Mock<IProcessDownloadDecisions>();
+            interactiveProcess.Setup(p => p.ProcessDecisions(It.IsAny<List<DownloadDecision>>()))
+                .ReturnsAsync(new ProcessedDecisions(new(), new(), new()));
+            var service = new BookSearchService(_search.Object, _books.Object, null, _queue.Object, interactiveProcess.Object,
                 LogManager.GetLogger("x"), scheduled.Object);
 
             service.Execute(new MissingBookSearchCommand { Trigger = CommandTrigger.Scheduled });
@@ -179,6 +241,7 @@ namespace Chaptarr.Core.Test.IndexerSearch
             service.Execute(new MissingBookSearchCommand(10) { Trigger = CommandTrigger.Scheduled });
             service.Execute(new MissingBookSearchCommand { Trigger = CommandTrigger.Manual });
             scheduled.Verify(s => s.Run(It.IsAny<BookMediaType?>()), Times.Once);
+            interactiveProcess.Verify(p => p.ProcessDecisions(It.IsAny<List<DownloadDecision>>()), Times.Exactly(6));
         }
     }
 }

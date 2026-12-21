@@ -133,6 +133,25 @@ namespace Chaptarr.Core.Test.Datastore
             Assert.That(db.QuerySingle<int>("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('GrabBudgetLog', 'GrabBudgetBatch')"), Is.EqualTo(2));
         }
 
+        [Test]
+        public void should_create_and_reapply_migration_131_on_an_upstream_database()
+        {
+            MigrateTo(128);
+            using var db = new SqliteConnection(_connectionString);
+            var upstreamHistory = ReadHistory(db);
+
+            MigrateTo();
+            Assert.That(ReadHistory(db).Where(r => r.Version <= 128), Is.EqualTo(upstreamHistory));
+            Assert.That(ReadHistory(db).Single(r => r.Version == 131).Description, Is.EqualTo("add_missing_search_attempt"));
+            Assert.That(db.QuerySingle<int>("SELECT COUNT(*) FROM pragma_index_list('MissingSearchAttempt') WHERE name = 'IX_MissingSearchAttempt_BookId' AND [unique] = 1"), Is.EqualTo(1));
+            db.Execute("INSERT INTO MissingSearchAttempt (BookId, Attempts, LastAttemptAt) VALUES (42, 3, @AppliedOn)", new { AppliedOn });
+            db.Execute("DELETE FROM VersionInfo WHERE Version = 131");
+
+            MigrateTo();
+            Assert.That(db.QuerySingle<int>("SELECT Attempts FROM MissingSearchAttempt WHERE BookId = 42"), Is.EqualTo(3));
+            Assert.That(ReadHistory(db).Single(r => r.Version == 131).Description, Is.EqualTo("add_missing_search_attempt"));
+        }
+
         private void MigrateTo(long? version = null)
         {
             _controller.Migrate(_connectionString, new MigrationContext(MigrationType.Main, version), DatabaseType.SQLite);
