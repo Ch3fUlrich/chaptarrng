@@ -161,7 +161,10 @@ namespace NzbDrone.Core.Notifications.BookLore
                 return false;
             }
 
-            return ex is WebException || ex is IOException || ex is TimeoutException;
+            return ex is HttpRequestException { StatusCode: null } ||
+                   ex is WebException { Status: not WebExceptionStatus.ProtocolError } ||
+                   ex is IOException ||
+                   ex is TimeoutException;
         }
 
         private string GetAccessToken(BookLoreSettings settings)

@@ -62,8 +62,11 @@ namespace Chaptarr.Core.Test.Notifications
             Assert.That(proxy.Uploaded, Is.Empty);
         }
 
-        [Test]
-        public void should_use_the_file_extension_when_media_type_is_missing()
+        [TestCase("legacy.epub")]
+        [TestCase("legacy.kepub")]
+        [TestCase("legacy.fb2")]
+        [TestCase("legacy.CBZ")]
+        public void should_use_the_file_extension_when_media_type_is_missing(string ebookPath)
         {
             var proxy = new FakeProxy();
             var notification = new BookLore(proxy) { Definition = new NotificationDefinition { Settings = new BookLoreSettings() } };
@@ -72,12 +75,12 @@ namespace Chaptarr.Core.Test.Notifications
             {
                 BookFiles = new List<BookFile>
                 {
-                    new BookFile { Path = "legacy.epub", MediaType = null },
+                    new BookFile { Path = ebookPath, MediaType = null },
                     new BookFile { Path = "legacy.m4b", MediaType = "" }
                 }
             });
 
-            Assert.That(proxy.Uploaded, Is.EqualTo(new[] { "legacy.epub" }));
+            Assert.That(proxy.Uploaded, Is.EqualTo(new[] { ebookPath }));
         }
 
         // The failure must reach the host runner (it logs and records the notification failure for the health check)

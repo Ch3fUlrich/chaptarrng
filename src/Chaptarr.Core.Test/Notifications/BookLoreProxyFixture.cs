@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
 using System.Threading.Tasks;
 using Chaptarr.Core.Test.Indexers;
 using NLog;
@@ -297,6 +298,37 @@ namespace Chaptarr.Core.Test.Notifications
             try
             {
                 Assert.Throws<AggregateException>(() => Create(transport, TimeSpan.Zero).UploadFiles(Settings, new[] { path }));
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [TestCase(true, 2)]
+        [TestCase(false, 1)]
+        public void should_retry_transport_failure_but_not_redirect(bool connectionFailure, int expectedAttempts)
+        {
+            var path = Path.GetTempFileName();
+            try
+            {
+                var transport = new DirectDownloadTestHttp();
+                var attempts = 0;
+                transport.AddRoute(url => url.EndsWith("/auth/login"), request =>
+                    Task.FromResult(new HttpResponse(request, new HttpHeader(), "{\"accessToken\":\"test-token\"}")));
+                transport.AddRoute(url => url.EndsWith("/files/upload/bookdrop"), request =>
+                {
+                    attempts++;
+                    if (connectionFailure)
+                    {
+                        throw new HttpRequestException(HttpRequestError.ConnectionError, "connection refused");
+                    }
+
+                    return Task.FromResult(new HttpResponse(request, new HttpHeader(), string.Empty, HttpStatusCode.Redirect));
+                });
+
+                Assert.Throws<AggregateException>(() => Create(transport).UploadFiles(Settings, new[] { path }));
+                Assert.That(attempts, Is.EqualTo(expectedAttempts));
             }
             finally
             {
