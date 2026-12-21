@@ -30,10 +30,11 @@ import getSelectedIds from 'Utilities/Table/getSelectedIds';
 import selectAll from 'Utilities/Table/selectAll';
 import toggleSelected from 'Utilities/Table/toggleSelected';
 import InteractiveImportModal from '../../InteractiveImport/InteractiveImportModal';
+import AuthorDetailsControls from './AuthorDetailsControls';
 import AuthorDetailsHeaderConnector from './AuthorDetailsHeaderConnector';
 import AuthorDetailsSeasonConnector from './AuthorDetailsSeasonConnector';
 import AuthorDetailsSeriesConnector from './AuthorDetailsSeriesConnector';
-import AuthorDetailsControls from './AuthorDetailsControls';
+import getSeriesFocusState from './getSeriesFocusState';
 import SelectAuthorRootFolderModal from './SelectAuthorRootFolderModal';
 import styles from './AuthorDetails.css';
 
@@ -94,10 +95,20 @@ class AuthorDetails extends Component {
   scrollToFocusedSeries = () => {
     const { focusSeriesId, series } = this.props;
     const seriesId = String(focusSeriesId || '');
-    if (!seriesId || this.state.selectedTabIndex !== 1 ||
-        !series.some((item) => String(item.id) === seriesId || String(item.localSeriesId) === seriesId) ||
-        this._focusedSeriesId === seriesId) {
+    if (!seriesId || this.state.selectedTabIndex !== 1 || this._focusedSeriesId === seriesId) {
       return;
+    }
+
+    const hasFocusedSeries = series.some((item) =>
+      String(item.id) === seriesId || String(item.localSeriesId) === seriesId
+    );
+    if (!hasFocusedSeries) {
+      return;
+    }
+
+    const focusState = getSeriesFocusState(series, this.state, seriesId);
+    if (focusState) {
+      this.setState(focusState);
     }
 
     const element = document.getElementById(`author-series-${seriesId}`);

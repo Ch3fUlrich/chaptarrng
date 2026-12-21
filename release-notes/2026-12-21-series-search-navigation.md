@@ -5,4 +5,4 @@ area: search
 action: none
 breaking: false
 ---
-Clicking a single-author series search result opens that author’s Series tab and focuses the matching series.
+Clicking a single-author series search result opens that author’s Series tab, expands the matching series, and scrolls it into view.
