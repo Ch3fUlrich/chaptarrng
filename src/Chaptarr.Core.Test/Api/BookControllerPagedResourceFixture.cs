@@ -271,54 +271,68 @@ namespace Chaptarr.Core.Test.Api
             Assert.That(result.Value?.Images?.Single().Url, Is.EqualTo("/MediaCover/Books/30/cover.jpg"));
         }
 
-        [Test]
-        public void should_keep_the_legacy_cached_cover_url_in_a_migrated_bookshelf_book_list()
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void should_keep_legacy_work_identity_monitoring_statistics_and_cover_across_chunks(bool splitFormats, bool filtered)
         {
+            var ids = Enumerable.Range(31, splitFormats ? 257 : 1).ToList();
+            var legacyMappings = new List<BookshelfLegacyIdentityMapEntry> { new() { SourceId = 30, TargetId = 31 } };
+            var statistics = new List<BookStatistics> { new() { BookId = 31, BookFileCount = 1 } };
             var legacyIdentityMap = CreateLegacyIdentityMapMock();
-            legacyIdentityMap
-                .Setup(service => service.GetMappingsByTargetIds("Book", It.Is<IEnumerable<int>>(ids => ids.SequenceEqual(new[] { 31 }))))
-                .Returns(new List<BookshelfLegacyIdentityMapEntry>
+            legacyIdentityMap.Setup(service => service.GetMappingsByTargetIds("Book", It.IsAny<IEnumerable<int>>()))
+                .Returns((string _, IEnumerable<int> bookIds) =>
                 {
-                    new() { SourceId = 30, TargetId = 31 }
+                    var requested = bookIds.ToHashSet();
+                    return legacyMappings.Where(mapping => requested.Contains(mapping.TargetId)).ToList();
                 });
 
-            var migratedBook = new Book
+            var books = ids.ToDictionary(id => id, id => new Book
             {
-                Id = 31,
+                Id = id,
                 AuthorId = 20,
-                MediaType = BookMediaType.Ebook,
-                Title = "Fixture ebook",
-                CleanTitle = "fixture ebook",
-                TitleSlug = "fixture-ebook",
-                Editions = new List<Edition>
+                MediaType = BookMediaType.Audiobook,
+                Title = "Fixture audiobook",
+                CleanTitle = "fixture audiobook",
+                TitleSlug = "fixture-audiobook",
+                HardcoverBookId = $"hc:{id}"
+            });
+            books[31].Editions = new List<Edition>
+            {
+                new()
                 {
-                    new()
-                    {
-                        Monitored = true,
-                        Images = new List<MediaCoverModel>
-                        {
-                            new(MediaCoverTypes.Cover, "https://images.example/cover.jpg")
-                        }
-                    }
+                    Monitored = true,
+                    Images = new List<MediaCoverModel> { new(MediaCoverTypes.Cover, "https://images.example/cover.jpg") }
                 }
             };
+            if (splitFormats)
+            {
+                var counterpart = books[ids[^1]];
+                counterpart.MediaType = BookMediaType.Ebook;
+                counterpart.EbookMonitored = true;
+                legacyMappings.Add(new BookshelfLegacyIdentityMapEntry { SourceId = 30, TargetId = counterpart.Id });
+                statistics.Add(new BookStatistics { BookId = counterpart.Id, BookFileCount = 2 });
+            }
 
             var bookService = new Mock<IBookService>();
-            bookService
-                .Setup(service => service.GetBooksForDisplay(null, null))
-                .Returns(new List<Book> { migratedBook });
+            bookService.Setup(service => service.GetBooksForDisplay(null, null)).Returns(() => ids.Select(id => books[id]).ToList());
+            bookService.Setup(service => service.GetGeneralListIds()).Returns(ids);
+            bookService.Setup(service => service.GetGeneralListChunk(It.IsAny<List<int>>()))
+                .Returns((List<int> chunk) => chunk.Select(id => books[id]).ToList());
 
+            var authors = new List<Author> { new() { Id = 20, Name = "Fixture author" } };
             var authorService = new Mock<IAuthorService>();
-            authorService
-                .Setup(service => service.GetAllAuthors())
-                .Returns(new List<Author> { new() { Id = 20, Name = "Fixture author" } });
+            authorService.Setup(service => service.GetAllAuthors(false)).Returns(authors);
+            authorService.Setup(service => service.GetExistingAuthors(It.IsAny<IEnumerable<int>>())).Returns(authors);
 
-            var controller = CreateController(bookService.Object, legacyIdentityMap.Object, authorService: authorService.Object);
+            var controller = CreateController(bookService.Object, legacyIdentityMap.Object,
+                authorService: authorService.Object, bookshelfStatistics: statistics);
+            var result = controller.GetBooks(authorId: null, bookIds: null, bookId: null, monitored: filtered ? false : null).ToList();
 
-            var result = controller.GetBooks(authorId: null, bookIds: null, bookId: null);
-
-            Assert.That(result.Single().Id, Is.EqualTo(30));
-            Assert.That(result.Single().Images?.Single().Url, Is.EqualTo("/MediaCover/Books/30/cover.jpg"));
+            Assert.That(result.Select(book => book.Id), Is.EqualTo(new[] { 30 }.Concat(splitFormats ? ids.Skip(1).SkipLast(1) : Enumerable.Empty<int>())));
+            Assert.That(result[0].Monitored, Is.EqualTo(splitFormats));
+            Assert.That(result[0].Statistics.BookFileCount, Is.EqualTo(splitFormats ? 3 : 1));
+            Assert.That(result[0].Images?.Single().Url, Is.EqualTo("/MediaCover/Books/30/cover.jpg"));
         }
 
         [Test]
@@ -348,7 +362,8 @@ namespace Chaptarr.Core.Test.Api
             IBookshelfLegacyIdentityMapService legacyIdentityMap = null,
             IManageCommandQueue commandQueue = null,
             IAuthorService authorService = null,
-            IMediaFileService mediaFileService = null)
+            IMediaFileService mediaFileService = null,
+            List<BookStatistics> bookshelfStatistics = null)
         {
             var seriesLinks = new Mock<ISeriesBookLinkService>();
             seriesLinks.Setup(service => service.GetLinksByBook(It.IsAny<List<int>>()))
@@ -358,7 +373,9 @@ namespace Chaptarr.Core.Test.Api
             authorStatistics.Setup(service => service.AuthorStatistics(It.IsAny<string>()))
                 .Returns(new List<AuthorStatistics>());
             authorStatistics.Setup(service => service.BookshelfAuthorStatistics())
-                .Returns(new List<AuthorStatistics>());
+                .Returns(bookshelfStatistics == null
+                    ? new List<AuthorStatistics>()
+                    : new List<AuthorStatistics> { new() { AuthorId = 20, BookStatistics = bookshelfStatistics } });
 
             var legacyCovers = new MediaCoverService(null, null, null, null,
                 Mock.Of<NzbDrone.Common.Disk.IDiskProvider>(),
