@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using FluentValidation.Results;
 using NLog;
+using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Http;
 using NzbDrone.Core.Books;
 using NzbDrone.Core.Configuration;
@@ -43,8 +44,9 @@ namespace NzbDrone.Core.Indexers.Soulseek
         public override bool SupportsSearch => true;
 
         public override ProviderMessage Message => new(
-            "Searches Soulseek through your slskd instance. Give it a lower priority than your Usenet indexers so it is only used as a fallback.",
-            ProviderMessageType.Info);
+            "Searches Soulseek through slskd. A higher indexer priority number makes Soulseek a fallback when the delay profile does not prefer a competing protocol.",
+            ProviderMessageType.Info,
+            "server.message.slskdIndexerInfo");
 
         public override Task<IList<ReleaseInfo>> FetchRecent()
         {
@@ -94,22 +96,15 @@ namespace NzbDrone.Core.Indexers.Soulseek
             try
             {
                 var state = await _apiClient.GetApplicationAsync(Connection);
-                if (state?.Server == null)
-                {
-                    failures.Add(new ValidationFailure(nameof(Settings.BaseUrl), "Unable to read the slskd application state; is this a slskd instance?"));
-                }
-                else if (!state.Server.IsLoggedIn)
-                {
-                    failures.Add(new ValidationFailure(nameof(Settings.BaseUrl), $"slskd is reachable but not logged in to the Soulseek network (state: {state.Server.State})."));
-                }
+                failures.AddIfNotNull(SlskdConnection.ValidateServer(state));
             }
             catch (SlskdApiException ex)
             {
-                failures.Add(new ValidationFailure(ex.StatusCode == 401 || ex.StatusCode == 403 ? nameof(Settings.ApiKey) : nameof(Settings.BaseUrl), ex.Message));
+                failures.Add(SlskdConnection.ToValidationFailure(ex));
             }
-            catch (HttpException ex)
+            catch (Exception ex) when (ex is HttpException or System.Net.Http.HttpRequestException or System.Net.WebException)
             {
-                failures.Add(new ValidationFailure(nameof(Settings.BaseUrl), $"Unable to reach slskd: {ex.Message}"));
+                failures.Add(SlskdConnection.Unreachable(ex));
             }
         }
 

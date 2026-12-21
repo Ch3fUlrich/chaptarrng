@@ -20,6 +20,7 @@ function createMapStateToProps() {
       const usenetIndexers = filter(schema, { protocol: 'usenet' });
       const torrentIndexers = filter(schema, { protocol: 'torrent' });
       const directIndexers = filter(schema, { protocol: 'direct' });
+      const soulseekIndexers = filter(schema, { protocol: 'soulseek' });
 
       return {
         isSchemaFetching,
@@ -27,7 +28,8 @@ function createMapStateToProps() {
         schemaError,
         usenetIndexers,
         torrentIndexers,
-        directIndexers
+        directIndexers,
+        soulseekIndexers
       };
     }
   );

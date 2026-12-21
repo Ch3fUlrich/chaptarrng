@@ -6030,5 +6030,143 @@
     "patterns": [
       "Failed to save API token. Please try again."
     ]
+  },
+  {
+    "id": "server.message.slskdindexerInfo",
+    "source": "Searches Soulseek through slskd. A higher indexer priority number makes Soulseek a fallback when the delay profile does not prefer a competing protocol.",
+    "parameters": [],
+    "patterns": [
+      "Searches Soulseek through slskd. A higher indexer priority number makes Soulseek a fallback when the delay profile does not prefer a competing protocol."
+    ]
+  },
+  {
+    "id": "server.message.slskdinvalidUrl",
+    "source": "The slskd URL must start with http:// or https:// and omit credentials, query strings and fragments.",
+    "parameters": [],
+    "patterns": [
+      "The slskd URL must start with http:// or https:// and omit credentials, query strings and fragments."
+    ]
+  },
+  {
+    "id": "server.message.slskdinvalidLanguages",
+    "source": "Enter known language names, such as German, English.",
+    "parameters": [],
+    "patterns": [
+      "Enter known language names, such as German, English."
+    ]
+  },
+  {
+    "id": "server.message.slskdstateUnavailable",
+    "source": "Unable to read the slskd application state. Check the URL.",
+    "parameters": [],
+    "patterns": [
+      "Unable to read the slskd application state. Check the URL."
+    ]
+  },
+  {
+    "id": "server.message.slskdnotLoggedIn",
+    "source": "slskd is reachable but not logged in to the Soulseek network (state: {value0}).",
+    "parameters": [
+      {
+        "name": "value0",
+        "sourceToken": "{dynamic}",
+        "kind": "dynamic-data"
+      }
+    ],
+    "patterns": [
+      "slskd is reachable but not logged in to the Soulseek network (state: {value0})."
+    ]
+  },
+  {
+    "id": "server.message.slskdrequestFailed",
+    "source": "slskd request failed: {value0}",
+    "parameters": [
+      {
+        "name": "value0",
+        "sourceToken": "{dynamic}",
+        "kind": "dynamic-data"
+      }
+    ],
+    "patterns": [
+      "slskd request failed: {value0}"
+    ]
+  },
+  {
+    "id": "server.message.slskdunreachable",
+    "source": "Unable to reach slskd: {value0}",
+    "parameters": [
+      {
+        "name": "value0",
+        "sourceToken": "{dynamic}",
+        "kind": "dynamic-data"
+      }
+    ],
+    "patterns": [
+      "Unable to reach slskd: {value0}"
+    ]
+  },
+  {
+    "id": "server.message.slskdversionTooOld",
+    "source": "slskd {value0} is too old for download batches. Version 0.26.0 or newer is required.",
+    "parameters": [
+      {
+        "name": "value0",
+        "sourceToken": "{dynamic}",
+        "kind": "dynamic-data"
+      }
+    ],
+    "patterns": [
+      "slskd {value0} is too old for download batches. Version 0.26.0 or newer is required."
+    ]
+  },
+  {
+    "id": "server.message.slskdfolderMissing",
+    "source": "slskd finished, but '{value0}' does not exist. Check the Download Directory setting.",
+    "parameters": [
+      {
+        "name": "value0",
+        "sourceToken": "{dynamic}",
+        "kind": "dynamic-data"
+      }
+    ],
+    "patterns": [
+      "slskd finished, but '{value0}' does not exist. Check the Download Directory setting."
+    ]
+  },
+  {
+    "id": "server.message.slskdnoTransfers",
+    "source": "slskd reports no transfers for this download (removed in slskd?).",
+    "parameters": [],
+    "patterns": [
+      "slskd reports no transfers for this download (removed in slskd?)."
+    ]
+  },
+  {
+    "id": "server.message.slskdtransferFailed",
+    "source": "Transfer failed ({value0}).",
+    "parameters": [
+      {
+        "name": "value0",
+        "sourceToken": "{dynamic}",
+        "kind": "dynamic-data"
+      }
+    ],
+    "patterns": [
+      "Transfer failed ({value0})."
+    ]
+  },
+  {
+    "id": "server.message.slskdqueuePosition",
+    "source": "Queued at the peer (place {value0}).",
+    "parameters": [
+      {
+        "name": "value0",
+        "sourceToken": "{dynamic}",
+        "kind": "dynamic-data"
+      }
+    ],
+    "patterns": [
+      "Queued at the peer (place {value0})."
+    ]
   }
 ]

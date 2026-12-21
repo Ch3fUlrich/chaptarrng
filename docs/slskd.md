@@ -1,23 +1,21 @@
 # Soulseek (slskd) indexer and download client
 
-Status: design for branch `homelab/ng-slskd` (operator order D-2750). Pinned to
-slskd 0.26.2 (API version `v0`); API shapes below were read from the slskd 0.26.2
+The integration was developed against slskd 0.26.2 (API version `v0`). The API shapes below come from the slskd 0.26.2
 sources (`SearchesController`, `TransfersController`, `Transfer`, `Search`,
-`Response`, `File`, `Batch`, `Application State`), not from memory.
+`Response`, `File`, `Batch`, `Application State`).
 
 ## Goal
 
-Soulseek as a last-resort source: Usenet/torrent indexers are tried first, slskd
-only when they produce nothing acceptable. Chaptarr searches slskd (via its REST
-API, Chaptarr never speaks the Soulseek protocol), turns peer folders/files into
-releases, enqueues the chosen release as one slskd batch, polls it and hands the
-finished folder to the normal completed-download import.
+Chaptarr can search Soulseek alongside Usenet and torrent indexers through the
+slskd REST API. It builds releases from peer folders and files. When a Soulseek
+release is selected, Chaptarr enqueues one slskd batch, polls for completion, and
+hands the finished folder to the normal completed-download import.
 
 ## Files and classes
 
 | File | Class | Role |
 |---|---|---|
-| `Indexers/DownloadProtocol.cs` | `DownloadProtocol.Soulseek = 4` | new protocol; clients are routed per protocol |
+| `Indexers/DownloadProtocol.cs` | `DownloadProtocol.Soulseek = 4` | Routes releases to the matching download client |
 | `Soulseek/SlskdModels.cs` | DTOs | JSON shapes of slskd (camelCase, case-insensitive) |
 | `Soulseek/SlskdApiClient.cs` | `ISlskdApiClient` | thin typed HTTP wrapper, `X-API-Key` header, no business logic |
 | `Soulseek/SlskdTextMatcher.cs` | static | token/umlaut-folded title and author matching, language hints |
@@ -43,13 +41,14 @@ finished folder to the normal completed-download import.
    `Options.Destination` is sent explicitly so slskd's own subdirectory pattern
    does not matter. The download dir setting is the path as Chaptarr sees it
    (slskd and Chaptarr usually mount it at different paths).
-6. A batch is only `Completed` when every transfer succeeded and the destination
-   folder exists with at least one file. Any failed/rejected/cancelled/timed-out
-   transfer fails the whole item (Chaptarr blocklists the release, next one is tried).
+6. A batch becomes `Completed` when every visible transfer succeeded and the
+   destination folder exists. The normal import reads the actual files from
+   that folder. A failed, rejected, cancelled or timed-out transfer fails the
+   whole item so Chaptarr can blocklist the release and try another one.
 7. Locked files and zero-size files are never offered. Paths containing `..` are
    rejected on both sides (slskd also rejects them).
 8. Requires slskd >= 0.26.0 (batch endpoints); the client test checks the version.
-9. No secret is logged; the API key field uses `PrivacyLevel.ApiKey`.
+9. The API key field is marked sensitive with `PrivacyLevel.ApiKey`.
 
 ## Search flow (slice 1)
 
@@ -118,9 +117,10 @@ foreign batches cached as foreign), keep ours, build one `DownloadClientItem` pe
 | `Completed, Cancelled` / `TimedOut` / `Errored` / `Rejected` / `Aborted` | file failed | item Failed (message = state description / exception) |
 | unknown / empty | defensive | Queued |
 
-Batch rule: any failed transfer -> Failed; else all succeeded -> Completed (after
-the folder check, invariant 6); else any InProgress -> Downloading; else Queued.
-A batch with zero visible transfers (all removed in slskd) -> Warning with message.
+The batch fails if any transfer fails, and completes when every transfer succeeds
+and the folder exists. An active transfer sets the status to Downloading. Other
+visible batches are Queued. If slskd removes all transfers for a batch, it leaves
+the queue view.
 
 `RemoveItem(item, deleteData)`: `DELETE /transfers/downloads/{username}/{transferId}?remove=true`
 for each transfer of the batch (cancels when running); `deleteData` deletes the
@@ -140,9 +140,9 @@ download dir exists and readable).
 Chaptarr already ranks competing releases by (title match, native category, format,
 profile preference, then **protocol preference**, then **indexer priority**, size, ...);
 the order is pinned by `SlskdFallbackPriorityFixture`. With the delay profile
-`PreferredProtocol = Usenet` (or torrent) every acceptable Usenet release outranks
-every Soulseek release, so Soulseek is only grabbed when no Usenet release passes
-the decision engine. Without a preferred protocol the **indexer priority** decides
+`PreferredProtocol = Usenet` (or torrent), the preferred protocol wins when the
+earlier comparison criteria are tied. When neither release uses the preferred
+protocol, **indexer priority** decides at the next comparison step
 (lower number wins): give the slskd indexer priority 50 against the default 25.
 When a Usenet grab later fails and is blocklisted, the next search finds only
 Soulseek releases and uses them. Interactive search shows both.
@@ -165,6 +165,13 @@ slskd indexer out of RSS (it has no RSS) and lower `SearchTimeoutSeconds` if
 searches feel slow.
 
 Tests: `SlskdFallbackPriorityFixture` (comparer ordering, delay).
+
+## Upgrade compatibility
+
+Soulseek retains protocol value `4` from the earlier ChaptarrNG integration. It
+has no conflict with the upstream v0.9.1081 protocol values. Existing delay
+profiles, provider records and pending releases retain their protocol identity
+without a database rewrite. The API calls the protocol `soulseek`.
 
 ### Operator recipe
 

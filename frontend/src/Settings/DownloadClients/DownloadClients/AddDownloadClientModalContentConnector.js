@@ -19,13 +19,15 @@ function createMapStateToProps() {
 
       const usenetDownloadClients = filter(schema, { protocol: 'usenet' });
       const torrentDownloadClients = filter(schema, { protocol: 'torrent' });
+      const soulseekDownloadClients = filter(schema, { protocol: 'soulseek' });
 
       return {
         isSchemaFetching,
         isSchemaPopulated,
         schemaError,
         usenetDownloadClients,
-        torrentDownloadClients
+        torrentDownloadClients,
+        soulseekDownloadClients
       };
     }
   );

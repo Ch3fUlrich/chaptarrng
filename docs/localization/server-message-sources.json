@@ -17969,6 +17969,324 @@
       "protectedLiterals": [
         "API"
       ]
+    },
+    {
+      "id": "server.message.slskdindexerInfo",
+      "source": "Searches Soulseek through slskd. A higher indexer priority number makes Soulseek a fallback when the delay profile does not prefer a competing protocol.",
+      "sourceFingerprint": "ca43ad11b8841f04bd01cc1e13b3122c09b48d189e13a7c8996661a9f71d3913",
+      "parameters": [],
+      "patterns": [
+        "Searches Soulseek through slskd. A higher indexer priority number makes Soulseek a fallback when the delay profile does not prefer a competing protocol."
+      ],
+      "sourceTemplates": [
+        "Searches Soulseek through slskd. A higher indexer priority number makes Soulseek a fallback when the delay profile does not prefer a competing protocol."
+      ],
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexer.cs",
+          "line": 49,
+          "sourceLine": "\"server.message.slskdIndexerInfo\");",
+          "sourceLineSha256": "84695ff2e2b44c9e032b8cc320ed6cdb00e09f8b0235520bed152e2f7ad90ec2",
+          "category": "provider-message",
+          "surface": "Soulseek provider setup or download status"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "server.message.slskdinvalidUrl",
+      "source": "The slskd URL must start with http:// or https:// and omit credentials, query strings and fragments.",
+      "sourceFingerprint": "3f9d976820b9209fc3217135a5a4b66ee9f6b4caa2175fca02b6d86fa225df49",
+      "parameters": [],
+      "patterns": [
+        "The slskd URL must start with http:// or https:// and omit credentials, query strings and fragments."
+      ],
+      "sourceTemplates": [
+        "The slskd URL must start with http:// or https:// and omit credentials, query strings and fragments."
+      ],
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Soulseek/SlskdConnection.cs",
+          "line": 20,
+          "sourceLine": ".WithState(_ => NzbDroneValidationState.ForMessage(\"server.message.slskdInvalidUrl\"));",
+          "sourceLineSha256": "41b14f0928c8817cf9430848dfec7681e28fe6c118c3e2d151dafda88ce63331",
+          "category": "validation-failure",
+          "surface": "Soulseek provider setup or download status"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "server.message.slskdinvalidLanguages",
+      "source": "Enter known language names, such as German, English.",
+      "sourceFingerprint": "688d7788e5ed8e18bbbb687504c317c7fbf9cb08b19d0ac7070300f6203b8aee",
+      "parameters": [],
+      "patterns": [
+        "Enter known language names, such as German, English."
+      ],
+      "sourceTemplates": [
+        "Enter known language names, such as German, English."
+      ],
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 20,
+          "sourceLine": ".WithState(_ => NzbDroneValidationState.ForMessage(\"server.message.slskdInvalidLanguages\"));",
+          "sourceLineSha256": "bd50d4c0b5890cdafe7c916d474e40e1309a6ab44b51dbda98bd04a82a2120d4",
+          "category": "validation-failure",
+          "surface": "Soulseek provider setup or download status"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "server.message.slskdstateUnavailable",
+      "source": "Unable to read the slskd application state. Check the URL.",
+      "sourceFingerprint": "0aaa16aaa0e3f0406782542acbe8411a07d82c3842cfd31c1c99049cdbfeeabf",
+      "parameters": [],
+      "patterns": [
+        "Unable to read the slskd application state. Check the URL."
+      ],
+      "sourceTemplates": [
+        "Unable to read the slskd application state. Check the URL."
+      ],
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Soulseek/SlskdConnection.cs",
+          "line": 27,
+          "sourceLine": "return NzbDroneValidationFailure.ForMessage(nameof(BaseUrl), \"Unable to read the slskd application state. Check the URL.\", \"server.message.slskdStateUnavailable\");",
+          "sourceLineSha256": "41968064a2b73eebf8951c0c61a20e8465a42328074ae74acfd04ac28872b795",
+          "category": "validation-failure",
+          "surface": "Soulseek provider setup or download status"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "server.message.slskdnotLoggedIn",
+      "source": "slskd is reachable but not logged in to the Soulseek network (state: {value0}).",
+      "sourceFingerprint": "c2e35f758d4b80f52b78b83d7f6b38db5942064bb7b15e35dfaadfc8b6686ab5",
+      "parameters": [
+        {
+          "name": "value0",
+          "sourceToken": "{dynamic}",
+          "kind": "dynamic-data"
+        }
+      ],
+      "patterns": [
+        "slskd is reachable but not logged in to the Soulseek network (state: {value0})."
+      ],
+      "sourceTemplates": [
+        "slskd is reachable but not logged in to the Soulseek network (state: {dynamic})."
+      ],
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Soulseek/SlskdConnection.cs",
+          "line": 31,
+          "sourceLine": "NzbDroneValidationFailure.ForMessage(nameof(BaseUrl), $\"slskd is reachable but not logged in to the Soulseek network (state: {state.Server.State}).\", \"server.message.slskdNotLoggedIn\", new { state = state.Server.State });",
+          "sourceLineSha256": "37610d33da0231ff973814b244bc518a8a3c2ac1ba1305e4f89c285568137572",
+          "category": "validation-failure",
+          "surface": "Soulseek provider setup or download status"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "server.message.slskdrequestFailed",
+      "source": "slskd request failed: {value0}",
+      "sourceFingerprint": "c39473e97e5418bbfbc5c71eb9b74c8e2158595dff6c6ba41b41906518a353e6",
+      "parameters": [
+        {
+          "name": "value0",
+          "sourceToken": "{dynamic}",
+          "kind": "dynamic-data"
+        }
+      ],
+      "patterns": [
+        "slskd request failed: {value0}"
+      ],
+      "sourceTemplates": [
+        "slskd request failed: {dynamic}"
+      ],
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Soulseek/SlskdConnection.cs",
+          "line": 37,
+          "sourceLine": "return NzbDroneValidationFailure.ForMessage(property, $\"slskd request failed: {exception.Message}\", \"server.message.slskdRequestFailed\", new { detail = exception.Message });",
+          "sourceLineSha256": "60a3621aac3bd70bdb0cbc12792ec8d57a33448475f985aca838ed34cae36e2e",
+          "category": "validation-failure",
+          "surface": "Soulseek provider setup or download status"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "server.message.slskdunreachable",
+      "source": "Unable to reach slskd: {value0}",
+      "sourceFingerprint": "03bcc3aab295536fc4b8674ff9426948b0114ceb3b1161cc91ce8972919b6b80",
+      "parameters": [
+        {
+          "name": "value0",
+          "sourceToken": "{dynamic}",
+          "kind": "dynamic-data"
+        }
+      ],
+      "patterns": [
+        "Unable to reach slskd: {value0}"
+      ],
+      "sourceTemplates": [
+        "Unable to reach slskd: {dynamic}"
+      ],
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Soulseek/SlskdConnection.cs",
+          "line": 42,
+          "sourceLine": "return NzbDroneValidationFailure.ForMessage(nameof(BaseUrl), $\"Unable to reach slskd: {exception.Message}\", \"server.message.slskdUnreachable\", new { detail = exception.Message });",
+          "sourceLineSha256": "91db8f188ed28ab173b2ed27d92d968a21f330ee56d2d43cfd2d2647752d0c7a",
+          "category": "validation-failure",
+          "surface": "Soulseek provider setup or download status"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "server.message.slskdversionTooOld",
+      "source": "slskd {value0} is too old for download batches. Version 0.26.0 or newer is required.",
+      "sourceFingerprint": "dc6f29210fecca06188e4de246abff69c12100124bc0f8d61d2326f8b8264bd4",
+      "parameters": [
+        {
+          "name": "value0",
+          "sourceToken": "{dynamic}",
+          "kind": "dynamic-data"
+        }
+      ],
+      "patterns": [
+        "slskd {value0} is too old for download batches. Version 0.26.0 or newer is required."
+      ],
+      "sourceTemplates": [
+        "slskd {dynamic} is too old for download batches. Version 0.26.0 or newer is required."
+      ],
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Download/Clients/Slskd/SlskdDownloadClient.cs",
+          "line": 183,
+          "sourceLine": "failures.Add(NzbDroneValidationFailure.ForMessage(nameof(Settings.BaseUrl), $\"slskd {version} is too old for download batches. Version 0.26.0 or newer is required.\", \"server.message.slskdVersionTooOld\", new { version = version.ToString() }));",
+          "sourceLineSha256": "3075585a62a3dfcc496263aba0c6709e2860b1df71b328a13396e1973de66c03",
+          "category": "validation-failure",
+          "surface": "Soulseek provider setup or download status"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "server.message.slskdfolderMissing",
+      "source": "slskd finished, but '{value0}' does not exist. Check the Download Directory setting.",
+      "sourceFingerprint": "10d2b03cac3f2e03770fe1ea86797031887f7030cffd0fcde6b3f4545566b375",
+      "parameters": [
+        {
+          "name": "value0",
+          "sourceToken": "{dynamic}",
+          "kind": "dynamic-data"
+        }
+      ],
+      "patterns": [
+        "slskd finished, but '{value0}' does not exist. Check the Download Directory setting."
+      ],
+      "sourceTemplates": [
+        "slskd finished, but '{dynamic}' does not exist. Check the Download Directory setting."
+      ],
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Download/Clients/Slskd/SlskdDownloadClient.cs",
+          "line": 210,
+          "sourceLine": "message = $\"slskd finished, but '{folder}' does not exist. Check the Download Directory setting.\";",
+          "sourceLineSha256": "e711678f6394a0109a80b88fe6a57da673f18b5003e2569bf785fe15749db7bd",
+          "category": "operational-message",
+          "surface": "Soulseek provider setup or download status"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "server.message.slskdnoTransfers",
+      "source": "slskd reports no transfers for this download (removed in slskd?).",
+      "sourceFingerprint": "537b26daa59d47d3739bff4d027b53f8131e7f810c58c06043e171bbf3fa6c3c",
+      "parameters": [],
+      "patterns": [
+        "slskd reports no transfers for this download (removed in slskd?)."
+      ],
+      "sourceTemplates": [
+        "slskd reports no transfers for this download (removed in slskd?)."
+      ],
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Soulseek/SlskdTransferState.cs",
+          "line": 38,
+          "sourceLine": "return (DownloadItemStatus.Warning, \"slskd reports no transfers for this download (removed in slskd?).\");",
+          "sourceLineSha256": "08aab89401f77bcd689e86a365c44946da62431aae5dff1371f100c7922776b9",
+          "category": "operational-message",
+          "surface": "Soulseek provider setup or download status"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "server.message.slskdtransferFailed",
+      "source": "Transfer failed ({value0}).",
+      "sourceFingerprint": "8f5553cc1820f4764e5d616103fcb5716a7df35e93c4cf2a4e32a841e6c9ec26",
+      "parameters": [
+        {
+          "name": "value0",
+          "sourceToken": "{dynamic}",
+          "kind": "dynamic-data"
+        }
+      ],
+      "patterns": [
+        "Transfer failed ({value0})."
+      ],
+      "sourceTemplates": [
+        "Transfer failed ({dynamic})."
+      ],
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Soulseek/SlskdTransferState.cs",
+          "line": 45,
+          "sourceLine": "return (DownloadItemStatus.Failed, $\"Transfer failed ({reason}).\");",
+          "sourceLineSha256": "5dad2ad8447f95ca215e24bd0268d0ae1fab4af37d842eab964404c069d7e798",
+          "category": "operational-message",
+          "surface": "Soulseek provider setup or download status"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "server.message.slskdqueuePosition",
+      "source": "Queued at the peer (place {value0}).",
+      "sourceFingerprint": "ce66b989f13f86510c7ebcc0a9ed6cbb6c76a335538c1b72d2c55d1d43a4c045",
+      "parameters": [
+        {
+          "name": "value0",
+          "sourceToken": "{dynamic}",
+          "kind": "dynamic-data"
+        }
+      ],
+      "patterns": [
+        "Queued at the peer (place {value0})."
+      ],
+      "sourceTemplates": [
+        "Queued at the peer (place {dynamic})."
+      ],
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Soulseek/SlskdTransferState.cs",
+          "line": 59,
+          "sourceLine": "return (DownloadItemStatus.Queued, position >= 0 ? $\"Queued at the peer (place {position}).\" : null);",
+          "sourceLineSha256": "e89378f061007a59920c93a686686df1bd2c2ee733cd5bfb28054293c0f29956",
+          "category": "operational-message",
+          "surface": "Soulseek provider setup or download status"
+        }
+      ],
+      "protectedLiterals": []
     }
   ],
   "excluded": [
@@ -17988,15 +18306,15 @@
     }
   ],
   "counts": {
-    "originalTemplates": 618,
-    "sourceOccurrences": 877,
-    "translatableMessages": 618,
+    "originalTemplates": 630,
+    "sourceOccurrences": 889,
+    "translatableMessages": 630,
     "knownExistingCatalogKeys": 6,
-    "newCatalogKeys": 612,
-    "sourceCallsites": 876,
+    "newCatalogKeys": 624,
+    "sourceCallsites": 888,
     "excludedTemplates": 1,
-    "rawInputSourceOccurrences": 680,
-    "sourceBindings": 886
+    "rawInputSourceOccurrences": 692,
+    "sourceBindings": 898
   },
   "sourceBaseHead": "ece16c4bd953e4ae77d7473c8b01871bf1d8c8ff",
   "normalizations": [

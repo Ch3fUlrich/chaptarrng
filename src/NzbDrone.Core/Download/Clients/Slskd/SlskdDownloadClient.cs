@@ -15,6 +15,7 @@ using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.RemotePathMappings;
 using NzbDrone.Core.Soulseek;
+using NzbDrone.Core.Validation;
 
 namespace NzbDrone.Core.Download.Clients.Slskd
 {
@@ -179,26 +180,19 @@ namespace NzbDrone.Core.Download.Clients.Slskd
                 var state = _apiClient.GetApplicationAsync(Connection).GetAwaiter().GetResult();
                 if (Version.TryParse(state?.Version?.Current, out var version) && version < MinimumVersion)
                 {
-                    failures.Add(new ValidationFailure(nameof(Settings.BaseUrl), $"slskd {version} is too old, 0.26.0 or newer is required (download batches)."));
+                    failures.Add(NzbDroneValidationFailure.ForMessage(nameof(Settings.BaseUrl), $"slskd {version} is too old for download batches. Version 0.26.0 or newer is required.", "server.message.slskdVersionTooOld", new { version = version.ToString() }));
                 }
 
-                if (state?.Server == null)
-                {
-                    failures.Add(new ValidationFailure(nameof(Settings.BaseUrl), "Unable to read the slskd application state; is this a slskd instance?"));
-                }
-                else if (!state.Server.IsLoggedIn)
-                {
-                    failures.Add(new ValidationFailure(nameof(Settings.BaseUrl), $"slskd is reachable but not logged in to the Soulseek network (state: {state.Server.State})."));
-                }
+                failures.AddIfNotNull(SlskdConnection.ValidateServer(state));
             }
             catch (SlskdApiException ex)
             {
-                failures.Add(new ValidationFailure(ex.StatusCode == 401 || ex.StatusCode == 403 ? nameof(Settings.ApiKey) : nameof(Settings.BaseUrl), ex.Message));
+                failures.Add(SlskdConnection.ToValidationFailure(ex));
                 return;
             }
-            catch (HttpException ex)
+            catch (Exception ex) when (ex is HttpException or System.Net.Http.HttpRequestException or System.Net.WebException)
             {
-                failures.Add(new ValidationFailure(nameof(Settings.BaseUrl), $"Unable to reach slskd: {ex.Message}"));
+                failures.Add(SlskdConnection.Unreachable(ex));
                 return;
             }
 

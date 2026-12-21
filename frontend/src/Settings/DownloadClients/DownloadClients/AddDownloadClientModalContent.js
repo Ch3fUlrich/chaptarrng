@@ -26,11 +26,21 @@ class AddDownloadClientModalContent extends Component {
       schemaError,
       usenetDownloadClients,
       torrentDownloadClients,
+      soulseekDownloadClients,
       onDownloadClientSelect,
       onModalClose
     } = this.props;
 
-    const implementationNameCounts = [...usenetDownloadClients, ...torrentDownloadClients].reduce((counts, client) => {
+    const groups = [
+      { legend: translate('Usenet'), providers: usenetDownloadClients },
+      { legend: translate('Torrents'), providers: torrentDownloadClients }
+    ];
+
+    if (soulseekDownloadClients.length > 0) {
+      groups.push({ legend: translate('ui.protocol.soulseek'), providers: soulseekDownloadClients });
+    }
+
+    const implementationNameCounts = [...usenetDownloadClients, ...torrentDownloadClients, ...soulseekDownloadClients].reduce((counts, client) => {
       const key = (client.implementationName || '').toLowerCase();
       counts[key] = (counts[key] || 0) + 1;
       return counts;
@@ -77,41 +87,25 @@ class AddDownloadClientModalContent extends Component {
                   </div>
                 </Alert>
 
-                <FieldSet legend={translate('Usenet')}>
-                  <div className={styles.downloadClients}>
-                    {
-                      usenetDownloadClients.map((downloadClient) => {
-                        return (
-                          <AddDownloadClientItem
-                            key={downloadClient.implementation}
-                            implementation={downloadClient.implementation}
-                            {...downloadClient}
-                            implementationName={getDisplayName(downloadClient)}
-                            onDownloadClientSelect={onDownloadClientSelect}
-                          />
-                        );
-                      })
-                    }
-                  </div>
-                </FieldSet>
-
-                <FieldSet legend={translate('Torrents')}>
-                  <div className={styles.downloadClients}>
-                    {
-                      torrentDownloadClients.map((downloadClient) => {
-                        return (
-                          <AddDownloadClientItem
-                            key={downloadClient.implementation}
-                            implementation={downloadClient.implementation}
-                            {...downloadClient}
-                            implementationName={getDisplayName(downloadClient)}
-                            onDownloadClientSelect={onDownloadClientSelect}
-                          />
-                        );
-                      })
-                    }
-                  </div>
-                </FieldSet>
+                {
+                  groups.map(({ legend, providers }) => (
+                    <FieldSet key={legend} legend={legend}>
+                      <div className={styles.downloadClients}>
+                        {
+                          providers.map((downloadClient) => (
+                            <AddDownloadClientItem
+                              key={downloadClient.implementation}
+                              implementation={downloadClient.implementation}
+                              {...downloadClient}
+                              implementationName={getDisplayName(downloadClient)}
+                              onDownloadClientSelect={onDownloadClientSelect}
+                            />
+                          ))
+                        }
+                      </div>
+                    </FieldSet>
+                  ))
+                }
               </div>
           }
         </ModalBody>
@@ -133,6 +127,7 @@ AddDownloadClientModalContent.propTypes = {
   schemaError: PropTypes.object,
   usenetDownloadClients: PropTypes.arrayOf(PropTypes.object).isRequired,
   torrentDownloadClients: PropTypes.arrayOf(PropTypes.object).isRequired,
+  soulseekDownloadClients: PropTypes.arrayOf(PropTypes.object).isRequired,
   onDownloadClientSelect: PropTypes.func.isRequired,
   onModalClose: PropTypes.func.isRequired
 };
