@@ -55,6 +55,7 @@ namespace Chaptarr.Api.V1.Books
 	        IHandle<BookFileDeletedEvent>
 	    {
         private const int MaxBookshelfAuthorIds = 100;
+        private const int GeneralListChunkSize = 256;
 
         protected readonly IAuthorService _authorService;
         protected readonly IEditionService _editionService;
@@ -2070,13 +2071,23 @@ namespace Chaptarr.Api.V1.Books
             bool includeOverview,
             bool includeLinks)
         {
-            const int chunkSize = 256;
             var facadeContext = HttpContext?.GetReadarrFacadeContext();
-            // Keep only a count across chunks, not the resources or their entity graphs.
-            var missingIdentityCount = 0;
-            for (var start = 0; start < books.Count; start += chunkSize)
+            if (facadeContext?.IsBookshelfCompatibility == true && _bookshelfLegacyIdentityMapService != null)
             {
-                var count = Math.Min(chunkSize, books.Count - start);
+                // An explicit filter or page defines which counterparts participate in a legacy work.
+                foreach (var resource in MapToResource(books, includeAuthor, statistics, includeOverview, includeLinks))
+                {
+                    yield return resource;
+                }
+
+                yield break;
+            }
+
+            // Keep only the identity-gap count across chunks.
+            var missingIdentityCount = 0;
+            for (var start = 0; start < books.Count; start += GeneralListChunkSize)
+            {
+                var count = Math.Min(GeneralListChunkSize, books.Count - start);
                 var chunk = books.GetRange(start, count);
                 HydrateFilesForAvailability(chunk, statistics);
                 var resources = MapToResource(chunk, includeAuthor, statistics, includeOverview, includeLinks, warnFacadeIdentityGaps: false);
@@ -2104,16 +2115,12 @@ namespace Chaptarr.Api.V1.Books
         private IEnumerable<BookResource> StreamGeneralList(List<int> ids, bool includeAuthor,
             IReadOnlyDictionary<int, BookStatistics> statistics, bool includeOverview, bool includeLinks)
         {
-            const int chunkSize = 256;
             var facadeContext = HttpContext?.GetReadarrFacadeContext();
-            // Keep only a count across chunks, not the resources or their entity graphs.
             var missingIdentityCount = 0;
-            for (var start = 0; start < ids.Count; start += chunkSize)
+            foreach (var batch in GetGeneralListBatches(ids, facadeContext))
             {
-                // Keep entity locals out of the iterator state machine: none survive a yield
-                // or the start of the next repository load.
-                var resources = MapGeneralListChunk(ids.GetRange(start, Math.Min(chunkSize, ids.Count - start)),
-                    includeAuthor, statistics, includeOverview, includeLinks);
+                // Entity graphs are local to the mapping call, which completes before the yield.
+                var resources = MapGeneralListChunk(batch, includeAuthor, statistics, includeOverview, includeLinks);
                 if (facadeContext != null)
                 {
                     missingIdentityCount += resources.Count(resource => string.IsNullOrWhiteSpace(resource.ForeignBookId));
@@ -2128,10 +2135,48 @@ namespace Chaptarr.Api.V1.Books
             BookResourceMapper.WarnFacadeIdentityGaps(missingIdentityCount, facadeContext, "book response");
         }
 
+        private IEnumerable<List<int>> GetGeneralListBatches(List<int> ids, ReadarrFacadeContext facadeContext)
+        {
+            if (facadeContext?.IsBookshelfCompatibility != true || _bookshelfLegacyIdentityMapService == null)
+            {
+                for (var start = 0; start < ids.Count; start += GeneralListChunkSize)
+                {
+                    yield return ids.GetRange(start, Math.Min(GeneralListChunkSize, ids.Count - start));
+                }
+
+                yield break;
+            }
+
+            // Keep every format of a legacy work in the same mapping batch, in order of its
+            // first appearance. Unmapped native IDs may share a number with a legacy work.
+            var legacyIds = _bookshelfLegacyIdentityMapService.GetMappingsByTargetIds("Book", ids)
+                .GroupBy(mapping => mapping.TargetId)
+                .ToDictionary(group => group.Key, group => group.First().SourceId);
+            var works = ids.GroupBy(id => legacyIds.TryGetValue(id, out var legacyId) ? (true, legacyId) : (false, id));
+            var batch = new List<int>(GeneralListChunkSize);
+            foreach (var work in works)
+            {
+                if (batch.Count > 0 && batch.Count + work.Count() > GeneralListChunkSize)
+                {
+                    yield return batch;
+                    batch = new List<int>(GeneralListChunkSize);
+                }
+
+                batch.AddRange(work);
+            }
+
+            if (batch.Count > 0)
+            {
+                yield return batch;
+            }
+        }
+
         private List<BookResource> MapGeneralListChunk(List<int> ids, bool includeAuthor,
             IReadOnlyDictionary<int, BookStatistics> statistics, bool includeOverview, bool includeLinks)
         {
-            var books = _bookService.GetGeneralListChunk(ids);
+            var books = ids.Count <= GeneralListChunkSize
+                ? _bookService.GetGeneralListChunk(ids)
+                : ids.Chunk(GeneralListChunkSize).SelectMany(chunk => _bookService.GetGeneralListChunk(chunk.ToList())).ToList();
             var authors = _authorService.GetExistingAuthors(books.Select(b => b.AuthorId).Distinct()).ToDictionary(a => a.Id);
             var validBooks = new List<Book>(books.Count);
             foreach (var book in books)

@@ -1266,7 +1266,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1475,
+          "line": 1489,
           "sourceLine": "return BadRequest(\"Page size must be between 1 and 1000\");",
           "sourceLineSha256": "fda3f798b3239125c89796ce9820fcf7a294a995b4fe8719bf49bfe158c4f3b7",
           "category": "direct-api-result",
@@ -2054,7 +2054,7 @@
         },
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 170,
+          "line": 171,
           "sourceLine": ".WithMessage(\"At least one quality profile must be selected\");",
           "sourceLineSha256": "0475b812961acc3337420e803e5cbebb9193743f360a137a2af3ec2f14bff689",
           "category": "validation-message",
@@ -2240,7 +2240,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 460,
+          "line": 461,
           "sourceLine": "new ValidationFailure(\"ForeignEditionId\",",
           "sourceLineSha256": "52eafbf5434ed110e81cd0d829267c24dbcf77c791b30b5de2ce6753a173a9a1",
           "category": "validation-failure",
@@ -3639,7 +3639,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1691,
+          "line": 1705,
           "sourceLine": "return BadRequest(\"No media type is configured (audiobook/ebook). Configure at least one root folder + quality profile for this instance.\");",
           "sourceLineSha256": "af7f003aaf2576b377f5ccfaa5a3e5f266a1a477b2f9b90f8899b126208a6bb5",
           "category": "direct-api-result",
@@ -3685,7 +3685,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Books/Services/AuthorService.cs",
-          "line": 1155,
+          "line": 1162,
           "sourceLine": "new ValidationFailure(nameof(Author.SyncMonitoredAcrossFormats), \"Sync monitored across formats requires both audiobook and ebook root folders to be configured for this author.\")",
           "sourceLineSha256": "5285a88c4ed406e94ec0172438c963f29c7b1474ac2d6b5d9422e0cf6b18d67b",
           "category": "validation-failure",
@@ -7602,7 +7602,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 383,
+          "line": 384,
           "sourceLine": "new ValidationFailure(\"ForeignEditionId\", \"Invalid edition ID format. Expected 'provider:id' or '0'\")",
           "sourceLineSha256": "812dc17bff15527e30946b46eb9f379a2860078c289885c8742a5058fba338bd",
           "category": "validation-failure",
@@ -8365,7 +8365,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 311,
+          "line": 312,
           "sourceLine": "new ValidationFailure(\"ForeignIds\", \"foreignBookId and foreignAuthorId are required\")",
           "sourceLineSha256": "763595a6f2c2de0d4dd513b97b90a1899b9d1e774d9de3ba492ebe8d12cde113",
           "category": "validation-failure",
@@ -10643,7 +10643,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1540,
+          "line": 1554,
           "sourceLine": "return BadRequest($\"authorIds must contain between 1 and {MaxBookshelfAuthorIds} author IDs\");",
           "sourceLineSha256": "741bddd36af9722ec52ea7d4ea8b2d18803fe1d3fd5a933529a40a744d0658ad",
           "category": "direct-api-result",
@@ -10945,7 +10945,7 @@
         },
         {
           "file": "src/NzbDrone.Core/Books/Services/AuthorService.cs",
-          "line": 1005,
+          "line": 1012,
           "sourceLine": "failures.Add(new ValidationFailure(propertyName, \"Selected root folder is not configured. Add it in Settings → Media Management.\"));",
           "sourceLineSha256": "48ba1c5dc74062acef0edd5424675b70bc9b02f3b4071ff67ea33fa40f7fb995",
           "category": "validation-failure",
@@ -11016,7 +11016,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1717,
+          "line": 1731,
           "sourceLine": "return BadRequest(\"Cannot add book: missing upstream provider book/work ID (Hardcover/Goodreads/OpenLibrary/GoogleBooks).\");",
           "sourceLineSha256": "eb925b55d7c6a0d1ed15073aa52fc48f0d1383bcfeb62799c2966431cc574f37",
           "category": "direct-api-result",
@@ -11024,7 +11024,7 @@
         },
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1752,
+          "line": 1766,
           "sourceLine": "return BadRequest(\"Cannot add book: missing upstream provider book/work ID (Hardcover/Goodreads/OpenLibrary/GoogleBooks).\");",
           "sourceLineSha256": "eb925b55d7c6a0d1ed15073aa52fc48f0d1383bcfeb62799c2966431cc574f37",
           "category": "direct-api-result",
@@ -11032,7 +11032,7 @@
         },
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1818,
+          "line": 1832,
           "sourceLine": "return BadRequest(\"Cannot add book: missing upstream provider book/work ID (Hardcover/Goodreads/OpenLibrary/GoogleBooks).\");",
           "sourceLineSha256": "eb925b55d7c6a0d1ed15073aa52fc48f0d1383bcfeb62799c2966431cc574f37",
           "category": "direct-api-result",
@@ -12110,7 +12110,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Books/Services/BookService.cs",
-          "line": 388,
+          "line": 390,
           "sourceLine": "new ValidationFailure(\"Editions\", \"Cannot add book because metadata did not provide any editions for it.\")",
           "sourceLineSha256": "c85cb7ad0ffad8bb5a3fd579832ed8681e953fc402fe20cc24862381dd4e92e9",
           "category": "validation-failure",
@@ -13044,7 +13044,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 2754,
+          "line": 2900,
           "sourceLine": "return BadRequest(\"EditionId is required\");",
           "sourceLineSha256": "cb0d38e687b93edd458d5bbeed5b1db975752b921d97ccfd20041303a41f0b7a",
           "category": "direct-api-result",
@@ -13320,7 +13320,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 2015,
+          "line": 2029,
           "sourceLine": "new ValidationFailure(",
           "sourceLineSha256": "9a7b6bcc91b8133e7cc8bc770fd340ba9f08c6f7ea0a7df417d95247c98c50b1",
           "category": "validation-failure",
@@ -13500,7 +13500,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 403,
+          "line": 404,
           "sourceLine": "new ValidationFailure(\"ForeignBookId\", \"RanobeDB release IDs identify editions. Use an rn: work ID for foreignBookId.\")",
           "sourceLineSha256": "ba453dca9f9e8d178b263dff59c3827334a3f51a33bf069c8ba257500478dfea",
           "category": "validation-failure",
@@ -15382,7 +15382,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 393,
+          "line": 394,
           "sourceLine": "new ValidationFailure(\"ForeignEditionId\", $\"Invalid edition ID. Expected {ProviderIdValidator.ValidPrefixesDisplay} with an alphanumeric id.\")",
           "sourceLineSha256": "79429004190f556b347b77948829353dc25cc429f88dfbbbeade744227b48c81",
           "category": "validation-failure",
@@ -15969,7 +15969,7 @@
         },
         {
           "file": "src/NzbDrone.Core/Books/Services/AuthorService.cs",
-          "line": 1012,
+          "line": 1019,
           "sourceLine": "failures.Add(new ValidationFailure(propertyName, $\"Selected root folder is not configured for {expected}.\"));",
           "sourceLineSha256": "69dad0df103fa962450f78754663f82778793be358fe306672805fc1a4219e42",
           "category": "validation-failure",
@@ -16021,7 +16021,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1787,
+          "line": 1801,
           "sourceLine": "return BadRequest($\"Invalid mediaType parameter: '{requestedMediaType}'. Valid values are: audiobook, ebook\");",
           "sourceLineSha256": "a3b01c7b29542048ac87e21608a39c9547eaa0a45a01db4f4ee9608abbeb459c",
           "category": "direct-api-result",
@@ -16429,7 +16429,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1480,
+          "line": 1494,
           "sourceLine": "return BadRequest(\"Offset must be non-negative\");",
           "sourceLineSha256": "f62ab8c603fcffbb253b3685801ed755527fc2e7b30df1ffd6204576e5f5b711",
           "category": "direct-api-result",
@@ -16910,7 +16910,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 411,
+          "line": 412,
           "sourceLine": "new ValidationFailure(\"MediaType\", \"RanobeDB metadata is available for eBooks only.\")",
           "sourceLineSha256": "4e11b27c0b30363c751136dd860a54c318b0aa4aa19809153c36407c0c0ba635",
           "category": "validation-failure",
@@ -18334,7 +18334,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 2854,
+          "line": 3000,
           "sourceLine": "return UnprocessableEntity(new { reason = \"no_wanted_languages\", message = \"Configure wanted languages under Settings > Versions first\" });",
           "sourceLineSha256": "793fa08b8722aa036a8cf2019f96b4ac62745e2cb119393b80df34824e605d8a",
           "category": "api-message",
@@ -18357,7 +18357,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1142,
+          "line": 1156,
           "sourceLine": "return BadRequest(\"authorId is required\");",
           "sourceLineSha256": "57a1bb4baeb834bfde609d2c0259d491445562a6aa85149d0f4c07ee47feccc0",
           "category": "api-message",
