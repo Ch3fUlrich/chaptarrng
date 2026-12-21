@@ -130,6 +130,34 @@ regular API key or an administrator session.
 SeerrNG's standard request, search, status, and pending-import workflows use
 the restricted route set.
 
+## Ongoing series watches
+
+SeerrNG can check `GET /api/v1/series/watch/capabilities` before showing its
+Monitor Series action. ChaptarrNG returns `{ "version": 1,
+"futureBooks": true, "providers": ["hc", "gr"] }`. A watch is keyed by the
+exact provider ID and one media type, so `hc:123` and `gr:123`, or the ebook
+and audiobook watches for one series, remain independent.
+
+`GET /api/v1/series/watch?providerId=hc:123&mediaType=ebook` reads the
+current enabled state, watch ID, and extras setting. `PUT /api/v1/series/watch`
+accepts `enabled`, `includeExtras`, `rootFolder`,
+`qualityProfileId`, `metadataProfileId`, `searchForMissing`, `providerId`, and
+`mediaType`. Hardcover can watch primary members or include extras. Goodreads
+does not classify primary members, so its watches always include extras.
+
+Each watch uses ChaptarrNG's recurring import-list scheduler, twelve-hour
+minimum interval, and provider failure backoff. A sync only monitors books
+returned by that exact series and media format; it does not turn on an
+author-wide future-book policy. Stopping a watch disables its import list and
+keeps its ID and history. It does not remove files or unmonitor previously
+imported books. Provider membership is paginated, and incomplete results or
+missing author identities fail the sync instead of silently dropping books.
+
+The restricted SeerrNG key can read capabilities and watch state and can
+create, update, or disable a watch through the exact series-watch routes. Its
+watch queries and JSON body are validated; the key receives no import-list
+administration access.
+
 **Optional queue removal** is disabled by default. To let SeerrNG clean up
 requests or recover failed downloads, set
 `CHAPTARR__AUTH__ALLOWSEERRQUEUEREMOVAL=true` in ChaptarrNG and restart the
@@ -190,7 +218,11 @@ capability discovery, reads the split audiobook/ebook legacy-ID mappings with
 the restricted service key, resolves legacy BookshelfNG IDs for individual
 format-scoped book and book-file lookups, rejects that key for administrative
 and unrelated command routes, and runs the compiled SeerrNG adapter through
-an ebook add, pending-import poll, and cancellation. `SEERRNG_NODE_MODULES` must
+an ebook add, pending-import poll, cancellation, and series-watch capability,
+read, and disabled-update contract. Unit regressions cover exact format scope,
+Hardcover pagination and extras, Goodreads extra inclusion, idempotent
+upserts, persistence through disable, and restricted-key request validation.
+`SEERRNG_NODE_MODULES` must
 point to the installed dependency directory so the separate smoke container
 can resolve SeerrNG's runtime packages. Use `down -v` afterward to delete the
 named test volumes; do not point this harness at operator appdata.

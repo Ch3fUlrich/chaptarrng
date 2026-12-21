@@ -5302,6 +5302,14 @@
           "sourceLineSha256": "fe667e78be436cc288e51fa2fd6914dca9824eb949972d85875433cc31b2544a",
           "category": "validation-failure",
           "surface": "Validation result/message returned to client settings or API consumer"
+        },
+        {
+          "file": "src/NzbDrone.Core/ImportLists/SeriesWatch/SeriesWatchImportList.cs",
+          "line": 90,
+          "sourceLine": "failures.Add(NzbDroneValidationFailure.ForMessage(nameof(Settings.ProviderId), \"Could not get series data\", \"server.message.m4c93d9a5340f\"));",
+          "sourceLineSha256": "e560381afa4f6d9678326f2e5b6632ca3a13c7041782dd9f8c5abe1e4636cc99",
+          "category": "validation-failure",
+          "surface": "Validation result/message returned to client settings or API consumer"
         }
       ],
       "protectedLiterals": []
@@ -17989,14 +17997,14 @@
   ],
   "counts": {
     "originalTemplates": 618,
-    "sourceOccurrences": 877,
+    "sourceOccurrences": 878,
     "translatableMessages": 618,
     "knownExistingCatalogKeys": 6,
     "newCatalogKeys": 612,
-    "sourceCallsites": 876,
+    "sourceCallsites": 877,
     "excludedTemplates": 1,
     "rawInputSourceOccurrences": 680,
-    "sourceBindings": 886
+    "sourceBindings": 887
   },
   "sourceBaseHead": "ece16c4bd953e4ae77d7473c8b01871bf1d8c8ff",
   "normalizations": [
@@ -18306,6 +18314,17 @@
         "sha256": "1ae6f91ba731984b3186e43b8eda66d62387f924af86c02acc504e61c363e672"
       },
       "method": "Corrected the KeepHistory validation source copy to state its inclusive maximum. The value > 25000 predicate and existing validation callsite remain unchanged; the fingerprinted source ID and all twelve reviewed locale keys/values were replaced together."
+    },
+    {
+      "id": "20261221-series-watch-provider-validation",
+      "baseHead": "b3d7495d31ef227737b9b3397e69db6a113016b7",
+      "newMessages": 0,
+      "newSourceBindings": 1,
+      "newUniqueCallsites": 1,
+      "sourceIds": [
+        "server.message.m4c93d9a5340f"
+      ],
+      "method": "Reused the existing localized Goodreads series-test message for the SeerrNG series-watch provider test and recorded its source callsite without changing the message text or identifier."
     }
   ]
 }

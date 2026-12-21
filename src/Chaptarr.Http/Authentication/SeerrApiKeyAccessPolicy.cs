@@ -64,6 +64,7 @@ namespace Chaptarr.Http.Authentication
             if (string.Equals(method, "PUT", StringComparison.OrdinalIgnoreCase))
             {
                 return IsNumericItemPath(suffix, "/book") ||
+                       (IsExactPath(suffix, "/series/watch") && await IsSafeSeriesWatchRequestAsync(request)) ||
                        (IsSeriesNarratorPreferencePath(suffix) &&
                         await IsSafeSeriesNarratorPreferenceAsync(request));
             }
@@ -152,6 +153,15 @@ namespace Chaptarr.Http.Authentication
                 case "/book/paged":
                 case "/book/lookup":
                     return true;
+                case "/series/watch/capabilities":
+                    // The SeerrNG API client appends its selected mediaType to
+                    // every request. Accept that single bounded selector while
+                    // keeping unrelated query parameters out of this contract.
+                    return request.Query.Keys.All(key =>
+                               string.Equals(key, "mediaType", StringComparison.OrdinalIgnoreCase)) &&
+                           HasValidOptionalMediaType(request);
+                case "/series/watch":
+                    return IsSeriesWatchQueryAllowed(request);
                 case "/library/search":
                     return IsLibrarySearchQueryAllowed(request);
                 case "/series/narrators/matrix":
@@ -367,6 +377,135 @@ namespace Chaptarr.Http.Authentication
                     request.Body.Position = 0;
                 }
             }
+        }
+
+        private static bool IsSeriesWatchQueryAllowed(HttpRequest request)
+        {
+            if (request.Query.Keys.Count != 2 ||
+                request.Query.Keys.Any(key =>
+                    !string.Equals(key, "providerId", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(key, "mediaType", StringComparison.OrdinalIgnoreCase)))
+            {
+                return false;
+            }
+
+            var providerIds = request.Query["providerId"];
+            var mediaTypes = request.Query["mediaType"];
+            return providerIds.Count == 1 &&
+                   IsSeriesWatchProviderId(providerIds[0]) &&
+                   mediaTypes.Count == 1 &&
+                   IsSeriesWatchMediaType(mediaTypes[0]);
+        }
+
+        private static async Task<bool> IsSafeSeriesWatchRequestAsync(HttpRequest request)
+        {
+            if (request.ContentLength == null ||
+                request.ContentLength <= 0 ||
+                request.ContentLength > MaxCommandBodyBytes ||
+                request.ContentType == null ||
+                !request.ContentType.StartsWith("application/json", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            request.EnableBuffering();
+            try
+            {
+                using (var document = await JsonDocument.ParseAsync(
+                    request.Body,
+                    new JsonDocumentOptions { MaxDepth = 8 },
+                    request.HttpContext.RequestAborted))
+                {
+                    var root = document.RootElement;
+                    if (root.ValueKind != JsonValueKind.Object ||
+                        root.EnumerateObject().Count() != 8 ||
+                        root.EnumerateObject().Any(property =>
+                            !string.Equals(property.Name, "enabled", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(property.Name, "includeExtras", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(property.Name, "rootFolder", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(property.Name, "qualityProfileId", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(property.Name, "metadataProfileId", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(property.Name, "searchForMissing", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(property.Name, "providerId", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(property.Name, "mediaType", StringComparison.OrdinalIgnoreCase)) ||
+                        !TryGetUniquePropertyIgnoreCase(root, "enabled", out var enabled) ||
+                        (enabled.ValueKind != JsonValueKind.True && enabled.ValueKind != JsonValueKind.False) ||
+                        !TryGetUniquePropertyIgnoreCase(root, "includeExtras", out var includeExtras) ||
+                        (includeExtras.ValueKind != JsonValueKind.True && includeExtras.ValueKind != JsonValueKind.False) ||
+                        !TryGetUniquePropertyIgnoreCase(root, "searchForMissing", out var searchForMissing) ||
+                        (searchForMissing.ValueKind != JsonValueKind.True && searchForMissing.ValueKind != JsonValueKind.False) ||
+                        !TryGetUniquePropertyIgnoreCase(root, "rootFolder", out var rootFolder) ||
+                        rootFolder.ValueKind != JsonValueKind.String ||
+                        (enabled.GetBoolean() && (string.IsNullOrWhiteSpace(rootFolder.GetString()) || rootFolder.GetString().Length > 1024)) ||
+                        !TryGetUniquePropertyIgnoreCase(root, "qualityProfileId", out var qualityProfileId) ||
+                        qualityProfileId.ValueKind != JsonValueKind.Number ||
+                        !qualityProfileId.TryGetInt32(out var parsedQualityProfileId) ||
+                        parsedQualityProfileId < (enabled.GetBoolean() ? 1 : 0) ||
+                        !TryGetUniquePropertyIgnoreCase(root, "metadataProfileId", out var metadataProfileId) ||
+                        metadataProfileId.ValueKind != JsonValueKind.Number ||
+                        !metadataProfileId.TryGetInt32(out var parsedMetadataProfileId) ||
+                        parsedMetadataProfileId < (enabled.GetBoolean() ? 1 : 0) ||
+                        !TryGetUniquePropertyIgnoreCase(root, "providerId", out var providerId) ||
+                        providerId.ValueKind != JsonValueKind.String ||
+                        !IsSeriesWatchProviderId(providerId.GetString()) ||
+                        !TryGetUniquePropertyIgnoreCase(root, "mediaType", out var mediaType) ||
+                        mediaType.ValueKind != JsonValueKind.String ||
+                        !IsSeriesWatchMediaType(mediaType.GetString()) ||
+                        !HasOnlyOptionalMediaType(request, mediaType.GetString()))
+                    {
+                        return false;
+                    }
+
+                    return true;
+                }
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+            finally
+            {
+                if (request.Body.CanSeek)
+                {
+                    request.Body.Position = 0;
+                }
+            }
+        }
+
+        private static bool IsSeriesWatchProviderId(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return false;
+            }
+
+            var parts = value.Trim().Split(':');
+            return parts.Length == 2 &&
+                   (string.Equals(parts[0], "hc", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(parts[0], "gr", StringComparison.OrdinalIgnoreCase)) &&
+                   int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var id) &&
+                   id > 0;
+        }
+
+        private static bool IsSeriesWatchMediaType(string value)
+        {
+            return string.Equals(value, "ebook", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(value, "audiobook", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool HasOnlyOptionalMediaType(HttpRequest request, string expectedMediaType)
+        {
+            if (request.Query.Keys.Any(key =>
+                    !string.Equals(key, "mediaType", StringComparison.OrdinalIgnoreCase)))
+            {
+                return false;
+            }
+
+            var mediaTypes = request.Query["mediaType"];
+            return mediaTypes.Count == 0 ||
+                   (mediaTypes.Count == 1 &&
+                    IsSeriesWatchMediaType(mediaTypes[0]) &&
+                    string.Equals(mediaTypes[0], expectedMediaType, StringComparison.OrdinalIgnoreCase));
         }
 
         private static bool HasSinglePositiveIdQuery(HttpRequest request, string name)
