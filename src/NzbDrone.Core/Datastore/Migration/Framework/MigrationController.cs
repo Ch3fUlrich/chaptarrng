@@ -542,6 +542,7 @@ namespace NzbDrone.Core.Datastore.Migration.Framework
             if (migrationContext.MigrationType == MigrationType.Main)
             {
                 DatabaseLineageGuard.Validate(connectionString, databaseType);
+                HomelabMigrationHistory.Remap(connectionString, databaseType, _logger);
             }
 
             if (databaseType == DatabaseType.PostgreSQL)
