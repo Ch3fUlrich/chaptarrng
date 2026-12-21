@@ -635,44 +635,44 @@ class AuthorDetails extends Component {
                     />
                   </TabPanel>
 
-	                  <TabPanel>
-	                    {
-	                      (() => {
-	                        const rootFolderStatus = getAuthorMediaTypeRootFolderStatus(this.props, selectedMediaType);
-	                        if (!rootFolderStatus.hasRootFolder) {
-	                          return (
-	                            <Alert kind={kinds.WARNING}>
-	                              {translate('AuthorDetailsNoMediaTypeRootFolder', { mediaType: selectedMediaType })}
-	                            </Alert>
-	                          );
-	                        }
+                  <TabPanel>
+                    {
+                      (() => {
+                        const rootFolderStatus = getAuthorMediaTypeRootFolderStatus(this.props, selectedMediaType);
+                        if (!rootFolderStatus.hasRootFolder) {
+                          return (
+                            <Alert kind={kinds.WARNING}>
+                              {translate('AuthorDetailsNoMediaTypeRootFolder', { mediaType: selectedMediaType })}
+                            </Alert>
+                          );
+                        }
 
-	                        if (!(isPopulated && hasSeries)) {
-	                          return null;
-	                        }
+                        if (!(isPopulated && hasSeries)) {
+                          return null;
+                        }
 
-	                        return (
-	                          <div>
-	                            {
-	                              series.map((item) => {
-	                                return (
-	                                  <AuthorDetailsSeriesConnector
-	                                    key={item.id}
-	                                    seriesId={item.id}
+                        return (
+                          <div>
+                            {
+                              series.map((item) => {
+                                return (
+                                  <AuthorDetailsSeriesConnector
+                                    key={item.id}
+                                    seriesId={item.id}
                                     anchorId={`author-series-${item.id}`}
-	                                    authorId={id}
-	                                    isExpanded={expandedState[item.id]}
-	                                    onExpandPress={this.onExpandPress}
-	                                    selectedMediaType={selectedMediaType}
-	                                  />
-	                                );
-	                              })
-	                            }
-	                          </div>
-	                        );
-	                      })()
-	                    }
-	                  </TabPanel>
+                                    authorId={id}
+                                    isExpanded={expandedState[item.id]}
+                                    onExpandPress={this.onExpandPress}
+                                    selectedMediaType={selectedMediaType}
+                                  />
+                                );
+                              })
+                            }
+                          </div>
+                        );
+                      })()
+                    }
+                  </TabPanel>
 
                   <TabPanel>
                     <AuthorHistoryTable
