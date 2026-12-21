@@ -7,19 +7,28 @@ using NzbDrone.Core.Datastore.Migration.Framework;
 
 namespace NzbDrone.Core.Datastore.Migration
 {
-    [Migration(124)]
+    [Migration(132)]
     public class add_illustrated_ebook_qualities : NzbDroneMigrationBase
     {
         protected override void MainDbUpgrade()
         {
             Execute.WithConnection((connection, transaction) =>
             {
-                // Weight is supplied by the quality model, not stored in QualityDefinitions.
-                foreach (var definition in new[] { new { Quality = 5, Title = "CBZ" }, new { Quality = 6, Title = "CBR" }, new { Quality = 7, Title = "CB7" } })
+                // IDs and titles are frozen so previously stored quality references remain valid.
+                var definitions = new[] { new { Quality = 5, Title = "CBZ" }, new { Quality = 6, Title = "CBR" }, new { Quality = 7, Title = "CB7" } };
+                foreach (var definition in definitions)
                 {
                     if (connection.ExecuteScalar<int>(@"SELECT COUNT(*) FROM ""QualityDefinitions"" WHERE ""Quality"" = @Quality AND (""Title"" IS NULL OR ""Title"" <> @Title)", definition, transaction) != 0)
                     {
-                        throw new InvalidOperationException($"Quality id {definition.Quality} conflicts with migration 124.");
+                        throw new InvalidOperationException($"Quality id {definition.Quality} conflicts with migration 132.");
+                    }
+
+                    if (connection.ExecuteScalar<int>("""
+                        SELECT COUNT(*) FROM "QualityDefinitions"
+                        WHERE "Quality" <> @Quality AND LOWER("Title") = LOWER(@Title)
+                        """, definition, transaction) != 0)
+                    {
+                        throw new InvalidOperationException($"Quality title {definition.Title} conflicts with migration 132.");
                     }
 
                     connection.Execute(@"INSERT INTO ""QualityDefinitions"" (""Quality"", ""Title"", ""MinSize"", ""MaxSize"")
@@ -46,11 +55,11 @@ namespace NzbDrone.Core.Datastore.Migration
                     }
 
                     var changed = false;
-                    for (var id = 5; id <= 7; id++)
+                    foreach (var definition in definitions)
                     {
-                        if (!ContainsQuality(items, id))
+                        if (!ContainsQuality(items, definition.Quality))
                         {
-                            items.Add(new JsonObject { ["quality"] = id, ["allowed"] = false });
+                            items.Add(new JsonObject { ["quality"] = definition.Quality, ["allowed"] = false });
                             changed = true;
                         }
                     }
