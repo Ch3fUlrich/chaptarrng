@@ -13726,21 +13726,19 @@
         "tags": [
           "BookFile"
         ],
-        "summary": "Bounded names-only inventory. Type selects a comics/manga/magazines directory component, otherwise bundles are manga, PDFs magazines, other text containers comics; not catalog metadata.",
         "parameters": [
           {
             "name": "rootFolderPath",
             "in": "query",
-            "required": true,
             "schema": {
               "type": "string"
             },
-            "description": "Required registered root, canonicalized through symlink aliases; trailing separators accepted. Case follows the host OS."
+            "description": "Required registered root, canonicalized through symlink aliases; trailing separators accepted. Case follows the host OS.",
+            "required": true
           },
           {
             "name": "type",
             "in": "query",
-            "required": true,
             "schema": {
               "type": "string",
               "enum": [
@@ -13748,79 +13746,49 @@
                 "manga",
                 "magazines"
               ]
-            }
+            },
+            "required": true
           },
           {
             "name": "limit",
             "in": "query",
             "schema": {
               "type": "integer",
+              "format": "int32",
+              "default": 1000,
               "minimum": 1,
-              "maximum": 10000,
-              "default": 1000
+              "maximum": 10000
             }
           },
           {
             "name": "expectedIssues",
             "in": "query",
-            "description": "Repeat Series|Issue values. Missing issues are relative to the returned, possibly capped listing.",
             "schema": {
               "type": "array",
               "items": {
                 "type": "string"
               }
-            }
+            },
+            "description": "Repeat Series|Issue values. Missing issues are reported only when the inventory is complete."
           }
         ],
         "responses": {
           "200": {
-            "description": "Inventory (not metadata identification)",
+            "description": "OK",
             "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inventory"
+                }
+              },
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "entries": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "name": {
-                            "type": "string"
-                          },
-                          "type": {
-                            "type": "string"
-                          },
-                          "series": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "issue": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "limitation": {
-                            "type": "string",
-                            "nullable": true
-                          }
-                        }
-                      }
-                    },
-                    "missingIssues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "series": {
-                            "type": "string"
-                          },
-                          "issue": {
-                            "type": "string"
-                          }
-                        }
-                      }
-                    }
-                  }
+                  "$ref": "#/components/schemas/Inventory"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inventory"
                 }
               }
             }
@@ -13828,7 +13796,8 @@
           "400": {
             "description": "Invalid type or unregistered root"
           }
-        }
+        },
+        "summary": "Bounded names-only inventory. Type selects a comics/manga/magazines directory component, otherwise bundles are manga, PDFs magazines, other text containers comics; not catalog metadata."
       }
     }
   },
@@ -18288,6 +18257,32 @@
         ],
         "type": "string"
       },
+      "Entry": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "type": {
+            "type": "string",
+            "nullable": true
+          },
+          "series": {
+            "type": "string",
+            "nullable": true
+          },
+          "issue": {
+            "type": "string",
+            "nullable": true
+          },
+          "limitation": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "Field": {
         "type": "object",
         "properties": {
@@ -19468,6 +19463,26 @@
         },
         "additionalProperties": false
       },
+      "Inventory": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Entry"
+            },
+            "nullable": true
+          },
+          "missingIssues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IssueIdentity"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "IsoCountry": {
         "type": "object",
         "properties": {
@@ -19476,6 +19491,20 @@
             "nullable": true
           },
           "name": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "IssueIdentity": {
+        "type": "object",
+        "properties": {
+          "series": {
+            "type": "string",
+            "nullable": true
+          },
+          "issue": {
             "type": "string",
             "nullable": true
           }

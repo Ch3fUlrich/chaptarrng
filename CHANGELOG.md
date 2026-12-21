@@ -17,6 +17,8 @@ history grouped from conventional commits.
 
 #### Added
 
+- Manage CBZ, CBR, and CB7 files as ebooks. The book-file API can list comics, manga, and magazines under a registered root and compare a complete inventory with expected issue identifiers.
+
 - Apply the grab budget, a per-run search cap, a cool-down, and a retry limit to scheduled searches for missing books. Configure the limits in Indexer settings.
 
 - Set wanted languages and file formats for ebooks and audiobooks. Request versions for a title from the author’s Works tab or enable automatic version creation when monitoring all works.

@@ -33,7 +33,7 @@ extensionless bundles select manga, PDFs magazines, and other supported text con
 comics. This is a names-only convention, not inferred genre or catalog identification.
 Roots do not persist an illustrated type. The response contains `entries` and
 `missingIssues`; repeated `expectedIssues=Series|Issue` query values supply the expected
-set, compared with the returned entries (so capped listings can report unscanned issues).
+set, compared with the returned entries when the inventory is complete.
 `limit` defaults to 1000, accepts 1–10000, and the walk scans at most 10000 nodes.
 Entries are ordered before applying the response limit. Missing-issue inference is
 suppressed when the response limit, scan budget, or unreadable directories make the
@@ -52,8 +52,12 @@ Entries that cannot supply individual issue identity:
 Other dated/title-only PDFs remain inventory entries requiring canonical catalog
 metadata; no permissive filename pattern fabricates identities for them.
 
-Migration 124 uses frozen definitions, rejects conflicting reserved IDs, preserves
-custom settings, skips malformed/null JSON, and adds missing formats disabled.
+Migration 132, formerly fork migration 124, uses frozen definitions. Upstream
+v0.9.1081 leaves quality IDs 5–7 and titles CBZ, CBR, and CB7 free in both its
+registry and database seed. Existing definitions and references keep those IDs.
+The history remapper preserves the original application record. When migration
+132 runs, it rejects conflicting IDs or titles, preserves existing size settings,
+skips malformed or null JSON, and adds missing profile entries disabled.
 Its SQLite integration fixture covers grouped JSON, invalid quality values,
 non-ebook profiles, unchanged complete profiles and custom settings.
 Reserved-ID conflict tests cover IDs 5–7 and verify rollback of earlier inserts,
