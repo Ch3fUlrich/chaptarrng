@@ -22,7 +22,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
             var quality = subject.ParsedBookInfo.Quality.Quality;
 
             // Check if this is an ebook format
-            if (IsEbookFormat(quality))
+            if (QualityMediaTypeHelper.IsEbookQuality(quality))
             {
                 // Check if the author wants ebooks
                 if (!subject.Author.EbookQualityProfileId.HasValue)
@@ -50,14 +50,6 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
             }
 
             return Decision.Accept();
-        }
-
-        private bool IsEbookFormat(Quality quality)
-        {
-            return quality == Quality.PDF ||
-                   quality == Quality.MOBI ||
-                   quality == Quality.EPUB ||
-                   quality == Quality.AZW3;
         }
 
         private bool IsAudiobookFormat(Quality quality)

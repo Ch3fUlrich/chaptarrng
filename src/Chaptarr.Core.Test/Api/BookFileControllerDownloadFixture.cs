@@ -160,6 +160,27 @@ namespace Chaptarr.Core.Test.Api
             Assert.That(_subject.DownloadBookFile(11), Is.TypeOf<StatusCodeResult>());
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void should_forbid_a_file_under_a_dangling_or_looping_parent_link(bool loop)
+        {
+            var linkedDir = Path.Combine(_root, "linked");
+            var target = loop ? linkedDir : Path.Combine(_root, "missing-directory");
+
+            try
+            {
+                Directory.CreateSymbolicLink(linkedDir, target);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Assert.Ignore("Symbolic links are not available");
+            }
+
+            _filesProxy.Files[12] = new BookFile { Id = 12, Path = Path.Combine(linkedDir, "book.epub") };
+
+            Assert.That(_subject.DownloadBookFile(12), Is.TypeOf<StatusCodeResult>().With.Property("StatusCode").EqualTo(403));
+        }
+
         [Test]
         public void should_return_attachment_for_file_inside_root()
         {

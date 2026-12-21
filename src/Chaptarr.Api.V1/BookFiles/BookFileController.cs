@@ -316,7 +316,7 @@ namespace Chaptarr.Api.V1.BookFiles
                 return NotFound();
             }
 
-            if (!IsInsideRootFolder(fullPath))
+            if (!IsInsideRootFolder(fullPath, out var realFile))
             {
                 _logger.Warn("Refusing to serve book file {0}: path is outside every root folder", id);
                 return StatusCode((int)HttpStatusCode.Forbidden);
@@ -328,15 +328,7 @@ namespace Chaptarr.Api.V1.BookFiles
                 return NotFound();
             }
 
-            // Links anywhere in the path (file or parent directories) must not expose
-            // anything outside the library.
-            var rootPath = _rootFolderService.GetBestRootFolder(fullPath).Path;
-            var realRoot = ResolveRealPath(Path.GetFullPath(rootPath));
-            var realFile = ResolveRealPath(fullPath);
-
-            if (realRoot == null || realFile == null ||
-                !IsCanonicalDescendant(realFile, realRoot) ||
-                !new FileInfo(realFile).Exists)
+            if (!new FileInfo(realFile).Exists)
             {
                 _logger.Warn("Refusing to serve book file {0}: resolved path is outside its root folder", id);
                 return StatusCode((int)HttpStatusCode.Forbidden);
@@ -365,7 +357,7 @@ namespace Chaptarr.Api.V1.BookFiles
                     if (info.LinkTarget != null)
                     {
                         var target = info.ResolveLinkTarget(true);
-                        if (target == null)
+                        if (target == null || !Path.Exists(target.FullName))
                         {
                             return null;
                         }
@@ -382,9 +374,25 @@ namespace Chaptarr.Api.V1.BookFiles
             }
         }
 
-        private bool IsInsideRootFolder(string fullPath)
+        private bool IsInsideRootFolder(string fullPath, out string realFile)
         {
-            return _rootFolderService?.GetBestRootFolder(fullPath) != null;
+            realFile = null;
+            var root = _rootFolderService?.GetBestRootFolder(fullPath);
+            if (root == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                var realRoot = CanonicalPath(root.Path);
+                realFile = CanonicalPath(fullPath);
+                return IsCanonicalDescendant(realFile, realRoot);
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
         }
 
         [HttpGet]

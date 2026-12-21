@@ -54,6 +54,10 @@ namespace Chaptarr.Core.Test.DecisionEngine
 
         [TestCase("The Hitchhiker's Guide to the Galaxy 2005 1080p BluRay x264.mkv", "mkv")]
         [TestCase("Example Release.avi", "avi")]
+        [TestCase("Example.1080p.CBR.mkv", "mkv")]
+        [TestCase("Example CBR.mkv", "mkv")]
+        [TestCase("Example CBZ.avi", "avi")]
+        [TestCase("Example CB7.webm", "webm")]
         [TestCase("Example Release.webm", "webm")]
         [TestCase("10.HTML_and_CSS_overview", "html")]
         public void should_reject_known_unsupported_title_file_extensions_when_indexer_file_type_is_missing(string title, string fileType)
@@ -81,6 +85,9 @@ namespace Chaptarr.Core.Test.DecisionEngine
         [TestCase("Brandon Sanderson - Mistborn (mp3) [includes_readme.txt]")]
         [TestCase("Sanderson [readme.txt sample] audiobook.mp3")]
         [TestCase("Author - Book.epub [cover.jpg readme.txt]")]
+        [TestCase("Author - Book.cbr [cover.jpg readme.txt]")]
+        [TestCase("Example [readme.txt sample] Book.cbz")]
+        [TestCase("Example [readme.txt sample] Book.cb7-xpost")]
         public void should_not_reject_title_sidecar_extensions_when_supported_payload_extension_is_present(string title)
         {
             var remoteBook = BuildRemoteBook(null, title);
@@ -154,10 +161,12 @@ namespace Chaptarr.Core.Test.DecisionEngine
             Assert.That(decision.Reason, Is.EqualTo("File type epub is not compatible with audiobook request"));
         }
 
-        [Test]
-        public void should_reject_audio_file_type_for_ebook_request()
+        [TestCase("m4b", "m4b")]
+        [TestCase("mp3 cbr", "mp3")]
+        [TestCase("FLAC CBR", "flac")]
+        public void should_reject_audio_file_type_for_ebook_request(string fileType, string expectedAudio)
         {
-            var remoteBook = BuildRemoteBook("m4b");
+            var remoteBook = BuildRemoteBook(fileType);
             var criteria = BuildCriteria(BookMediaType.Ebook);
 
             var decision = CreateSubject().IsSatisfiedBy(remoteBook, criteria);
@@ -165,7 +174,7 @@ namespace Chaptarr.Core.Test.DecisionEngine
             Assert.That(decision.Accepted, Is.False);
             Assert.That(decision.CanBypass, Is.False);
             Assert.That(decision.Category, Is.EqualTo("Format"));
-            Assert.That(decision.Reason, Is.EqualTo("File type m4b is not compatible with ebook request"));
+            Assert.That(decision.Reason, Is.EqualTo($"File type {expectedAudio} is not compatible with ebook request"));
         }
 
         [Test]

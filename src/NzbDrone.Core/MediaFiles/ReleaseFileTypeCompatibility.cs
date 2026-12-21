@@ -78,19 +78,15 @@ namespace NzbDrone.Core.MediaFiles
                 return false;
             }
 
-            var tokens = ReleaseTitleExtensionRegex
-                .Matches(releaseTitle)
-                .Cast<Match>()
-                .Select(match => match.Groups["extension"].Value)
-                .Select(extension => extension.ToLowerInvariant())
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            var extensions = ReleaseTitleExtensionRegex.Matches(releaseTitle)
+                .Select(match => (Token: match.Groups["extension"].Value.ToLowerInvariant(), End: match.Index + match.Length));
 
-            tokens.AddRange(Tokenize(releaseTitle)
-                .Where(token => SupportedFileTypeTokens.Contains(token))
-                .Select(token => token.ToLowerInvariant()));
-
-            tokens = tokens
+            // A dotted CBR marker before another extension can describe audio bitrate.
+            var tokens = extensions
+                .Where(extension => !IsComicArchiveToken(extension.Token) ||
+                    extension.End == releaseTitle.Length || releaseTitle[extension.End] != '.')
+                .Select(extension => extension.Token)
+                .Concat(Tokenize(releaseTitle).Where(token => SupportedFileTypeTokens.Contains(token) && !IsComicArchiveToken(token)))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
@@ -127,7 +123,9 @@ namespace NzbDrone.Core.MediaFiles
             }
 
             var supportedAudioTokens = tokens.Where(SupportedAudioFileTypeTokens.Contains).ToList();
-            var supportedTextTokens = tokens.Where(SupportedTextFileTypeTokens.Contains).ToList();
+            // Structured CBR metadata alongside an audio format describes its bitrate.
+            var supportedTextTokens = tokens.Where(token => SupportedTextFileTypeTokens.Contains(token) &&
+                (token != "cbr" || supportedAudioTokens.Count == 0)).ToList();
 
             if (!supportedAudioTokens.Any() && !supportedTextTokens.Any())
             {
@@ -148,6 +146,8 @@ namespace NzbDrone.Core.MediaFiles
 
             return false;
         }
+
+        private static bool IsComicArchiveToken(string token) => token is "cbz" or "cbr" or "cb7";
 
         private static IEnumerable<string> Tokenize(string fileType)
         {
