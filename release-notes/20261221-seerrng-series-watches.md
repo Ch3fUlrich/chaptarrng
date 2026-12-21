@@ -5,4 +5,4 @@ area: integration
 action: none
 breaking: false
 ---
-SeerrNG can now monitor a Hardcover or Goodreads series for future books using independent ebook or audiobook watches. ChaptarrNG stores watches as recurring import lists, applies normal provider backoff, filters Hardcover extras when requested, and always includes Goodreads extras because Goodreads does not label primary members. Stopping a watch leaves existing files and monitoring choices intact.
+SeerrNG can now create and stop recurring Hardcover and Goodreads series watches, independently for ebooks and audiobooks. ChaptarrNG checks each list every 12 hours, applies provider backoff, filters Hardcover extras when requested, and keeps existing files and monitoring settings when a watch is stopped.
