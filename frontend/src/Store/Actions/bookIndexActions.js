@@ -128,7 +128,7 @@ export const defaultState = {
     },
     {
       name: 'availability',
-      label: () => translate('Availability'),
+      label: () => translate('ui.book.availability.availability'),
       isSortable: true,
       isVisible: false
     },
@@ -140,7 +140,7 @@ export const defaultState = {
     },
     {
       name: 'languages',
-      label: () => translate('Languages'),
+      label: () => translate('ui.book.availability.languages'),
       isSortable: false,
       isVisible: false
     },
@@ -341,13 +341,13 @@ export const defaultState = {
     },
     {
       name: 'canRead',
-      label: () => translate('CanRead'),
+      label: () => translate('ui.book.availability.canRead'),
       type: filterBuilderTypes.EXACT,
       valueType: filterBuilderValueTypes.BOOL
     },
     {
       name: 'canListen',
-      label: () => translate('CanListen'),
+      label: () => translate('ui.book.availability.canListen'),
       type: filterBuilderTypes.EXACT,
       valueType: filterBuilderValueTypes.BOOL
     },
@@ -367,7 +367,7 @@ export const defaultState = {
     },
     {
       name: 'languages',
-      label: () => translate('Languages'),
+      label: () => translate('ui.book.availability.languages'),
       type: filterBuilderTypes.ARRAY,
       optionsSelector: function(items) {
         const values = new Set();

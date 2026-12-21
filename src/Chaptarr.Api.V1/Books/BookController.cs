@@ -2012,31 +2012,34 @@ namespace Chaptarr.Api.V1.Books
 	                : author.EbookQualityProfileId.HasValue && !string.IsNullOrWhiteSpace(author.EbookRootFolderPath);
 	        }
 
-        // The lean index path leaves BookFiles empty; load them for books that have files in one
-        // batched query so BookResource.Availability reflects the real files (no per-row loads).
+        // The lean index uses file counts for filtering. Load file metadata only
+        // for the returned native rows, in a batch rather than through lazy reads.
         private void HydrateFilesForAvailability(List<Book> books, IReadOnlyDictionary<int, BookStatistics> statsByBookId)
         {
-            var idsWithFiles = books
-                // Books missing from the (possibly stale) statistics are hydrated too, so Availability is never left unknown.
-                .Where(b => !statsByBookId.TryGetValue(b.Id, out var stats) || stats.BookFileCount > 0)
-                .Select(b => b.Id)
-                .ToList();
-
-            if (idsWithFiles.Count == 0)
+            if (HttpContext?.GetReadarrFacadeContext()?.IsBookshelfCompatibility == true)
             {
                 return;
             }
 
-            var filesByBookId = (_mediaFileService.GetFilesByBooks(idsWithFiles) ?? new List<BookFile>())
-                .Where(f => f.Edition?.BookId > 0)
-                .GroupBy(f => f.Edition.BookId)
-                .ToDictionary(g => g.Key, g => g.ToList());
+            var idsToLoad = books
+                .Where(book => !statsByBookId.TryGetValue(book.Id, out var stats) || stats.BookFileCount > 0)
+                .Select(book => book.Id)
+                .ToList();
+
+            var filesByBookId = (idsToLoad.Count == 0 ? new List<BookFile>() : _mediaFileService.GetFilesByBooks(idsToLoad))
+                .Where(file => file.Edition?.BookId > 0)
+                .GroupBy(file => file.Edition.BookId)
+                .ToDictionary(group => group.Key, group => group.ToList());
 
             foreach (var book in books)
             {
                 if (filesByBookId.TryGetValue(book.Id, out var files))
                 {
                     book.BookFiles = files;
+                }
+                else if (book.LazyBookFiles?.IsLoaded != true)
+                {
+                    book.BookFiles = new List<BookFile>();
                 }
             }
         }
@@ -2709,9 +2712,16 @@ namespace Chaptarr.Api.V1.Books
         }
 
         [HttpPost("{id}/editions/wanted")]
+        [ProducesResponseType(typeof(BookResource), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(WantedVersionRejectionResource), StatusCodes.Status422UnprocessableEntity)]
         public ActionResult<BookResource> AddWantedEdition(int id, [FromBody] AddWantedEditionRequest request, string mediaType = null)
         {
-            if (request == null || (request.EditionId <= 0 && string.IsNullOrWhiteSpace(request.Language) && string.IsNullOrWhiteSpace(request.Isbn) && string.IsNullOrWhiteSpace(request.Asin)))
+            if (request == null)
+            {
+                return BadRequest("EditionId is required");
+            }
+
+            if (request.EditionId <= 0 && string.IsNullOrWhiteSpace(request.Language) && string.IsNullOrWhiteSpace(request.Isbn) && string.IsNullOrWhiteSpace(request.Asin))
             {
                 return BadRequest("EditionId, Language, Isbn or Asin is required");
             }
@@ -2754,7 +2764,12 @@ namespace Chaptarr.Api.V1.Books
                 var result = _bookService.AddWantedEdition(book.Id, selection);
                 EnsureBookCover(result.Book.Id, "wantedEdition");
 
-                if (request.SearchForNewBook && result.Created)
+                // Edition-only callers can explicitly retry a search for a previously wanted narration.
+                var editionOnly = !selection.MediaType.HasValue &&
+                                  string.IsNullOrWhiteSpace(selection.Language) &&
+                                  string.IsNullOrWhiteSpace(selection.Isbn) &&
+                                  string.IsNullOrWhiteSpace(selection.Asin);
+                if (request.SearchForNewBook && (result.Created || editionOnly))
                 {
                     _commandQueueManager.Push(new BookSearchCommand(new List<int> { result.Book.Id }));
                 }
@@ -2770,13 +2785,13 @@ namespace Chaptarr.Api.V1.Books
             catch (WantedVersionNotFoundException ex)
             {
                 // Structured body so a caller (the acquire bridge) can log WHY there is no such version.
-                return UnprocessableEntity(new
+                return UnprocessableEntity(new WantedVersionRejectionResource
                 {
-                    reason = ex.Reason,
-                    message = ex.Message,
-                    bookId = ex.BookId ?? id,
-                    mediaType = ex.MediaType,
-                    language = ex.Language
+                    Reason = ex.Reason,
+                    Message = ex.Message,
+                    BookId = ex.BookId ?? id,
+                    MediaType = ex.MediaType,
+                    Language = ex.Language
                 });
             }
             catch (ArgumentException ex)

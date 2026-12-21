@@ -167,6 +167,45 @@ namespace Chaptarr.Core.Test.Download
             });
         }
 
+        [TestCase(0, false, GrabBudgetStopReason.None)]
+        [TestCase(1, false, GrabBudgetStopReason.MaxPerDayReached)]
+        [TestCase(0, true, GrabBudgetStopReason.IndexerCooldown)]
+        public async Task pushed_release_dry_run_records_the_result_without_downloading(
+            int previousGrabs, bool indexerBlocked, GrabBudgetStopReason stopReason)
+        {
+            var repo = InMemoryGrabBudgetLogRepository.Create();
+            if (previousGrabs != 0)
+            {
+                repo.Store.Add(new GrabBudgetLog { Id = 1, GrabbedAt = Now.AddHours(-2) });
+            }
+
+            var batchRepo = InMemoryGrabBudgetBatchRepository.Create();
+            var config = GrabBudgetConfigProxy.Create(enabled: true, maxPerDay: 1, dryRun: true);
+            var indexerStatus = FakeIndexerStatusService.Create(indexerBlocked ? new[] { 5 } : Array.Empty<int>());
+            var subject = BuildSubject(repo, config, Now, out var downloads, out _, batchRepo: batchRepo,
+                indexerStatusService: (IIndexerStatusService)(object)indexerStatus);
+            var decision = BuildDecisions(1, BookMediaType.Audiobook, Quality.MP3, startId: 9000, indexerId: 5).Single();
+
+            var result = await subject.ProcessDecision(decision, null);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result, Is.EqualTo(ProcessedDecisionResult.Skipped));
+                Assert.That(downloads.Downloaded, Is.Empty);
+                Assert.That(repo.Store, Has.Count.EqualTo(previousGrabs));
+                Assert.That(batchRepo.Store, Has.Count.EqualTo(1));
+            });
+            var batch = batchRepo.Store.Single();
+            var allowed = stopReason == GrabBudgetStopReason.None;
+            Assert.Multiple(() =>
+            {
+                Assert.That(batch.Grabbed, Is.EqualTo(allowed ? 1 : 0));
+                Assert.That(batch.Skipped, Is.EqualTo(allowed ? 0 : 1));
+                Assert.That(batch.StopReason, Is.EqualTo(stopReason));
+                Assert.That(batch.Details, Does.Contain(allowed ? "[would grab]" : $"[skipped: {stopReason}]"));
+            });
+        }
+
         [Test]
         public void rolling_window_ignores_rows_older_than_24h()
         {
@@ -604,8 +643,9 @@ namespace Chaptarr.Core.Test.Download
                 effectiveDownloads,
                 new IdentityPrioritizer(),
                 new NoopPendingReleaseService(),
-                LogManager.GetLogger("GrabBudgetFixture"),
                 config,
+                legacyIdentityMapService: null,
+                LogManager.GetLogger("GrabBudgetFixture"),
                 budget,
                 queue,
                 indexerStatusService);
@@ -636,7 +676,7 @@ namespace Chaptarr.Core.Test.Download
             DownloadProtocol protocol = DownloadProtocol.Torrent,
             int indexerId = 1)
         {
-            var author = new Author { Id = 38, Name = "Joe Abercrombie" };
+            var author = new Author { Id = 38, Name = "Oren Veld" };
             return new DownloadDecision(new RemoteBook
             {
                 Author = author,
@@ -770,6 +810,8 @@ namespace Chaptarr.Core.Test.Download
 
         private sealed class GatedDownloadService : IDownloadService
         {
+            public Task AdoptExistingTorrent(RemoteBook remoteBook, int? downloadClientId) => throw new NotSupportedException();
+
             private int _calls;
 
             public TaskCompletionSource<bool> FirstCallStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -788,6 +830,8 @@ namespace Chaptarr.Core.Test.Download
 
         private sealed class RecordingDownloadService : IDownloadService
         {
+            public Task AdoptExistingTorrent(RemoteBook remoteBook, int? downloadClientId) => throw new NotSupportedException();
+
             public List<RemoteBook> Downloaded { get; } = new();
 
             public Task DownloadReport(RemoteBook remoteBook, int? downloadClientId)
@@ -799,6 +843,8 @@ namespace Chaptarr.Core.Test.Download
 
         private sealed class FailingDownloadService : IDownloadService
         {
+            public Task AdoptExistingTorrent(RemoteBook remoteBook, int? downloadClientId) => throw new NotSupportedException();
+
             private readonly int _failCount;
             private int _attempts;
 
@@ -821,6 +867,8 @@ namespace Chaptarr.Core.Test.Download
 
         private sealed class SequenceDownloadService : IDownloadService
         {
+            public Task AdoptExistingTorrent(RemoteBook remoteBook, int? downloadClientId) => throw new NotSupportedException();
+
             private readonly bool[] _failSequence;
             private int _callIndex;
 
@@ -901,6 +949,7 @@ namespace Chaptarr.Core.Test.Download
             {
                 switch (targetMethod?.Name)
                 {
+                    case "get_BookshelfMatchCompatibility": return false;
                     case "get_GrabBudgetEnabled": return GrabBudgetEnabled;
                     case "set_GrabBudgetEnabled": GrabBudgetEnabled = (bool)args[0]; return null;
                     case "get_GrabBudgetMaxPerRun": return GrabBudgetMaxPerRun;

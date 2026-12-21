@@ -286,7 +286,7 @@ namespace Chaptarr.Api.V1.Books
                 MediaType = mediaType,
                 HasFiles = hasFiles,
                 IsOmnibus = model.IsOmnibus,
-                Availability = ToAvailabilityResource(model)
+                Availability = legacy ? null : ToAvailabilityResource(model)
             };
 
             if (legacy)

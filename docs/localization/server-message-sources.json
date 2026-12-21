@@ -1266,7 +1266,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1436,
+          "line": 1438,
           "sourceLine": "return BadRequest(\"Page size must be between 1 and 1000\");",
           "sourceLineSha256": "fda3f798b3239125c89796ce9820fcf7a294a995b4fe8719bf49bfe158c4f3b7",
           "category": "direct-api-result",
@@ -3286,7 +3286,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Indexers/ReleaseController.cs",
-          "line": 91,
+          "line": 99,
           "sourceLine": "\"Couldn't find requested release in cache, try searching again\",",
           "sourceLineSha256": "fb67e17d5518760ab9fcc982fe0cea74b41bf5979700f043d0da6167233ac996",
           "category": "api-error",
@@ -3639,7 +3639,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1650,
+          "line": 1654,
           "sourceLine": "return BadRequest(\"No media type is configured (audiobook/ebook). Configure at least one root folder + quality profile for this instance.\");",
           "sourceLineSha256": "af7f003aaf2576b377f5ccfaa5a3e5f266a1a477b2f9b90f8899b126208a6bb5",
           "category": "direct-api-result",
@@ -5127,7 +5127,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Indexers/ReleaseController.cs",
-          "line": 310,
+          "line": 325,
           "sourceLine": "\"A bookId, authorId, or seriesId is required for interactive search\",",
           "sourceLineSha256": "b4df88d8d3a9c7188bbb91abdc0d6fc4337b019132fc7001495f7eb29da84b91",
           "category": "api-error",
@@ -5669,15 +5669,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Indexers/ReleaseController.cs",
-          "line": 124,
-          "sourceLine": "\"Unable to parse books in the release\",",
-          "sourceLineSha256": "6d4945dd06f41b7fa41253bee6db70c91f5073d57a4947dbcf4b27c0d2691dda",
-          "category": "api-error",
-          "surface": "Release search/grab API error; releaseActions stores the raw response and InteractiveSearchRow/InteractiveSearch use the existing translateServerMessage presenter."
-        },
-        {
-          "file": "src/Chaptarr.Api.V1/Indexers/ReleaseController.cs",
-          "line": 164,
+          "line": 132,
           "sourceLine": "\"Unable to parse books in the release\",",
           "sourceLineSha256": "6d4945dd06f41b7fa41253bee6db70c91f5073d57a4947dbcf4b27c0d2691dda",
           "category": "api-error",
@@ -5686,6 +5678,14 @@
         {
           "file": "src/Chaptarr.Api.V1/Indexers/ReleaseController.cs",
           "line": 172,
+          "sourceLine": "\"Unable to parse books in the release\",",
+          "sourceLineSha256": "6d4945dd06f41b7fa41253bee6db70c91f5073d57a4947dbcf4b27c0d2691dda",
+          "category": "api-error",
+          "surface": "Release search/grab API error; releaseActions stores the raw response and InteractiveSearchRow/InteractiveSearch use the existing translateServerMessage presenter."
+        },
+        {
+          "file": "src/Chaptarr.Api.V1/Indexers/ReleaseController.cs",
+          "line": 180,
           "sourceLine": "\"Unable to parse books in the release\",",
           "sourceLineSha256": "6d4945dd06f41b7fa41253bee6db70c91f5073d57a4947dbcf4b27c0d2691dda",
           "category": "api-error",
@@ -6515,7 +6515,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Indexers/ReleaseController.cs",
-          "line": 217,
+          "line": 232,
           "sourceLine": "throw NzbDroneClientException.WithMessageId(",
           "sourceLineSha256": "0fdf3584000adb8a8dbd1ab59134870700bc86ccce06c5ab32d7be1118e0a03a",
           "category": "release-grab-error",
@@ -6523,7 +6523,7 @@
         },
         {
           "file": "src/Chaptarr.Api.V1/Indexers/ReleaseController.cs",
-          "line": 220,
+          "line": 235,
           "sourceLine": "\"server.message.m6026247dc0f2\",",
           "sourceLineSha256": "da26b6d64b011bc357b4806efbef089974690a34c9e1c0a0d2c83d43d2e11a4f",
           "category": "release-grab-error",
@@ -10643,7 +10643,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1500,
+          "line": 1503,
           "sourceLine": "return BadRequest($\"authorIds must contain between 1 and {MaxBookshelfAuthorIds} author IDs\");",
           "sourceLineSha256": "741bddd36af9722ec52ea7d4ea8b2d18803fe1d3fd5a933529a40a744d0658ad",
           "category": "direct-api-result",
@@ -11016,7 +11016,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1676,
+          "line": 1680,
           "sourceLine": "return BadRequest(\"Cannot add book: missing upstream provider book/work ID (Hardcover/Goodreads/OpenLibrary/GoogleBooks).\");",
           "sourceLineSha256": "eb925b55d7c6a0d1ed15073aa52fc48f0d1383bcfeb62799c2966431cc574f37",
           "category": "direct-api-result",
@@ -11024,7 +11024,7 @@
         },
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1711,
+          "line": 1715,
           "sourceLine": "return BadRequest(\"Cannot add book: missing upstream provider book/work ID (Hardcover/Goodreads/OpenLibrary/GoogleBooks).\");",
           "sourceLineSha256": "eb925b55d7c6a0d1ed15073aa52fc48f0d1383bcfeb62799c2966431cc574f37",
           "category": "direct-api-result",
@@ -11032,7 +11032,7 @@
         },
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1777,
+          "line": 1781,
           "sourceLine": "return BadRequest(\"Cannot add book: missing upstream provider book/work ID (Hardcover/Goodreads/OpenLibrary/GoogleBooks).\");",
           "sourceLineSha256": "eb925b55d7c6a0d1ed15073aa52fc48f0d1383bcfeb62799c2966431cc574f37",
           "category": "direct-api-result",
@@ -12110,7 +12110,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Books/Services/BookService.cs",
-          "line": 386,
+          "line": 388,
           "sourceLine": "new ValidationFailure(\"Editions\", \"Cannot add book because metadata did not provide any editions for it.\")",
           "sourceLineSha256": "c85cb7ad0ffad8bb5a3fd579832ed8681e953fc402fe20cc24862381dd4e92e9",
           "category": "validation-failure",
@@ -12887,7 +12887,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Indexers/ReleaseController.cs",
-          "line": 262,
+          "line": 277,
           "sourceLine": "\"An authorId is required when searching for a series pack\",",
           "sourceLineSha256": "093235e0c416d138edee6f183b8c28051f1d0f6a30d4b3ab0190b7309c7cf546",
           "category": "api-error",
@@ -12895,7 +12895,7 @@
         },
         {
           "file": "src/Chaptarr.Api.V1/Indexers/ReleaseController.cs",
-          "line": 296,
+          "line": 311,
           "sourceLine": "\"An authorId is required when searching for a series pack\",",
           "sourceLineSha256": "093235e0c416d138edee6f183b8c28051f1d0f6a30d4b3ab0190b7309c7cf546",
           "category": "api-error",
@@ -13044,7 +13044,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 2683,
+          "line": 2721,
           "sourceLine": "return BadRequest(\"EditionId is required\");",
           "sourceLineSha256": "cb0d38e687b93edd458d5bbeed5b1db975752b921d97ccfd20041303a41f0b7a",
           "category": "direct-api-result",
@@ -13320,7 +13320,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1974,
+          "line": 1978,
           "sourceLine": "new ValidationFailure(",
           "sourceLineSha256": "9a7b6bcc91b8133e7cc8bc770fd340ba9f08c6f7ea0a7df417d95247c98c50b1",
           "category": "validation-failure",
@@ -13672,7 +13672,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Indexers/ReleaseController.cs",
-          "line": 226,
+          "line": 241,
           "sourceLine": "throw new NzbDroneClientException(HttpStatusCode.Conflict, $\"Getting release from indexer failed: {ex.Message}\");",
           "sourceLineSha256": "2c5850ea517242364ee3faf365cd77ea8bd7540e8f5e2e33b3c2807153608165",
           "category": "release-grab-error",
@@ -14810,7 +14810,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Indexers/ReleaseController.cs",
-          "line": 108,
+          "line": 116,
           "sourceLine": "\"Unable to find the requested book\",",
           "sourceLineSha256": "8d7fc0287719270565361a805a4cb3fe7b4aeed5b6def16ba8492702047dc974",
           "category": "api-error",
@@ -14818,7 +14818,7 @@
         },
         {
           "file": "src/Chaptarr.Api.V1/Indexers/ReleaseController.cs",
-          "line": 150,
+          "line": 158,
           "sourceLine": "\"Unable to find the requested book\",",
           "sourceLineSha256": "8d7fc0287719270565361a805a4cb3fe7b4aeed5b6def16ba8492702047dc974",
           "category": "api-error",
@@ -14826,7 +14826,7 @@
         },
         {
           "file": "src/Chaptarr.Api.V1/Indexers/ReleaseController.cs",
-          "line": 326,
+          "line": 341,
           "sourceLine": "\"Unable to find the requested book\",",
           "sourceLineSha256": "8d7fc0287719270565361a805a4cb3fe7b4aeed5b6def16ba8492702047dc974",
           "category": "api-error",
@@ -14834,7 +14834,7 @@
         },
         {
           "file": "src/Chaptarr.Api.V1/Indexers/ReleaseController.cs",
-          "line": 433,
+          "line": 448,
           "sourceLine": "\"Unable to find the requested book\",",
           "sourceLineSha256": "8d7fc0287719270565361a805a4cb3fe7b4aeed5b6def16ba8492702047dc974",
           "category": "api-error",
@@ -16021,7 +16021,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1746,
+          "line": 1750,
           "sourceLine": "return BadRequest($\"Invalid mediaType parameter: '{requestedMediaType}'. Valid values are: audiobook, ebook\");",
           "sourceLineSha256": "a3b01c7b29542048ac87e21608a39c9547eaa0a45a01db4f4ee9608abbeb459c",
           "category": "direct-api-result",
@@ -16429,7 +16429,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1441,
+          "line": 1443,
           "sourceLine": "return BadRequest(\"Offset must be non-negative\");",
           "sourceLineSha256": "f62ab8c603fcffbb253b3685801ed755527fc2e7b30df1ffd6204576e5f5b711",
           "category": "direct-api-result",
@@ -17390,7 +17390,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Indexers/ReleaseController.cs",
-          "line": 135,
+          "line": 143,
           "sourceLine": "\"Unable to find matching author and books\",",
           "sourceLineSha256": "1fcec02fc3a67e30c1858f9da10b368ffc63b3c500033813c8dd9d50b129fa28",
           "category": "api-error",

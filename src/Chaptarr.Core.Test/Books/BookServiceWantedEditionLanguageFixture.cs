@@ -247,6 +247,8 @@ namespace Chaptarr.Core.Test.Books
 
         private sealed class StubSeriesBookLinkRepository : ISeriesBookLinkRepository
         {
+            public HashSet<int> GetClaimedBookIdsForSeriesIdentity(BookMediaType mediaType, string goodreadsSeriesId, string hardcoverSeriesId, string openLibrarySeriesId) => throw new NotImplementedException();
+
             public List<SeriesBookLink> BaseLinks { get; set; } = new List<SeriesBookLink>();
             public List<SeriesBookLink> Inserted { get; } = new List<SeriesBookLink>();
 
@@ -478,13 +480,13 @@ namespace Chaptarr.Core.Test.Books
                 Assert.That(result.Book.BaseBookId, Is.EqualTo("hc:1"));
                 Assert.That(result.Book.LanguageCode, Is.EqualTo("deu"));
                 Assert.That(result.Book.TitleSlug, Does.Contain("_wanted_ebook_deu_"));
-                
+
                 var newBook = repo.Get(result.Book.Id);
                 Assert.That(newBook, Is.Not.Null);
-                
+
                 var insertedRows = repo.All().Count(b => b.BaseBookId == "hc:1");
                 Assert.That(insertedRows, Is.EqualTo(2));
-                
+
                 var baseBookStored = repo.Get(baseBook.Id);
                 Assert.That(baseBookStored, Is.Not.Null);
             });
@@ -534,7 +536,7 @@ namespace Chaptarr.Core.Test.Books
             {
                 Assert.That(result2.Created, Is.False);
                 Assert.That(result2.Book.Id, Is.EqualTo(result1.Book.Id));
-                
+
                 var insertedRows = repo.All().Count(b => b.BaseBookId == "hc:1");
                 Assert.That(insertedRows, Is.EqualTo(2));
             });

@@ -296,8 +296,8 @@ class BookDetailsHeader extends Component {
                   !!availability && (availability.canRead || availability.canListen) &&
                     <span className={styles.duration}>
                       {[
-                        availability.canRead ? translate('Read') : null,
-                        availability.canListen ? translate('Listen') : null
+                        availability.canRead ? translate('ui.book.availability.read') : null,
+                        availability.canListen ? translate('ui.book.availability.listen') : null
                       ].filter(Boolean).join(' / ')}
                       {availability.fileFormats?.length > 0 && ` (${availability.fileFormats.join(', ')})`}
                       {availability.languages?.length > 0 && ` · ${availability.languages.join(', ')}`}
