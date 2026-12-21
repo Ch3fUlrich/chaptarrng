@@ -2421,7 +2421,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Notifications/BookLore/BookLoreProxy.cs",
-          "line": 50,
+          "line": 53,
           "sourceLine": "return NzbDroneValidationFailure.ForMessage(string.Empty, \"Unable to connect to BookLore. Check the URL, credentials, and logs.\", \"server.message.m21d2e06bbd89\");",
           "sourceLineSha256": "b428e9115d70c3e1ef73b7e4bb48dbbe7ed5549c1a2a618264bbaea0f8d07d72",
           "category": "validation-failure",
@@ -16606,7 +16606,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Notifications/BookLore/BookLoreProxy.cs",
-          "line": 45,
+          "line": 48,
           "sourceLine": "return NzbDroneValidationFailure.ForMessage(nameof(settings.Password), \"BookLore rejected the username or password\", \"server.message.mee22efd8ddd1\");",
           "sourceLineSha256": "ed0204fa0adfa376335467eff6ddc499ab86bc6970ebe9e9e6e3876adcd66f66",
           "category": "validation-failure",

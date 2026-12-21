@@ -1,7 +1,12 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using FluentValidation.Results;
 using NzbDrone.Common.Extensions;
+using NzbDrone.Core.Books;
+using NzbDrone.Core.MediaFiles;
+using NzbDrone.Core.Qualities;
 
 namespace NzbDrone.Core.Notifications.BookLore
 {
@@ -21,7 +26,7 @@ namespace NzbDrone.Core.Notifications.BookLore
             // BookLore only handles ebooks; audiobook imports are ignored. A throw here is intended: the host's
             // notification runner (NotificationService) catches it, logs a warning and records the failure for the
             // health check, so the import itself is never aborted.
-            var files = message.BookFiles ?? new List<MediaFiles.BookFile>();
+            var files = message.BookFiles ?? new List<BookFile>();
             var ebookPaths = files.Where(IsEbook).Select(bookFile => bookFile.Path).ToList();
 
             var skipped = files.Count - ebookPaths.Count;
@@ -35,17 +40,19 @@ namespace NzbDrone.Core.Notifications.BookLore
 
         private static readonly NLog.Logger Logger = NzbDrone.Common.Instrumentation.NzbDroneLogger.GetLogger(typeof(BookLore));
 
-        private static readonly string[] EbookExtensions = { ".epub", ".azw3", ".azw", ".mobi", ".pdf", ".kepub", ".fb2", ".cbz" };
-
         // MediaType is the authority; files without one (legacy rows) fall back to the file extension.
-        private static bool IsEbook(MediaFiles.BookFile bookFile)
+        private static bool IsEbook(BookFile bookFile)
         {
             if (!string.IsNullOrWhiteSpace(bookFile.MediaType))
             {
-                return string.Equals(bookFile.MediaType, "ebook", System.StringComparison.OrdinalIgnoreCase);
+                return string.Equals(bookFile.MediaType, "ebook", StringComparison.OrdinalIgnoreCase);
             }
 
-            return EbookExtensions.Contains(System.IO.Path.GetExtension(bookFile.Path ?? string.Empty), System.StringComparer.OrdinalIgnoreCase);
+            // Legacy imports can also include BookLore's FB2 and CBZ formats.
+            var extension = Path.GetExtension(bookFile.Path);
+            return QualityMediaTypeHelper.GetMediaTypeFromPath(bookFile.Path) == BookMediaType.Ebook ||
+                   string.Equals(extension, ".fb2", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(extension, ".cbz", StringComparison.OrdinalIgnoreCase);
         }
 
         public override string Name => "BookLore";

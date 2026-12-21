@@ -11,11 +11,15 @@ password. The default URL is `http://localhost:6060`. Use a BookLore account
 with administrator or upload permission. The connection test checks that
 BookLore accepts the credentials.
 
-After an import, ChaptarrNG sends each imported file to BookLore's BookDrop
-intake folder. Files are streamed from disk, and ChaptarrNG leaves the source
-files in place. Uploads are sequential. If BookLore rejects a file, that
-notification fails; files already sent remain in BookDrop and later files in
-the same event are not sent.
+After an import, ChaptarrNG streams the imported ebooks to BookLore's BookDrop
+intake folder and leaves the source files in place. For older files without a
+saved media type, ChaptarrNG checks the file extension. Uploads are sequential
+and continue after a file fails. Any failed uploads are reported together in
+the notification status.
+
+A server or transport error allows one upload retry. An expired token triggers
+a new login before the retry, and subsequent uploads reuse that token. If the
+retry also fails, later files in the same import get just one attempt each.
 
 BookLore applies its own supported-format and maximum-upload-size rules. The
 BookLore v2.4.0 API source accepts `.pdf`, `.epub`, `.cbz`, `.cbr`, `.cb7`,
