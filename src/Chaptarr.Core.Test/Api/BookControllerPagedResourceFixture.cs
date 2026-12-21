@@ -109,10 +109,10 @@ namespace Chaptarr.Core.Test.Api
                     PageSize = 50
                 });
             var files = new Mock<IMediaFileService>(MockBehavior.Strict);
-            files.Setup(service => service.GetFilesByBooks(It.Is<List<int>>(ids => ids.SequenceEqual(new[] { 20, 21 }))))
+            files.Setup(service => service.GetFilesByBooksForDisplay(It.Is<List<int>>(ids => ids.SequenceEqual(new[] { 20, 21 }))))
                 .Returns(new List<BookFile>
                 {
-                    new BookFile { Path = "/library/lantern.epub", Edition = new Edition { BookId = 20, Language = "deu" } }
+                    new BookFile { Path = "/library/lantern.epub", Edition = new Edition { BookId = 20 } }
                 });
             var controller = CreateController(bookService.Object, mediaFileService: files.Object);
 
@@ -369,7 +369,7 @@ namespace Chaptarr.Core.Test.Api
                 .Callback<int, MediaCoverEntity, IEnumerable<MediaCoverModel>>(legacyCovers.ConvertToBookshelfLocalUrls);
 
             mediaFileService ??= Mock.Of<IMediaFileService>(service =>
-                service.GetFilesByBooks(It.IsAny<List<int>>()) == new List<BookFile>());
+                service.GetFilesByBooksForDisplay(It.IsAny<List<int>>()) == new List<BookFile>());
 
             var controller = new BookController(
                 authorService: authorService,

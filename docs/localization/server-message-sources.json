@@ -13044,7 +13044,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 2758,
+          "line": 2754,
           "sourceLine": "return BadRequest(\"EditionId is required\");",
           "sourceLineSha256": "cb0d38e687b93edd458d5bbeed5b1db975752b921d97ccfd20041303a41f0b7a",
           "category": "direct-api-result",
@@ -18334,7 +18334,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 2858,
+          "line": 2854,
           "sourceLine": "return UnprocessableEntity(new { reason = \"no_wanted_languages\", message = \"Configure wanted languages under Settings > Versions first\" });",
           "sourceLineSha256": "793fa08b8722aa036a8cf2019f96b4ac62745e2cb119393b80df34824e605d8a",
           "category": "api-message",
