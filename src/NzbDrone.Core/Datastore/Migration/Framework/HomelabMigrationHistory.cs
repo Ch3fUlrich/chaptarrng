@@ -46,6 +46,7 @@ namespace NzbDrone.Core.Datastore.Migration.Framework
             }
 
             var moved = new List<ForkMigration>();
+            var removed = new List<ForkMigration>();
             foreach (var migration in ForkMigrations)
             {
                 const string oldRow = """
@@ -62,6 +63,7 @@ namespace NzbDrone.Core.Datastore.Migration.Framework
                     connection.Execute("""
                         DELETE FROM "VersionInfo" WHERE "Version" = @OldVersion AND "Description" = @Description
                         """, migration, transaction);
+                    removed.Add(migration);
                 }
                 else
                 {
@@ -85,6 +87,11 @@ namespace NzbDrone.Core.Datastore.Migration.Framework
             {
                 logger.Info("Moved fork migration {0} ({1}) to {2}", migration.OldVersion, migration.Description, migration.NewVersion);
             }
+
+            foreach (var migration in removed)
+            {
+                logger.Info("Removed duplicate fork migration {0} ({1}) because version {2} already exists", migration.OldVersion, migration.Description, migration.NewVersion);
+            }
         }
 
         // Mirrors upstream migration 109 for databases that recorded a different
@@ -101,15 +108,38 @@ namespace NzbDrone.Core.Datastore.Migration.Framework
                 schema = identifier.QuoteIdentifier(currentSchema) + ".";
             }
 
-            connection.Execute($"""
-                CREATE INDEX IF NOT EXISTS "IX_BookFiles_EditionId_Size" ON {schema}"BookFiles" ("EditionId", "Size");
-                DROP INDEX IF EXISTS {schema}"IX_BookFiles_EditionId";
-                CREATE INDEX IF NOT EXISTS "IX_Books_AuthorId_ReleaseDate_Id" ON {schema}"Books" ("AuthorId", "ReleaseDate", "Id");
-                CREATE INDEX IF NOT EXISTS "IX_Books_MediaType_TitleSort"
-                    ON {schema}"Books" ("MediaType", (LOWER(COALESCE("CleanTitle", "Title", ''))), "Id", "CleanTitle", "Title");
-                CREATE INDEX IF NOT EXISTS "IX_Editions_Monitored_BookId" ON {schema}"Editions" ("Monitored", "BookId");
-                DROP INDEX IF EXISTS {schema}"IX_Editions_Monitored";
-                """, transaction: transaction);
+            var tablesQuery = connection is NpgsqlConnection
+                ? """
+                  SELECT table_name FROM information_schema.tables
+                  WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
+                  """
+                : "SELECT name FROM sqlite_master WHERE type = 'table'";
+            var tables = new HashSet<string>(connection.Query<string>(tablesQuery, transaction: transaction));
+
+            if (tables.Contains("BookFiles"))
+            {
+                connection.Execute($"""
+                    CREATE INDEX IF NOT EXISTS "IX_BookFiles_EditionId_Size" ON {schema}"BookFiles" ("EditionId", "Size");
+                    DROP INDEX IF EXISTS {schema}"IX_BookFiles_EditionId";
+                    """, transaction: transaction);
+            }
+
+            if (tables.Contains("Books"))
+            {
+                connection.Execute($"""
+                    CREATE INDEX IF NOT EXISTS "IX_Books_AuthorId_ReleaseDate_Id" ON {schema}"Books" ("AuthorId", "ReleaseDate", "Id");
+                    CREATE INDEX IF NOT EXISTS "IX_Books_MediaType_TitleSort"
+                        ON {schema}"Books" ("MediaType", (LOWER(COALESCE("CleanTitle", "Title", ''))), "Id", "CleanTitle", "Title");
+                    """, transaction: transaction);
+            }
+
+            if (tables.Contains("Editions"))
+            {
+                connection.Execute($"""
+                    CREATE INDEX IF NOT EXISTS "IX_Editions_Monitored_BookId" ON {schema}"Editions" ("Monitored", "BookId");
+                    DROP INDEX IF EXISTS {schema}"IX_Editions_Monitored";
+                    """, transaction: transaction);
+            }
         }
     }
 }
