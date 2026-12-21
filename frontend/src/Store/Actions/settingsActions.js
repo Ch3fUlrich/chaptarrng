@@ -7,7 +7,6 @@ import customFormatSpecifications from './Settings/customFormatSpecifications';
 import delayProfiles from './Settings/delayProfiles';
 import development from './Settings/development';
 import downloadClientOptions from './Settings/downloadClientOptions';
-import wantedVersions from './Settings/wantedVersions';
 import downloadClients from './Settings/downloadClients';
 import general from './Settings/general';
 import hardcoverConfig from './Settings/hardcoverConfig';
@@ -31,6 +30,7 @@ import releaseProfiles from './Settings/releaseProfiles';
 import remotePathMappings from './Settings/remotePathMappings';
 import rootFolders from './Settings/rootFolders';
 import ui from './Settings/ui';
+import wantedVersions from './Settings/wantedVersions';
 
 export * from './Settings/customFormatSpecifications.js';
 export * from './Settings/conversion';

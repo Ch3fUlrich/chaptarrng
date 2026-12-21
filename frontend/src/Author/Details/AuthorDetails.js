@@ -609,7 +609,7 @@ class AuthorDetails extends Component {
                       className={styles.tab}
                       selectedClassName={styles.selectedTab}
                     >
-                      {translate('Works')}
+                      {translate('ui.author.works.title')}
                     </Tab>
 
                     {
@@ -698,7 +698,7 @@ class AuthorDetails extends Component {
                   </TabPanel>
 
                   <TabPanel>
-                    <AuthorWorks authorId={id} />
+                    <AuthorWorks key={id} authorId={id} />
                   </TabPanel>
                 </Tabs>
             }

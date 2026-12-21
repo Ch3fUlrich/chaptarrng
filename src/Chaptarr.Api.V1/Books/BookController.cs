@@ -1133,6 +1133,8 @@ namespace Chaptarr.Api.V1.Books
         // One entry per work of the author, with every row (ebook, audiobook, language variants, historical
         // duplicates) listed as a version of that work.
         [HttpGet("works")]
+        [ProducesResponseType(typeof(List<WorkGroupResource>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public ActionResult<List<WorkGroupResource>> GetWorks([FromQuery] int authorId)
         {
             if (authorId <= 0)
@@ -1141,7 +1143,7 @@ namespace Chaptarr.Api.V1.Books
             }
 
             var books = _bookService.GetBooksByAuthor(authorId) ?? new List<Book>();
-            var withFiles = (_mediaFileService?.GetFilesByBooks(books.Select(b => b.Id).ToList()) ?? new List<NzbDrone.Core.MediaFiles.BookFile>())
+            var withFiles = _mediaFileService.GetFilesByBooks(books.Select(b => b.Id).ToList())
                 .Where(file => file?.Edition != null)
                 .Select(file => file.Edition.BookId)
                 .ToHashSet();
@@ -2840,7 +2842,10 @@ namespace Chaptarr.Api.V1.Books
         }
 
         // Fan one work out into every wanted (medium x language) version row (config/wantedversions).
-        [HttpPost("{id}/versions/request")]
+        [HttpPost("{id:int}/versions/request")]
+        [ProducesResponseType(typeof(List<WantedVersionCellResult>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
         public ActionResult<List<WantedVersionCellResult>> RequestAllVersions(int id, [FromServices] IWantedVersionService wantedVersionService, [FromQuery] bool searchForNewBook = false)
         {
             if (_bookService.GetBook(id) == null)

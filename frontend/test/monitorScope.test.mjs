@@ -1,6 +1,7 @@
 // Run: node --test frontend/test/*.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+
 import { resolveMonitorScope } from '../src/Utilities/Author/monitorScope.js';
 
 test('all covers both media regardless of the page medium', () => {

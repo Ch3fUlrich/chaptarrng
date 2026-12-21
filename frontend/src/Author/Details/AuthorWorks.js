@@ -24,18 +24,13 @@ class AuthorWorks extends Component {
       isFetching: true,
       error: null,
       works: [],
-      requestingKey: null
+      requestingKey: null,
+      requestError: null
     };
   }
 
   componentDidMount() {
     this.fetchWorks();
-  }
-
-  componentDidUpdate(prevProps) {
-    if (prevProps.authorId !== this.props.authorId) {
-      this.fetchWorks();
-    }
   }
 
   fetchWorks = () => {
@@ -52,32 +47,39 @@ class AuthorWorks extends Component {
   onRequestPress = (work) => {
     const source = work.versions.find((v) => !v.isVariant) || work.versions[0];
 
-    this.setState({ requestingKey: work.workKey });
+    this.setState({ requestingKey: work.workKey, requestError: null });
 
     createAjaxRequest({
       url: `/book/${source.bookId}/versions/request?searchForNewBook=true`,
       method: 'POST'
     }).request
-      .always(() => {
-        this.setState({ requestingKey: null });
-        this.fetchWorks();
-      });
+      .done(this.fetchWorks)
+      .fail((xhr) => this.setState({ requestError: xhr }))
+      .always(() => this.setState({ requestingKey: null }));
   };
 
   render() {
-    const { isFetching, error, works, requestingKey } = this.state;
+    const { isFetching, error, works, requestingKey, requestError } = this.state;
 
     if (isFetching && !works.length) {
       return <LoadingIndicator />;
     }
 
     if (error) {
-      return <Alert kind={kinds.DANGER}>{translate('UnableToLoadWorks')}</Alert>;
+      return <Alert kind={kinds.DANGER}>{translate('ui.author.works.loadFailed')}</Alert>;
     }
 
     return (
       <div>
-        <Alert kind={kinds.INFO}>{translate('WorksInfo')}</Alert>
+        <Alert kind={kinds.INFO}>{translate('ui.author.works.info')}</Alert>
+
+        {requestError &&
+          <Alert kind={kinds.DANGER}>
+            {requestError.responseJSON?.reason === 'no_wanted_languages' ?
+              translate('ui.author.works.configureLanguages') :
+              translate('ui.author.works.requestFailed')}
+          </Alert>
+        }
 
         {works.map((work) => (
           <div key={work.workKey} className={styles.work}>
@@ -90,16 +92,19 @@ class AuthorWorks extends Component {
                   className={STATE_CLASSES[versionState(version)]}
                   title={version.title}
                 >
-                  {versionLabel(version)}
+                  {versionLabel(version, version.mediaType === 'audiobook' ?
+                    translate('AudiobookLabel') :
+                    translate('EbookLabel'))}
                 </span>
               ))}
             </div>
 
             <SpinnerButton
+              isDisabled={requestingKey != null}
               isSpinning={requestingKey === work.workKey}
               onPress={() => this.onRequestPress(work)}
             >
-              {translate('RequestAllVersions')}
+              {translate('ui.author.works.requestVersions')}
             </SpinnerButton>
           </div>
         ))}

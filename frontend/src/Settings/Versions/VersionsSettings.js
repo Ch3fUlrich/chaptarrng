@@ -46,7 +46,7 @@ class VersionsSettings extends Component {
   }
 
   onInputChange = ({ name, value }) => {
-    this.props.dispatchSet({ name, value });
+    this.props.dispatchSet({ name, value: Array.isArray(value) ? value.join(',') : value });
   };
 
   render() {
@@ -54,6 +54,7 @@ class VersionsSettings extends Component {
       isFetching,
       error,
       isSaving,
+      saveError,
       settings,
       hasSettings,
       hasPendingChanges,
@@ -61,7 +62,7 @@ class VersionsSettings extends Component {
     } = this.props;
 
     return (
-      <PageContent title={translate('Versions')}>
+      <PageContent title={translate('ui.settings.versions.title')}>
         <SettingsToolbarConnector
           isSaving={isSaving}
           hasPendingChanges={hasPendingChanges}
@@ -73,24 +74,29 @@ class VersionsSettings extends Component {
 
           {!isFetching && error &&
             <Alert kind={kinds.DANGER}>
-              {translate('UnableToLoadVersionsSettings')}
+              {translate('ui.settings.versions.loadFailed')}
             </Alert>
           }
 
           {hasSettings && !isFetching && !error &&
             <Form>
+              {saveError &&
+                <Alert kind={kinds.DANGER}>
+                  {translate('ui.settings.versions.saveFailed')}
+                </Alert>
+              }
               <Alert kind={kinds.INFO}>
-                {translate('VersionsSettingsInfo')}
+                {translate('ui.settings.versions.info')}
               </Alert>
 
-              <FieldSet legend={translate('WantedLanguages')}>
+              <FieldSet legend={translate('ui.settings.versions.languages')}>
                 <FormGroup size={sizes.MEDIUM}>
-                  <FormLabel>{translate('WantedLanguages')}</FormLabel>
+                  <FormLabel>{translate('ui.settings.versions.languages')}</FormLabel>
 
                   <FormInputGroup
                     type={inputTypes.TEXT_TAG}
                     name="wantedVersionLanguages"
-                    helpText={translate('WantedLanguagesHelpText')}
+                    helpText={translate('ui.settings.versions.languagesHelp')}
                     placeholder="deu"
                     kind={kinds.SUCCESS}
                     delimiters={TAG_DELIMITERS}
@@ -100,14 +106,14 @@ class VersionsSettings extends Component {
                 </FormGroup>
               </FieldSet>
 
-              <FieldSet legend={translate('WantedFormats')}>
+              <FieldSet legend={translate('ui.settings.versions.formats')}>
                 <FormGroup size={sizes.MEDIUM}>
-                  <FormLabel>{translate('WantedEbookFormats')}</FormLabel>
+                  <FormLabel>{translate('ui.settings.versions.ebookFormats')}</FormLabel>
 
                   <FormInputGroup
                     type={inputTypes.TEXT_TAG}
                     name="wantedVersionEbookFormats"
-                    helpText={translate('WantedEbookFormatsHelpText')}
+                    helpText={translate('ui.settings.versions.ebookFormatsHelp')}
                     placeholder="epub"
                     delimiters={TAG_DELIMITERS}
                     onChange={this.onInputChange}
@@ -116,12 +122,12 @@ class VersionsSettings extends Component {
                 </FormGroup>
 
                 <FormGroup size={sizes.MEDIUM}>
-                  <FormLabel>{translate('WantedAudiobookFormats')}</FormLabel>
+                  <FormLabel>{translate('ui.settings.versions.audiobookFormats')}</FormLabel>
 
                   <FormInputGroup
                     type={inputTypes.TEXT_TAG}
                     name="wantedVersionAudiobookFormats"
-                    helpText={translate('WantedAudiobookFormatsHelpText')}
+                    helpText={translate('ui.settings.versions.audiobookFormatsHelp')}
                     placeholder="m4b"
                     delimiters={TAG_DELIMITERS}
                     onChange={this.onInputChange}
@@ -130,14 +136,14 @@ class VersionsSettings extends Component {
                 </FormGroup>
               </FieldSet>
 
-              <FieldSet legend={translate('WantedVersionsAutomation')}>
+              <FieldSet legend={translate('ui.settings.versions.automation')}>
                 <FormGroup size={sizes.MEDIUM}>
-                  <FormLabel>{translate('WantedVersionsFanOutOnMonitor')}</FormLabel>
+                  <FormLabel>{translate('ui.settings.versions.fanOutOnMonitor')}</FormLabel>
 
                   <FormInputGroup
                     type={inputTypes.CHECK}
                     name="wantedVersionsFanOutOnMonitor"
-                    helpText={translate('WantedVersionsFanOutOnMonitorHelpText')}
+                    helpText={translate('ui.settings.versions.fanOutOnMonitorHelp')}
                     onChange={this.onInputChange}
                     {...settings.wantedVersionsFanOutOnMonitor}
                   />
@@ -155,6 +161,7 @@ VersionsSettings.propTypes = {
   isFetching: PropTypes.bool.isRequired,
   error: PropTypes.object,
   isSaving: PropTypes.bool.isRequired,
+  saveError: PropTypes.object,
   hasPendingChanges: PropTypes.bool.isRequired,
   settings: PropTypes.object.isRequired,
   hasSettings: PropTypes.bool.isRequired,

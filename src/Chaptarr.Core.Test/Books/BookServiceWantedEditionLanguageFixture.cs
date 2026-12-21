@@ -711,14 +711,17 @@ namespace Chaptarr.Core.Test.Books
         }
 
         // R1 + R3: an ordinary sibling row of the other media already is this version.
-        [Test]
-        public void AddWantedEdition_AudiobookRequestEqualToOrdinarySiblingRow_ReturnsSiblingWithoutDuplicate()
+        [TestCase("hc:1")]
+        [TestCase("another-base-id")]
+        public void AddWantedEdition_AudiobookRequestEqualToOrdinarySiblingRow_ReturnsSiblingWithoutDuplicate(string audioBaseId)
         {
             var author = new Author { Id = 1, Name = "Test Author" };
             var ebookEng = new Edition { Id = 101, BookId = 20, ForeignEditionId = "eng-1", ReadingFormatId = 3, Monitored = true, Language = "eng" };
             var audioEng = new Edition { Id = 201, BookId = 21, ForeignEditionId = "a-eng-1", ReadingFormatId = 2, Monitored = true, Language = "eng" };
             var ebook = WorkRow(20, BookMediaType.Ebook, true, ebookEng);
             var audio = WorkRow(21, BookMediaType.Audiobook, true, audioEng);
+            audio.BaseBookId = audioBaseId;
+            ebook.HardcoverBookId = audio.HardcoverBookId = "hc:1";
             var editions = new InMemoryEditionService();
             editions.Seed(20, ebookEng);
             editions.Seed(21, audioEng);
@@ -730,7 +733,7 @@ namespace Chaptarr.Core.Test.Books
             {
                 Assert.That(result.Created, Is.False);
                 Assert.That(result.Book.Id, Is.EqualTo(21));
-                Assert.That(repo.All().Count(b => b.BaseBookId == "hc:1"), Is.EqualTo(2));
+                Assert.That(repo.All().Count(), Is.EqualTo(2));
             });
         }
 

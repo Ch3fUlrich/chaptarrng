@@ -18,9 +18,10 @@ function MonitorBooksSelectInput(props) {
 
   if (includeMediaScopes) {
     const allIndex = values.findIndex((v) => v.key === 'all');
-    values.splice(allIndex + 1, 0,
-      { key: ALL_EBOOKS, value: translate('MonitorAllEbooks') },
-      { key: ALL_AUDIOBOOKS, value: translate('MonitorAllAudiobooks') });
+    values.splice(allIndex, 1,
+      { key: 'all', value: translate('ui.author.monitor.allMedia') },
+      { key: ALL_EBOOKS, value: translate('ui.author.monitor.allEbooks') },
+      { key: ALL_AUDIOBOOKS, value: translate('ui.author.monitor.allAudiobooks') });
   }
 
   if (includeNoChange) {

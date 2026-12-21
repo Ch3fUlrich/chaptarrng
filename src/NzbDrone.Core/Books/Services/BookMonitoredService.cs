@@ -144,8 +144,7 @@ namespace NzbDrone.Core.Books
             _authorService.UpdateAuthor(author);
         }
 
-        // Opt-in (Settings > Versions): one work -> all wanted language x medium rows. Variant rows are
-        // skipped as sources and each work (BaseBookId) is requested once.
+        // Monitor-all uses the same work identities as the Works tab.
         private void FanOutWantedVersions(List<Book> books, BookMediaType? mediaType)
         {
             if (_wantedVersionService == null || _configService == null || !_configService.WantedVersionsFanOutOnMonitor ||
@@ -154,15 +153,16 @@ namespace NzbDrone.Core.Books
                 return;
             }
 
-            var sources = books
-                .Where(b => !b.IsWantedVariantRow() && (b.AudiobookMonitored || b.EbookMonitored))
-                .GroupBy(b => string.IsNullOrWhiteSpace(b.BaseBookId) ? "row:" + b.Id : b.BaseBookId)
-                .Select(g => g.OrderBy(b => b.Id).First())
+            var sources = WorkGrouping.Group(books)
+                .Select(group => group.Versions.Where(version => !version.IsVariant && version.Monitored)
+                    .OrderBy(version => version.BookId)
+                    .FirstOrDefault())
+                .OfType<WorkVersion>()
                 .ToList();
 
             foreach (var source in sources)
             {
-                _wantedVersionService.RequestAllVersions(source.Id, mediaType);
+                _wantedVersionService.RequestAllVersions(source.BookId, mediaType);
             }
 
             _logger.Info("Requested wanted versions for {0} monitored work(s)", sources.Count);
