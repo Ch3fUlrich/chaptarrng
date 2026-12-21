@@ -279,6 +279,8 @@ namespace Chaptarr.Api.V1.Search
                         resource.ExistingLocalId = existingSeries.Id;
                         resource.Series.LocalSeriesId = existingSeries.Id.ToString();
                         resource.Series.IsExistingSeries = true;
+                        resource.Series.LocalAuthorId = _seriesService.GetSingleAuthorId(existingSeries.Id);
+                        resource.Series.MediaType = existingSeries.MediaType == BookMediaType.Ebook ? "ebook" : "audiobook";
                     }
 
                     // Get first 3 book covers from the series for stacked display

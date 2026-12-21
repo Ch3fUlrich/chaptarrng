@@ -4969,7 +4969,12 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                 Language = resource.Language,
                 Overview = resource.Description,
                 Format = resource.Format,
-                ReadingFormatId = resource.ReadingFormatId,
+                // Hardcover reading format 4 represents an ebook. Normalize it at the native
+                // provider boundary so ebook refresh and edition retention use the domain's
+                // canonical format 3. Bookshelf compatibility keeps its source value intact.
+                ReadingFormatId = isHardcover && !compatibility && resource.ReadingFormatId == 4
+                    ? 3
+                    : resource.ReadingFormatId,
                 Narrator = narratorNames.FirstOrDefault() ?? string.Empty,
                 NarratorNames = narratorNames,
                 IsEbook = resource.IsEbook,

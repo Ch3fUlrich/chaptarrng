@@ -8,6 +8,7 @@ import LoadingIndicator from 'Components/Loading/LoadingIndicator';
 import NotFound from 'Components/NotFound';
 import PageContent from 'Components/Page/PageContent';
 import PageContentBody from 'Components/Page/PageContentBody';
+import { setSelectedMediaType } from 'Store/Actions/appActions';
 import { fetchAuthor } from 'Store/Actions/authorActions';
 import { setAuthorDetailsFilterValue } from 'Store/Actions/authorDetailsActions';
 import getErrorMessage from 'Utilities/Object/getErrorMessage';
@@ -17,10 +18,12 @@ import styles from './AuthorDetails.css';
 
 function createMapStateToProps() {
   return createSelector(
-    (state, { match }) => match,
+    (state, { match, location }) => ({ match, location }),
     (state) => state.authors,
-    (match, authors) => {
+    ({ match, location }, authors) => {
       const authorId = parseInt(match.params.id);
+      const query = new URLSearchParams(location?.search || '');
+      const mediaType = ['audiobook', 'ebook'].includes(query.get('mediaType')) ? query.get('mediaType') : null;
       const {
         isFetching,
         isPopulated,
@@ -34,14 +37,20 @@ function createMapStateToProps() {
         return {
           isFetching,
           isPopulated,
-          authorId
+          authorId,
+          initialSelectedTabIndex: query.get('tab') === 'series' ? 1 : 0,
+          focusSeriesId: query.get('seriesId'),
+          mediaType
         };
       }
 
       return {
         isFetching,
         isPopulated,
-        error
+        error,
+        initialSelectedTabIndex: query.get('tab') === 'series' ? 1 : 0,
+        focusSeriesId: query.get('seriesId'),
+        mediaType
       };
     }
   );
@@ -50,7 +59,8 @@ function createMapStateToProps() {
 const mapDispatchToProps = {
   push,
   fetchAuthor,
-  setAuthorDetailsFilterValue
+  setAuthorDetailsFilterValue,
+  setSelectedMediaType
 };
 
 class AuthorDetailsPageConnector extends Component {
@@ -59,9 +69,12 @@ class AuthorDetailsPageConnector extends Component {
   // Lifecycle
 
   componentDidMount() {
-    const { authorId, isPopulated } = this.props;
+    const { authorId, isPopulated, mediaType } = this.props;
 
     this.props.setAuthorDetailsFilterValue('');
+    if (mediaType) {
+      this.props.setSelectedMediaType({ mediaType });
+    }
 
     // If we have an authorId but authors aren't populated, fetch this specific author.
     // This supports deep-linking directly to the author details page.
@@ -71,7 +84,11 @@ class AuthorDetailsPageConnector extends Component {
   }
 
   componentDidUpdate(prevProps) {
-    const { authorId } = this.props;
+    const { authorId, mediaType } = this.props;
+
+    if (prevProps.mediaType !== mediaType && mediaType) {
+      this.props.setSelectedMediaType({ mediaType });
+    }
 
     if (!authorId) {
       this.props.push(`${window.Chaptarr.urlBase}/`);
@@ -91,6 +108,9 @@ class AuthorDetailsPageConnector extends Component {
   render() {
     const {
       authorId,
+      initialSelectedTabIndex,
+      focusSeriesId,
+      mediaType,
       isFetching,
       isPopulated,
       error
@@ -126,6 +146,9 @@ class AuthorDetailsPageConnector extends Component {
       <AuthorDetailsConnector
         key={authorId}
         id={authorId}
+        initialSelectedTabIndex={initialSelectedTabIndex}
+        focusSeriesId={focusSeriesId}
+        mediaType={mediaType}
       />
     );
   }
@@ -133,13 +156,18 @@ class AuthorDetailsPageConnector extends Component {
 
 AuthorDetailsPageConnector.propTypes = {
   authorId: PropTypes.number,
+  initialSelectedTabIndex: PropTypes.number,
+  focusSeriesId: PropTypes.string,
+  mediaType: PropTypes.oneOf(['audiobook', 'ebook']),
   isFetching: PropTypes.bool.isRequired,
   isPopulated: PropTypes.bool.isRequired,
   error: PropTypes.object,
   match: PropTypes.shape({ params: PropTypes.shape({ id: PropTypes.string.isRequired }).isRequired }).isRequired,
+  location: PropTypes.object,
   push: PropTypes.func.isRequired,
   fetchAuthor: PropTypes.func.isRequired,
-  setAuthorDetailsFilterValue: PropTypes.func.isRequired
+  setAuthorDetailsFilterValue: PropTypes.func.isRequired,
+  setSelectedMediaType: PropTypes.func.isRequired
 };
 
 export default connect(createMapStateToProps, mapDispatchToProps)(AuthorDetailsPageConnector);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using NLog;
 using NzbDrone.Core.Books.Events;
@@ -22,6 +23,7 @@ namespace NzbDrone.Core.Books
         private readonly IEventAggregator _eventAggregator;
         private readonly Logger _logger;
         private readonly ConcurrentDictionary<int, byte> _scheduledOrRunningAuthors = new ConcurrentDictionary<int, byte>();
+        private readonly ConcurrentDictionary<int, SemaphoreSlim> _authorSeriesRefreshLocks = new ConcurrentDictionary<int, SemaphoreSlim>();
 
         public SeriesImportService(
             IAuthorService authorService,
@@ -158,6 +160,20 @@ namespace NzbDrone.Core.Books
             }
         }
 
+        private void ProcessSeriesForAuthorSynchronized(int authorMetadataId, Author remoteAuthorSnapshot = null)
+        {
+            var authorLock = _authorSeriesRefreshLocks.GetOrAdd(authorMetadataId, _ => new SemaphoreSlim(1, 1));
+            authorLock.Wait();
+            try
+            {
+                ProcessSeriesForAuthor(authorMetadataId, remoteAuthorSnapshot);
+            }
+            finally
+            {
+                authorLock.Release();
+            }
+        }
+
         private void ScheduleSeriesImport(int authorId, string authorName, string source, Author remoteAuthorSnapshot = null)
         {
             if (!_scheduledOrRunningAuthors.TryAdd(authorId, 0))
@@ -170,7 +186,7 @@ namespace NzbDrone.Core.Books
             {
                 try
                 {
-                    ProcessSeriesForAuthor(authorId, remoteAuthorSnapshot);
+                    ProcessSeriesForAuthorSynchronized(authorId, remoteAuthorSnapshot);
                 }
                 catch (Exception ex)
                 {
@@ -191,6 +207,15 @@ namespace NzbDrone.Core.Books
             }
 
             _logger.Debug("[SERIES-IMPORT] AuthorRefreshCompleteEvent received for author {0}", message.Author.Name);
+
+            // The snapshot carried by a completed author refresh is already authoritative and
+            // the author/book writes have completed before this event is published. Reconcile it
+            // inline so RefreshAuthor does not report success while local series rows remain stale.
+            if (message.Author.Series != null)
+            {
+                ProcessSeriesForAuthorSynchronized(message.Author.Id, message.Author);
+                return;
+            }
 
             ScheduleSeriesImport(message.Author.Id, message.Author.Name, nameof(AuthorRefreshCompleteEvent), message.Author);
         }

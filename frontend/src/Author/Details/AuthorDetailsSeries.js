@@ -138,7 +138,8 @@ class AuthorDetailsSeries extends Component {
       onTableOptionChange,
       selectedMediaType,
       authorId,
-      authorName
+      authorName,
+      anchorId
     } = this.props;
     const tableColumns = columns.map((column) => ({
       ...column,
@@ -147,6 +148,7 @@ class AuthorDetailsSeries extends Component {
 
     return (
       <div
+        id={anchorId}
         className={styles.bookType}
       >
         <div className={styles.seriesTitle}>
@@ -261,6 +263,7 @@ class AuthorDetailsSeries extends Component {
 AuthorDetailsSeries.propTypes = {
   id: PropTypes.number.isRequired,
   authorId: PropTypes.number.isRequired,
+  anchorId: PropTypes.string,
   authorName: PropTypes.string.isRequired,
   label: PropTypes.string.isRequired,
   sortKey: PropTypes.string,

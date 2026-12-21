@@ -16,6 +16,8 @@ namespace Chaptarr.Core.Test.Books
 
             public List<Series> Series { get; } = new List<Series>();
 
+            public int? GetSingleAuthorId(int seriesId) => null;
+
             public Series GetSeries(int seriesId) => Series.SingleOrDefault(s => s.Id == seriesId);
 
             public Series FindById(string foreignSeriesId) => Series.SingleOrDefault(s => Matches(s, foreignSeriesId));

@@ -75,6 +75,8 @@ test('local navigation uses the saved local ID and the external link uses the pr
     title: 'The Primal Hunter',
     titleSlug: 'the-primal-hunter',
     localSeriesId: '42',
+    localAuthorId: 7,
+    mediaType: 'ebook',
     workCount: 18,
     primaryWorkCount: 18,
     images: [{ url: '/cover.jpg' }],
@@ -82,8 +84,33 @@ test('local navigation uses the saved local ID and the external link uses the pr
   });
   const links = findElements(component.render(), (element) => element.type === 'Link');
   const destinations = links.map((link) => link.props.to).filter(Boolean);
+  const parsedDestinations = destinations.flatMap((destination) => {
+    try {
+      return [new URL(destination)];
+    } catch {
+      return [];
+    }
+  });
 
-  assert.equal(destinations.includes('/series/42'), true);
-  assert.equal(destinations.includes('https://hardcover.app/series/the-primal-hunter'), true);
-  assert.equal(destinations.includes('https://hardcover.app/series/hc:29395'), false);
+  assert.equal(destinations.includes('/author/7?tab=series&seriesId=42&mediaType=ebook'), true);
+  assert.equal(parsedDestinations.some((destination) =>
+    destination.protocol === 'https:' &&
+    destination.hostname === 'hardcover.app' &&
+    destination.pathname === '/series/the-primal-hunter'), true);
+  assert.equal(parsedDestinations.some((destination) =>
+    destination.protocol === 'https:' &&
+    destination.hostname === 'hardcover.app' &&
+    destination.pathname === '/series/hc:29395'), false);
+});
+
+test('existing series without one local author keeps the local series detail route', () => {
+  const AddNewSeriesSearchResult = loadComponent();
+  const component = new AddNewSeriesSearchResult({
+    title: 'Shared Series',
+    localSeriesId: '42',
+    isExistingSeries: true
+  });
+  const links = findElements(component.render(), (element) => element.type === 'Link');
+
+  assert.equal(links.some((link) => link.props.to === '/series/42'), true);
 });

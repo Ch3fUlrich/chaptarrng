@@ -24177,6 +24177,11 @@
             "type": "string",
             "nullable": true
           },
+          "localAuthorId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "isExistingSeries": {
             "type": "boolean"
           },

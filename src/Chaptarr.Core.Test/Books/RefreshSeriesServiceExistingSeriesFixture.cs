@@ -122,6 +122,8 @@ namespace Chaptarr.Core.Test.Books
             public List<Series> Updated { get; } = new List<Series>();
             public List<int> DeletedIds { get; } = new List<int>();
 
+            public int? GetSingleAuthorId(int seriesId) => null;
+
             public Series GetSeries(int seriesId) => SeriesByAuthor.SingleOrDefault(s => s.Id == seriesId);
 
             public Series FindById(string foreignSeriesId)

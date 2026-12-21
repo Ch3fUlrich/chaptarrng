@@ -45,6 +45,8 @@ class AddNewSeriesSearchResult extends Component {
       title,
       titleSlug,
       localSeriesId,
+      localAuthorId,
+      mediaType,
       description,
       workCount,
       primaryWorkCount,
@@ -56,7 +58,10 @@ class AddNewSeriesSearchResult extends Component {
       isNewAddSeriesModalOpen
     } = this.state;
 
-    const linkProps = isExistingSeries ? { to: `/series/${localSeriesId}` } : { onPress: this.onPress };
+    const existingSeriesPath = localAuthorId ?
+      `/author/${localAuthorId}?tab=series&seriesId=${encodeURIComponent(localSeriesId)}&mediaType=${encodeURIComponent(mediaType)}` :
+      `/series/${localSeriesId}`;
+    const linkProps = isExistingSeries ? { to: existingSeriesPath } : { onPress: this.onPress };
 
     return (
       <div className={styles.searchResult}>
@@ -168,6 +173,8 @@ AddNewSeriesSearchResult.propTypes = {
   title: PropTypes.string.isRequired,
   titleSlug: PropTypes.string,
   localSeriesId: PropTypes.string,
+  localAuthorId: PropTypes.number,
+  mediaType: PropTypes.oneOf(['audiobook', 'ebook']),
   description: PropTypes.string,
   workCount: PropTypes.number,
   primaryWorkCount: PropTypes.number,

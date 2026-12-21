@@ -11,6 +11,7 @@ namespace Chaptarr.Api.V1.Series
     {
         public string ForeignSeriesId { get; set; }
         public string LocalSeriesId { get; set; }
+        public int? LocalAuthorId { get; set; }
         public bool IsExistingSeries { get; set; }
         public string Title { get; set; }
         public string TitleSlug { get; set; }

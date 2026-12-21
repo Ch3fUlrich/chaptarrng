@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using NLog;
 using NUnit.Framework;
 using NzbDrone.Core.Books;
@@ -52,7 +54,93 @@ namespace Chaptarr.Core.Test.Books
             Assert.That(_authorInfo.RequestedIds, Is.EqualTo(new[] { "gr:2514" }));
         }
 
-        private SeriesImportService BuildSubject()
+        [Test]
+        public void should_finish_series_snapshot_reconciliation_before_author_refresh_completes()
+        {
+            using var refreshStarted = new ManualResetEventSlim();
+            using var continueRefresh = new ManualResetEventSlim();
+            var refreshSeries = DispatchProxy.Create<IRefreshSeriesService, RefreshSeriesServiceProxy>();
+            ((RefreshSeriesServiceProxy)(object)refreshSeries).OnRefresh = () =>
+            {
+                refreshStarted.Set();
+                continueRefresh.Wait(TimeSpan.FromSeconds(5));
+            };
+            var subject = BuildSubject(refreshSeries);
+            _author.Series = new List<Series>
+            {
+                new Series { HardcoverSeriesId = "hc:29395", Title = "The Primal Hunter", WorkCount = 18 }
+            };
+
+            var handler = Task.Run(() => subject.Handle(new NzbDrone.Core.Books.Events.AuthorRefreshCompleteEvent(_author)));
+            try
+            {
+                Assert.That(refreshStarted.Wait(TimeSpan.FromSeconds(5)), Is.True,
+                    "the authoritative series snapshot should reach the series reconciler");
+                Assert.That(handler.Wait(TimeSpan.FromMilliseconds(100)), Is.False,
+                    "the author refresh must not report completion while its series rows are still stale");
+            }
+            finally
+            {
+                continueRefresh.Set();
+            }
+
+            Assert.That(handler.Wait(TimeSpan.FromSeconds(5)), Is.True);
+        }
+
+        [Test]
+        public void should_serialize_concurrent_series_snapshot_reconciliation_for_one_author()
+        {
+            using var firstRefreshStarted = new ManualResetEventSlim();
+            using var secondHandlerStarted = new ManualResetEventSlim();
+            using var continueFirstRefresh = new ManualResetEventSlim();
+            var activeRefreshes = 0;
+            var maximumActiveRefreshes = 0;
+            var refreshCalls = 0;
+            var refreshSeries = DispatchProxy.Create<IRefreshSeriesService, RefreshSeriesServiceProxy>();
+            ((RefreshSeriesServiceProxy)(object)refreshSeries).OnRefresh = () =>
+            {
+                var active = Interlocked.Increment(ref activeRefreshes);
+                Interlocked.Exchange(ref maximumActiveRefreshes, Math.Max(maximumActiveRefreshes, active));
+                if (Interlocked.Increment(ref refreshCalls) == 1)
+                {
+                    firstRefreshStarted.Set();
+                    continueFirstRefresh.Wait(TimeSpan.FromSeconds(5));
+                }
+                Interlocked.Decrement(ref activeRefreshes);
+            };
+            var subject = BuildSubject(refreshSeries);
+            _author.Series = new List<Series>
+            {
+                new Series { HardcoverSeriesId = "hc:29395", Title = "The Primal Hunter", WorkCount = 18 }
+            };
+            var first = new NzbDrone.Core.Books.Events.AuthorRefreshCompleteEvent(_author);
+            var second = new NzbDrone.Core.Books.Events.AuthorRefreshCompleteEvent(_author);
+
+            var firstHandler = Task.Run(() => subject.Handle(first));
+            try
+            {
+                Assert.That(firstRefreshStarted.Wait(TimeSpan.FromSeconds(5)), Is.True);
+                var secondHandler = Task.Run(() =>
+                {
+                    secondHandlerStarted.Set();
+                    subject.Handle(second);
+                });
+                Assert.That(secondHandlerStarted.Wait(TimeSpan.FromSeconds(5)), Is.True);
+                Assert.That(secondHandler.Wait(TimeSpan.FromMilliseconds(100)), Is.False,
+                    "same-author refreshes should wait for the current series reconciliation");
+                continueFirstRefresh.Set();
+                Assert.That(Task.WaitAll(new[] { firstHandler, secondHandler }, TimeSpan.FromSeconds(5)), Is.True);
+            }
+            finally
+            {
+                continueFirstRefresh.Set();
+            }
+
+            Assert.That(refreshCalls, Is.EqualTo(2));
+            Assert.That(maximumActiveRefreshes, Is.EqualTo(1));
+        }
+
+        private SeriesImportService BuildSubject(IRefreshSeriesService refreshSeriesService = null)
         {
             var authorService = DispatchProxy.Create<IAuthorService, AuthorServiceProxy>();
             ((AuthorServiceProxy)(object)authorService).Authors = new List<Author> { _author };
@@ -70,7 +158,7 @@ namespace Chaptarr.Core.Test.Books
                 authorService,
                 DispatchProxy.Create<ISeriesService, SeriesServiceProxy>(),
                 bookService,
-                DispatchProxy.Create<IRefreshSeriesService, ThrowingProxy<IRefreshSeriesService>>(),
+                refreshSeriesService ?? DispatchProxy.Create<IRefreshSeriesService, ThrowingProxy<IRefreshSeriesService>>(),
                 authorInfo,
                 DispatchProxy.Create<IEventAggregator, ThrowingProxy<IEventAggregator>>(),
                 LogManager.GetLogger("SeriesImportProviderIdentityFixture"));
@@ -116,6 +204,22 @@ namespace Chaptarr.Core.Test.Books
                 }
 
                 throw new NotImplementedException($"Test proxy does not implement ISeriesService.{targetMethod?.Name}");
+            }
+        }
+
+        public class RefreshSeriesServiceProxy : DispatchProxy
+        {
+            public Action OnRefresh { get; set; }
+
+            protected override object Invoke(MethodInfo targetMethod, object[] args)
+            {
+                if (targetMethod?.Name == nameof(IRefreshSeriesService.RefreshSeriesInfo))
+                {
+                    OnRefresh?.Invoke();
+                    return true;
+                }
+
+                throw new NotImplementedException($"Test proxy does not implement IRefreshSeriesService.{targetMethod?.Name}");
             }
         }
 

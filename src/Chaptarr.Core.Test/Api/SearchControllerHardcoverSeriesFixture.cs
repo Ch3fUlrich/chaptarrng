@@ -65,6 +65,7 @@ namespace Chaptarr.Core.Test.Api
                         MediaType = BookMediaType.Ebook
                     }
                 });
+            seriesService.Setup(service => service.GetSingleAuthorId(33)).Returns(71);
             var controller = CreateController(searchSeries, seriesService.Object, out _);
 
             var response = controller.Search("Fixture Saga", "hardcover").Value.Single();
@@ -76,6 +77,8 @@ namespace Chaptarr.Core.Test.Api
                 Assert.That(response.Series.LocalSeriesId, Is.EqualTo("33"));
                 Assert.That(response.Series.TitleSlug, Is.EqualTo("fixture-saga"));
                 Assert.That(response.Series.IsExistingSeries, Is.True);
+                Assert.That(response.Series.LocalAuthorId, Is.EqualTo(71));
+                Assert.That(response.Series.MediaType, Is.EqualTo("ebook"));
             });
         }
 

@@ -44,6 +44,7 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
         {
             public bool HardcoverEnabled { get; set; } = true;
             public string HardcoverApiToken { get; set; } = "token-a";
+            public bool BookshelfMatchCompatibility { get; set; }
 
             protected override object Invoke(MethodInfo targetMethod, object[] args)
             {
@@ -56,6 +57,7 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
                 {
                     "get_HardcoverEnabled" => HardcoverEnabled,
                     "get_HardcoverApiToken" => HardcoverApiToken,
+                    "get_BookshelfMatchCompatibility" => BookshelfMatchCompatibility,
                     "get_MetadataServerUrl" => "http://metadata",
                     _ when targetMethod?.Name.StartsWith("get_", StringComparison.Ordinal) == true =>
                         targetMethod.ReturnType.IsValueType ? Activator.CreateInstance(targetMethod.ReturnType) : null,
@@ -140,7 +142,9 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
                         ForeignId = workId + 100,
                         Title = $"Native Book {workId} Edition",
                         Isbn13 = "9780000000001",
-                        Format = "Audiobook",
+                        Format = "Kindle Edition",
+                        ReadingFormatId = 4,
+                        IsEbook = true,
                         ImageUrl = $"https://images.example/{workId}.jpg",
                         NarratorNames = new List<string> { "Voice Example" },
                         Contributors = new List<ContributorResource> { new() { ForeignId = 42 } }
@@ -385,6 +389,28 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
                     Is.EquivalentTo(new[] { BookMediaType.Audiobook, BookMediaType.Ebook }));
                 Assert.That(author.Books.All(book => book.HardcoverBookId == "hc:101"), Is.True);
             });
+        }
+
+        [TestCase(false, 3)]
+        [TestCase(true, 4)]
+        public void native_hardcover_maps_ebook_format_four_to_the_canonical_ebook_format(bool bookshelfCompatibility, int expectedReadingFormatId)
+        {
+            var nativeProvider = new NativeHardcoverMetadataProxy();
+            var (proxy, config) = CreateProxy(new RecordingHardcoverSearchClient(() => new List<object>()), nativeProvider);
+            config.BookshelfMatchCompatibility = bookshelfCompatibility;
+
+            var author = proxy.GetAuthorInfo("hardcover-author:42");
+            var ebook = author.Books.Single(book => book.MediaType == BookMediaType.Ebook);
+            var edition = ebook.Editions.Single();
+
+            Assert.That(edition.ReadingFormatId, Is.EqualTo(expectedReadingFormatId));
+            if (!bookshelfCompatibility)
+            {
+                var retained = new EditionSelector(LogManager.GetCurrentClassLogger())
+                    .SelectRetainedEditions(BookMediaType.Ebook, ebook.Editions);
+                Assert.That(retained.RetainedEditions.Select(item => item.ForeignEditionId),
+                    Is.EquivalentTo(new[] { edition.ForeignEditionId }));
+            }
         }
 
         [Test]

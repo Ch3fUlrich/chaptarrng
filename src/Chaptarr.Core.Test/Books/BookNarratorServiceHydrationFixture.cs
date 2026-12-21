@@ -147,6 +147,7 @@ namespace Chaptarr.Core.Test.Books
 
         private sealed class StubSeriesRepository : ISeriesRepository
         {
+            public int? GetSingleAuthorId(int seriesId) => null;
             public Series Get(int id) => null;
             public Series FindById(string providerIdOrLocalId) => throw new NotImplementedException();
             public Series FindById(string providerIdOrLocalId, BookMediaType mediaType) => throw new NotImplementedException();

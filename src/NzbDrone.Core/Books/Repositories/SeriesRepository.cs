@@ -9,6 +9,7 @@ namespace NzbDrone.Core.Books
 {
     public interface ISeriesRepository : IBasicRepository<Series>
     {
+        int? GetSingleAuthorId(int seriesId);
         Series FindById(string providerIdOrLocalId);
         Series FindById(string providerIdOrLocalId, BookMediaType mediaType);
         List<Series> FindById(List<string> providerIds);
@@ -47,6 +48,16 @@ namespace NzbDrone.Core.Books
                        LIMIT 1";
 
             return _database.Query<Series>(sql, new { providerId = providerIdOrLocalId }).SingleOrDefault();
+        }
+
+        public int? GetSingleAuthorId(int seriesId)
+        {
+            const string sql = @"SELECT CASE WHEN COUNT(DISTINCT b.""AuthorId"") = 1 THEN MIN(b.""AuthorId"") ELSE NULL END
+                                FROM ""SeriesBookLink"" sbl
+                                INNER JOIN ""Books"" b ON b.""Id"" = sbl.""BookId""
+                                WHERE sbl.""SeriesId"" = @seriesId";
+
+            return _database.Query<int?>(sql, new { seriesId }).SingleOrDefault();
         }
 
         public Series FindById(string providerIdOrLocalId, BookMediaType mediaType)

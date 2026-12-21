@@ -119,7 +119,9 @@ namespace Chaptarr.Core.Test.Books
                     connection.Execute(@"
                         INSERT INTO ""SeriesBookLink"" (""Id"", ""Position"", ""SeriesPosition"", ""SeriesId"", ""BookId"", ""IsPrimary"", ""SeriesInstanceType"", ""IsInheritedLink"") VALUES
                         (1, '1', 1, 1, 101, 1, 'original', 0),
-                        (2, '2', 2, 2, 202, 1, 'original', 0);
+                        (2, '2', 2, 2, 202, 1, 'original', 0),
+                        (3, '1', 1, 3, 101, 1, 'original', 0),
+                        (4, '3', 3, 3, 303, 0, 'original', 0);
                     ");
                 }
 
@@ -147,6 +149,10 @@ namespace Chaptarr.Core.Test.Books
                 Assert.That(sut.FindById("gr:12345", BookMediaType.Ebook).Id, Is.EqualTo(2));
                 Assert.That(sut.FindById(new[] { "gr:12345" }.ToList(), BookMediaType.Audiobook).Single().Id, Is.EqualTo(1));
                 Assert.That(sut.FindById(new[] { "gr:12345" }.ToList(), BookMediaType.Ebook).Single().Id, Is.EqualTo(2));
+                Assert.That(sut.GetSingleAuthorId(2), Is.EqualTo(34));
+                Assert.That(sut.GetSingleAuthorId(1), Is.EqualTo(34));
+                Assert.That(sut.GetSingleAuthorId(3), Is.Null, "cross-author series must retain its existing detail route");
+                Assert.That(sut.GetSingleAuthorId(99), Is.Null, "series without linked books cannot be routed to an author");
             }
             finally
             {

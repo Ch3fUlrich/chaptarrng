@@ -337,7 +337,8 @@ namespace NzbDrone.Core.MediaFiles
                 timeoutMs: timeoutMs,
                 outputHandler: outputHandler,
                 cancellationToken: cancellationToken,
-                pathEnvironment: childPath);
+                pathEnvironment: childPath,
+                captureTailOutput: true);
         }
 
         private string GetBundledToolPath(string toolName)
@@ -476,7 +477,8 @@ namespace NzbDrone.Core.MediaFiles
             int timeoutMs = 10000,
             Action<string> outputHandler = null,
             CancellationToken cancellationToken = default,
-            string pathEnvironment = null)
+            string pathEnvironment = null,
+            bool captureTailOutput = false)
         {
             try
             {
@@ -521,8 +523,8 @@ namespace NzbDrone.Core.MediaFiles
                     }
 
                     // Read raw chunks so tools that update progress with carriage returns still stream live.
-                    var outputTask = ReadStreamAsync(process.StandardOutput, outputHandler, "stdout", process);
-                    var errorTask = ReadStreamAsync(process.StandardError, outputHandler, "stderr", process);
+                    var outputTask = ReadStreamAsync(process.StandardOutput, outputHandler, "stdout", process, captureTailOutput);
+                    var errorTask = ReadStreamAsync(process.StandardError, outputHandler, "stderr", process, captureTailOutput);
 
                     var stopwatch = Stopwatch.StartNew();
                     var exited = false;
@@ -653,9 +655,87 @@ namespace NzbDrone.Core.MediaFiles
 
         internal const int MaximumCapturedOutputChars = 4 * 1024 * 1024;
 
-        private async Task<string> ReadStreamAsync(StreamReader reader, Action<string> outputHandler, string streamName, Process process)
+        private sealed class OutputTailBuffer
         {
-            var builder = new StringBuilder();
+            private readonly Queue<string> _chunks = new Queue<string>();
+            private readonly int _maximumCharacters;
+            private int _length;
+            private int _firstChunkOffset;
+
+            public OutputTailBuffer(int maximumCharacters)
+            {
+                _maximumCharacters = maximumCharacters;
+            }
+
+            public void Append(string chunk)
+            {
+                if (string.IsNullOrEmpty(chunk))
+                {
+                    return;
+                }
+
+                if (chunk.Length >= _maximumCharacters)
+                {
+                    _chunks.Clear();
+                    _chunks.Enqueue(chunk.Substring(chunk.Length - _maximumCharacters));
+                    _length = _maximumCharacters;
+                    _firstChunkOffset = 0;
+                    return;
+                }
+
+                _chunks.Enqueue(chunk);
+                _length += chunk.Length;
+
+                var excess = _length - _maximumCharacters;
+                while (excess > 0 && _chunks.Count > 0)
+                {
+                    var first = _chunks.Peek();
+                    var available = first.Length - _firstChunkOffset;
+                    if (excess < available)
+                    {
+                        _firstChunkOffset += excess;
+                        _length -= excess;
+                        excess = 0;
+                    }
+                    else
+                    {
+                        _length -= available;
+                        excess -= available;
+                        _chunks.Dequeue();
+                        _firstChunkOffset = 0;
+                    }
+                }
+            }
+
+            public override string ToString()
+            {
+                if (_length == 0)
+                {
+                    return string.Empty;
+                }
+
+                var builder = new StringBuilder(_length);
+                var firstChunk = true;
+                foreach (var chunk in _chunks)
+                {
+                    builder.Append(chunk, firstChunk ? _firstChunkOffset : 0,
+                        chunk.Length - (firstChunk ? _firstChunkOffset : 0));
+                    firstChunk = false;
+                }
+
+                return builder.ToString();
+            }
+        }
+
+        private async Task<string> ReadStreamAsync(
+            StreamReader reader,
+            Action<string> outputHandler,
+            string streamName,
+            Process process,
+            bool captureTailOutput = false)
+        {
+            var builder = captureTailOutput ? null : new StringBuilder();
+            var tail = captureTailOutput ? new OutputTailBuffer(MaximumCapturedOutputChars) : null;
             var buffer = new char[1024];
 
             while (true)
@@ -666,14 +746,21 @@ namespace NzbDrone.Core.MediaFiles
                     break;
                 }
 
-                if (builder.Length > MaximumCapturedOutputChars - read)
+                if (!captureTailOutput && builder.Length > MaximumCapturedOutputChars - read)
                 {
                     KillProcessTree(process, process.StartInfo.FileName, "output-limit");
                     throw new InvalidDataException($"External tool {streamName} exceeded its output budget");
                 }
 
                 var chunk = new string(buffer, 0, read);
-                builder.Append(chunk);
+                if (captureTailOutput)
+                {
+                    tail.Append(chunk);
+                }
+                else
+                {
+                    builder.Append(chunk);
+                }
 
                 if (outputHandler == null)
                 {
@@ -690,7 +777,7 @@ namespace NzbDrone.Core.MediaFiles
                 }
             }
 
-            return builder.ToString();
+            return captureTailOutput ? tail.ToString() : builder.ToString();
         }
 
         private string ExecuteCommand(string fileName, string arguments, bool preferStderrOnEmpty = false)

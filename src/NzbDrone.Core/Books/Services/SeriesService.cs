@@ -7,6 +7,7 @@ namespace NzbDrone.Core.Books
 {
     public interface ISeriesService
     {
+        int? GetSingleAuthorId(int seriesId);
         Series GetSeries(int seriesId);
         Series FindById(string foreignSeriesId);
         Series FindById(string foreignSeriesId, BookMediaType mediaType);
@@ -35,6 +36,11 @@ namespace NzbDrone.Core.Books
         public Series GetSeries(int seriesId)
         {
             return _seriesRepository.Get(seriesId);
+        }
+
+        public int? GetSingleAuthorId(int seriesId)
+        {
+            return _seriesRepository.GetSingleAuthorId(seriesId);
         }
 
         public Series FindById(string foreignSeriesId)

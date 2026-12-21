@@ -71,9 +71,41 @@ class AuthorDetails extends Component {
       allUnselected: false,
       lastToggled: null,
       selectedState: {},
-      selectedTabIndex: 0
+      selectedTabIndex: props.initialSelectedTabIndex || 0
     };
   }
+
+  componentDidMount() {
+    this.scrollToFocusedSeries();
+  }
+
+  componentDidUpdate(prevProps) {
+    if (prevProps.initialSelectedTabIndex !== this.props.initialSelectedTabIndex ||
+        prevProps.focusSeriesId !== this.props.focusSeriesId) {
+      this._focusedSeriesId = null;
+      if (this.state.selectedTabIndex !== this.props.initialSelectedTabIndex) {
+        this.setState({ selectedTabIndex: this.props.initialSelectedTabIndex || 0 });
+      }
+    }
+
+    this.scrollToFocusedSeries();
+  }
+
+  scrollToFocusedSeries = () => {
+    const { focusSeriesId, series } = this.props;
+    const seriesId = String(focusSeriesId || '');
+    if (!seriesId || this.state.selectedTabIndex !== 1 ||
+        !series.some((item) => String(item.id) === seriesId || String(item.localSeriesId) === seriesId) ||
+        this._focusedSeriesId === seriesId) {
+      return;
+    }
+
+    const element = document.getElementById(`author-series-${seriesId}`);
+    if (element) {
+      element.scrollIntoView?.({ block: 'center' });
+      this._focusedSeriesId = seriesId;
+    }
+  };
 
   //
   // Control
@@ -608,6 +640,7 @@ class AuthorDetails extends Component {
 	                                  <AuthorDetailsSeriesConnector
 	                                    key={item.id}
 	                                    seriesId={item.id}
+                                    anchorId={`author-series-${item.id}`}
 	                                    authorId={id}
 	                                    isExpanded={expandedState[item.id]}
 	                                    onExpandPress={this.onExpandPress}
@@ -761,6 +794,8 @@ AuthorDetails.propTypes = {
   hasSeries: PropTypes.bool.isRequired,
   series: PropTypes.arrayOf(PropTypes.object).isRequired,
   visibleSeriesCount: PropTypes.number,
+  initialSelectedTabIndex: PropTypes.number,
+  focusSeriesId: PropTypes.string,
   hasBookFiles: PropTypes.bool.isRequired,
   previousAuthor: PropTypes.object.isRequired,
   nextAuthor: PropTypes.object.isRequired,
@@ -784,7 +819,8 @@ AuthorDetails.propTypes = {
 
 AuthorDetails.defaultProps = {
   statistics: {},
-  tags: []
+  tags: [],
+  initialSelectedTabIndex: 0
 };
 
 export default AuthorDetails;
