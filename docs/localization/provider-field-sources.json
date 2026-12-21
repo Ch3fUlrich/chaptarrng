@@ -2880,8 +2880,8 @@
     },
     {
       "id": "provider.field.f49b40e588f3d5",
-      "source": "Optional FlareSolverr /v1 endpoint. Direct requests run first; 403/503 responses and detected browser challenges are retried through this service.",
-      "sourceFingerprint": "88cd4f1054d9dd87d3820649a2f7682304b956912a32a1efd6c168db1d74c974",
+      "source": "Optional FlareSolverr /v1 endpoint. Direct requests run first; origin-scoped cookies follow validated redirects, and 403/503/517 responses or detected browser challenges are retried through this service.",
+      "sourceFingerprint": "d3be40c412a4ef5f26136a6db3028478167efdc5c2ad88480d8a941d00b8be86",
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Indexers/DirectDownload/DirectDownloadSettings.cs",

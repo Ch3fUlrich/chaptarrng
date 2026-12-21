@@ -109,6 +109,104 @@ namespace Chaptarr.Core.Test.Indexers
         }
 
         [Test]
+        public async Task should_reuse_origin_cookie_for_redirect_and_retry_nonstandard_antibot_status_through_flaresolverr()
+        {
+            const string baseUrl = "https://203.0.113.30";
+            const string searchUrl = baseUrl + "/search?q=The+Left+Hand&ext=epub,kepub,mobi,azw3,pdf&lang=en,de";
+            const string solverUrl = "http://flaresolverr:8191/v1";
+            const string html = "<div><a class=\"js-vim-focus\" href=\"/md5/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\">The Left Hand of Darkness</a><div class=\"text-gray-800 font-semibold\">English · EPUB · 1.2 MB · 1969</div></div>";
+            var transport = new DirectDownloadTestHttp();
+            transport.AddRoute(
+                url => url == searchUrl,
+                request =>
+                {
+                    if (request.Cookies.TryGetValue("__diamwall", out var cookieValue))
+                    {
+                        Assert.That(cookieValue, Is.EqualTo("0x131396048"));
+                        return Task.FromResult(DirectDownloadSourceProbeFixtureSupport.BuildResponse(
+                            request, (HttpStatusCode)517, "anti-bot challenge", "text/html; charset=utf-8"));
+                    }
+
+                    var headers = new NzbDrone.Common.Http.HttpHeader
+                    {
+                        ContentType = "text/html; charset=utf-8"
+                    };
+                    headers.Add("Set-Cookie", "__diamwall=0x131396048; Path=/; Secure; SameSite=None");
+                    headers.Add("Location", searchUrl);
+                    return Task.FromResult(new NzbDrone.Common.Http.HttpResponse(
+                        request, headers, "redirect", HttpStatusCode.TemporaryRedirect));
+                });
+            transport.AddRoute(
+                url => url == solverUrl,
+                request =>
+                {
+                    using var requestBody = System.Text.Json.JsonDocument.Parse(request.ContentData);
+                    Assert.That(requestBody.RootElement.GetProperty("url").GetString(), Is.EqualTo(searchUrl));
+                    return Task.FromResult(DirectDownloadSourceProbeFixtureSupport.BuildResponse(
+                        request,
+                        HttpStatusCode.OK,
+                        "{\"status\":\"ok\",\"solution\":{\"status\":200,\"response\":" + System.Text.Json.JsonSerializer.Serialize(html) + "}}",
+                        "application/json"));
+                });
+            var subject = new DirectDownloadSourceProbeService(transport.CreateClient(), LogManager.GetCurrentClassLogger());
+
+            var result = await subject.ProbeAsync(new DirectDownloadProbeRequest
+            {
+                SourceUrls = new[] { baseUrl },
+                FlareSolverrUrl = solverUrl,
+                Title = "The Left Hand",
+                RequestTimeout = TimeSpan.FromMilliseconds(50),
+                MaxResponseBytes = 16 * 1024
+            });
+
+            Assert.That(result.Releases, Has.Count.EqualTo(1));
+            Assert.That(transport.RequestedUrls.Count(url => url == searchUrl), Is.EqualTo(2));
+            Assert.That(transport.RequestedUrls.Count(url => url == solverUrl), Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task should_not_send_source_cookies_to_a_different_redirect_origin()
+        {
+            const string sourceUrl = "https://203.0.113.30";
+            const string redirectUrl = "https://203.0.113.31/search?q=The+Left+Hand&ext=epub,kepub,mobi,azw3,pdf&lang=en,de";
+            const string html = "<div><a class=\"js-vim-focus\" href=\"/md5/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\">The Left Hand of Darkness</a><div class=\"text-gray-800 font-semibold\">English · EPUB · 1.2 MB · 1969</div></div>";
+            var transport = new DirectDownloadTestHttp();
+            transport.AddRoute(
+                url => url.StartsWith(sourceUrl + "/search", StringComparison.Ordinal),
+                request =>
+                {
+                    var headers = new NzbDrone.Common.Http.HttpHeader
+                    {
+                        ContentType = "text/html; charset=utf-8"
+                    };
+                    headers.Add("Set-Cookie", "source-only=secret-value; Path=/; Secure");
+                    headers.Add("Location", redirectUrl);
+                    return Task.FromResult(new NzbDrone.Common.Http.HttpResponse(
+                        request, headers, "redirect", HttpStatusCode.TemporaryRedirect));
+                });
+            transport.AddRoute(
+                url => url == redirectUrl,
+                request =>
+                {
+                    Assert.That(request.Cookies.ContainsKey("source-only"), Is.False);
+                    return Task.FromResult(DirectDownloadSourceProbeFixtureSupport.BuildResponse(
+                        request, HttpStatusCode.OK, html, "text/html; charset=utf-8"));
+                });
+            var subject = new DirectDownloadSourceProbeService(transport.CreateClient(), LogManager.GetCurrentClassLogger());
+
+            var result = await subject.ProbeAsync(new DirectDownloadProbeRequest
+            {
+                SourceUrls = new[] { sourceUrl },
+                Title = "The Left Hand",
+                RequestTimeout = TimeSpan.FromMilliseconds(50),
+                MaxResponseBytes = 16 * 1024
+            });
+
+            Assert.That(result.Releases, Has.Count.EqualTo(1));
+            Assert.That(transport.RequestedUrls, Does.Contain(redirectUrl));
+        }
+
+        [Test]
         public async Task should_use_operator_mirror_search_url_template_and_matching_parser()
         {
             const string baseUrl = "https://203.0.113.33";
