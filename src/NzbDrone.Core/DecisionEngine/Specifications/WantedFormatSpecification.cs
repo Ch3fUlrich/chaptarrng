@@ -29,15 +29,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
                 return Decision.Accept();
             }
 
-            BookMediaType? mediaType = null;
-            if (quality == Quality.PDF || quality == Quality.MOBI || quality == Quality.EPUB || quality == Quality.AZW3)
-            {
-                mediaType = BookMediaType.Ebook;
-            }
-            else if (quality == Quality.M4B || quality == Quality.MP3 || quality == Quality.FLAC || quality == Quality.UnknownAudio)
-            {
-                mediaType = BookMediaType.Audiobook;
-            }
+            var mediaType = QualityMediaTypeHelper.GetKnownMediaType(quality);
 
             if (mediaType == null)
             {

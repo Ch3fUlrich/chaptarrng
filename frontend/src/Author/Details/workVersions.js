@@ -1,6 +1,4 @@
-// "EBOOK DEU" / "AUDIO ENG" label for one version row of a work; pure so it can be tested with node --test.
-export function versionLabel(version) {
-  const medium = version.mediaType === 'audiobook' ? 'AUDIO' : 'EBOOK';
+export function versionLabel(version, medium) {
   const language = (version.language || '').toUpperCase();
   return language ? `${medium} ${language}` : medium;
 }

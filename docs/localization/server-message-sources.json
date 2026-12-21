@@ -1266,7 +1266,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1438,
+          "line": 1475,
           "sourceLine": "return BadRequest(\"Page size must be between 1 and 1000\");",
           "sourceLineSha256": "fda3f798b3239125c89796ce9820fcf7a294a995b4fe8719bf49bfe158c4f3b7",
           "category": "direct-api-result",
@@ -3639,7 +3639,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1654,
+          "line": 1691,
           "sourceLine": "return BadRequest(\"No media type is configured (audiobook/ebook). Configure at least one root folder + quality profile for this instance.\");",
           "sourceLineSha256": "af7f003aaf2576b377f5ccfaa5a3e5f266a1a477b2f9b90f8899b126208a6bb5",
           "category": "direct-api-result",
@@ -10643,7 +10643,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1503,
+          "line": 1540,
           "sourceLine": "return BadRequest($\"authorIds must contain between 1 and {MaxBookshelfAuthorIds} author IDs\");",
           "sourceLineSha256": "741bddd36af9722ec52ea7d4ea8b2d18803fe1d3fd5a933529a40a744d0658ad",
           "category": "direct-api-result",
@@ -11016,7 +11016,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1680,
+          "line": 1717,
           "sourceLine": "return BadRequest(\"Cannot add book: missing upstream provider book/work ID (Hardcover/Goodreads/OpenLibrary/GoogleBooks).\");",
           "sourceLineSha256": "eb925b55d7c6a0d1ed15073aa52fc48f0d1383bcfeb62799c2966431cc574f37",
           "category": "direct-api-result",
@@ -11024,7 +11024,7 @@
         },
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1715,
+          "line": 1752,
           "sourceLine": "return BadRequest(\"Cannot add book: missing upstream provider book/work ID (Hardcover/Goodreads/OpenLibrary/GoogleBooks).\");",
           "sourceLineSha256": "eb925b55d7c6a0d1ed15073aa52fc48f0d1383bcfeb62799c2966431cc574f37",
           "category": "direct-api-result",
@@ -11032,7 +11032,7 @@
         },
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1781,
+          "line": 1818,
           "sourceLine": "return BadRequest(\"Cannot add book: missing upstream provider book/work ID (Hardcover/Goodreads/OpenLibrary/GoogleBooks).\");",
           "sourceLineSha256": "eb925b55d7c6a0d1ed15073aa52fc48f0d1383bcfeb62799c2966431cc574f37",
           "category": "direct-api-result",
@@ -13044,7 +13044,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 2721,
+          "line": 2758,
           "sourceLine": "return BadRequest(\"EditionId is required\");",
           "sourceLineSha256": "cb0d38e687b93edd458d5bbeed5b1db975752b921d97ccfd20041303a41f0b7a",
           "category": "direct-api-result",
@@ -13320,7 +13320,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1978,
+          "line": 2015,
           "sourceLine": "new ValidationFailure(",
           "sourceLineSha256": "9a7b6bcc91b8133e7cc8bc770fd340ba9f08c6f7ea0a7df417d95247c98c50b1",
           "category": "validation-failure",
@@ -16021,7 +16021,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1750,
+          "line": 1787,
           "sourceLine": "return BadRequest($\"Invalid mediaType parameter: '{requestedMediaType}'. Valid values are: audiobook, ebook\");",
           "sourceLineSha256": "a3b01c7b29542048ac87e21608a39c9547eaa0a45a01db4f4ee9608abbeb459c",
           "category": "direct-api-result",
@@ -16429,7 +16429,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
-          "line": 1443,
+          "line": 1480,
           "sourceLine": "return BadRequest(\"Offset must be non-negative\");",
           "sourceLineSha256": "f62ab8c603fcffbb253b3685801ed755527fc2e7b30df1ffd6204576e5f5b711",
           "category": "direct-api-result",
@@ -18287,6 +18287,84 @@
         }
       ],
       "protectedLiterals": []
+    },
+    {
+      "id": "server.message.wantedFormatRejected",
+      "source": "Format {value0} is not in the wanted {value1} formats",
+      "sourceFingerprint": "99314df40813307afda7676d288b777dce054343decfba58759af0349c0c7ef3",
+      "parameters": [
+        {
+          "name": "value0",
+          "description": "Release format"
+        },
+        {
+          "name": "value1",
+          "description": "Media type"
+        }
+      ],
+      "patterns": [
+        "Format {value0} is not in the wanted {value1} formats"
+      ],
+      "sourceTemplates": [
+        "Format {value0} is not in the wanted {value1} formats"
+      ],
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/DecisionEngine/Specifications/WantedFormatSpecification.cs",
+          "line": 46,
+          "sourceLine": "return Decision.RejectSoftFilter($\"Format {quality.Name} is not in the wanted {mediaType.ToString().ToLowerInvariant()} formats\", \"Format\");",
+          "sourceLineSha256": "36222f597646b2c199f568b7c5952fc62725162057281af326ee434161568004",
+          "category": "decision-rejection",
+          "surface": "Release rejection shown in interactive search"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "ui.author.works.configureLanguages",
+      "source": "Configure wanted languages under Settings > Versions first",
+      "sourceFingerprint": "d6baed9f7f8788f5542fc64d98be927c8356d354287883085878a5fd48e972f3",
+      "parameters": [],
+      "patterns": [
+        "Configure wanted languages under Settings > Versions first"
+      ],
+      "sourceTemplates": [
+        "Configure wanted languages under Settings > Versions first"
+      ],
+      "callsites": [
+        {
+          "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
+          "line": 2858,
+          "sourceLine": "return UnprocessableEntity(new { reason = \"no_wanted_languages\", message = \"Configure wanted languages under Settings > Versions first\" });",
+          "sourceLineSha256": "793fa08b8722aa036a8cf2019f96b4ac62745e2cb119393b80df34824e605d8a",
+          "category": "api-message",
+          "surface": "Version request failure shown on the author Works tab"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "server.message.worksAuthorIdRequired",
+      "source": "authorId is required",
+      "sourceFingerprint": "46df7f3fac12fd6badd3a039ac48322571e7931cdd2dd89eac1ea84d9a2c1491",
+      "parameters": [],
+      "patterns": [
+        "authorId is required"
+      ],
+      "sourceTemplates": [
+        "authorId is required"
+      ],
+      "callsites": [
+        {
+          "file": "src/Chaptarr.Api.V1/Books/BookController.cs",
+          "line": 1142,
+          "sourceLine": "return BadRequest(\"authorId is required\");",
+          "sourceLineSha256": "57a1bb4baeb834bfde609d2c0259d491445562a6aa85149d0f4c07ee47feccc0",
+          "category": "api-message",
+          "surface": "Work listing requires an author ID"
+        }
+      ],
+      "protectedLiterals": []
     }
   ],
   "excluded": [
@@ -18306,15 +18384,15 @@
     }
   ],
   "counts": {
-    "originalTemplates": 630,
-    "sourceOccurrences": 889,
-    "translatableMessages": 630,
+    "originalTemplates": 633,
+    "sourceOccurrences": 892,
+    "translatableMessages": 633,
     "knownExistingCatalogKeys": 6,
-    "newCatalogKeys": 624,
-    "sourceCallsites": 888,
+    "newCatalogKeys": 627,
+    "sourceCallsites": 891,
     "excludedTemplates": 1,
     "rawInputSourceOccurrences": 692,
-    "sourceBindings": 898
+    "sourceBindings": 901
   },
   "sourceBaseHead": "ece16c4bd953e4ae77d7473c8b01871bf1d8c8ff",
   "normalizations": [

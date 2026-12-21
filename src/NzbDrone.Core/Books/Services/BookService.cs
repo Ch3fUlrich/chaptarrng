@@ -2867,15 +2867,18 @@ namespace NzbDrone.Core.Books
 
                 selectedEdition = FindEdition(baseBook.Id);
 
-                // Ebook and audiobook are separate rows of one work: when the requested version is not among this
-                // row's editions (e.g. an audiobook request against the ebook row), look at the ordinary sibling
-                // rows of the work and use the one that owns the edition as the source row.
-                if (selectedEdition == null && baseBook.BaseBookId.IsNotNullOrWhiteSpace())
+                // Editions for the other medium may be owned by a sibling with a different
+                // base ID. Prefer the existing base-ID match before checking work-level IDs.
+                if (selectedEdition == null)
                 {
+                    bool SameBase(Book candidate) => baseBook.BaseBookId.IsNotNullOrWhiteSpace() &&
+                        string.Equals(candidate.BaseBookId, baseBook.BaseBookId, StringComparison.OrdinalIgnoreCase);
+
                     var siblings = (_bookRepository.GetBooksByAuthorId(baseBook.AuthorId) ?? new List<Book>())
                         .Where(b => b.Id != baseBook.Id && !b.IsWantedVariantRow())
-                        .Where(b => string.Equals(b.BaseBookId, baseBook.BaseBookId, StringComparison.OrdinalIgnoreCase))
-                        .OrderBy(b => b.Id);
+                        .Where(b => SameBase(b) || WorkIdMatcher.WorkProviderIdMatches(baseBook, b))
+                        .OrderByDescending(SameBase)
+                        .ThenBy(b => b.Id);
 
                     foreach (var sibling in siblings)
                     {

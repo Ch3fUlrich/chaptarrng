@@ -122,6 +122,10 @@ const links = [
         to: '/settings/profiles'
       },
       {
+        title: () => translate('ui.settings.versions.title'),
+        to: '/settings/versions'
+      },
+      {
         title: () => translate('CustomFormats'),
         to: '/settings/customformats'
       },

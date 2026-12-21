@@ -74,14 +74,23 @@ namespace NzbDrone.Core.Books
 
             // Work-level provider ids join rows whose BaseBookId differs (e.g. an audiobook row added separately).
             // Variant rows are tied to their base by BaseBookId only, so skip them here.
-            var ordinary = Enumerable.Range(0, rows.Count).Where(i => !rows[i].IsWantedVariantRow()).ToList();
-            for (var x = 0; x < ordinary.Count; x++)
+            var byWorkId = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < rows.Count; i++)
             {
-                for (var y = x + 1; y < ordinary.Count; y++)
+                if (rows[i].IsWantedVariantRow())
                 {
-                    if (Find(ordinary[x]) != Find(ordinary[y]) && WorkIdMatcher.WorkProviderIdMatches(rows[ordinary[x]], rows[ordinary[y]]))
+                    continue;
+                }
+
+                foreach (var workId in WorkIdMatcher.GetWorkProviderIds(rows[i]))
+                {
+                    if (byWorkId.TryGetValue(workId, out var first))
                     {
-                        Union(ordinary[x], ordinary[y]);
+                        Union(first, i);
+                    }
+                    else
+                    {
+                        byWorkId[workId] = i;
                     }
                 }
             }

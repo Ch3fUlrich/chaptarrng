@@ -36,8 +36,8 @@ namespace Chaptarr.Core.Test.Books
         {
             return new List<Book>
             {
-                new Book { Id = 1, AuthorId = 9, BaseBookId = "w1", MediaType = BookMediaType.Ebook },
-                new Book { Id = 2, AuthorId = 9, BaseBookId = "w1", MediaType = BookMediaType.Audiobook },
+                new Book { Id = 1, AuthorId = 9, BaseBookId = "w1", HardcoverBookId = "hc:1", MediaType = BookMediaType.Ebook },
+                new Book { Id = 2, AuthorId = 9, BaseBookId = "w1-audio", HardcoverBookId = "hc:1", MediaType = BookMediaType.Audiobook },
                 new Book { Id = 3, AuthorId = 9, BaseBookId = "w2", MediaType = BookMediaType.Ebook },
                 new Book { Id = 4, AuthorId = 9, BaseBookId = "w1", MediaType = BookMediaType.Ebook, TitleSlug = "w1_wanted_ebook_deu_5", AddOptions = new AddBookOptions { AddType = BookAddType.Manual } }
             };

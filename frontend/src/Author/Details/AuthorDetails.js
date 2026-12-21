@@ -30,10 +30,10 @@ import getSelectedIds from 'Utilities/Table/getSelectedIds';
 import selectAll from 'Utilities/Table/selectAll';
 import toggleSelected from 'Utilities/Table/toggleSelected';
 import InteractiveImportModal from '../../InteractiveImport/InteractiveImportModal';
+import AuthorDetailsControls from './AuthorDetailsControls';
 import AuthorDetailsHeaderConnector from './AuthorDetailsHeaderConnector';
 import AuthorDetailsSeasonConnector from './AuthorDetailsSeasonConnector';
 import AuthorDetailsSeriesConnector from './AuthorDetailsSeriesConnector';
-import AuthorDetailsControls from './AuthorDetailsControls';
 import AuthorWorks from './AuthorWorks';
 import SelectAuthorRootFolderModal from './SelectAuthorRootFolderModal';
 import styles from './AuthorDetails.css';
@@ -566,7 +566,7 @@ class AuthorDetails extends Component {
                       className={styles.tab}
                       selectedClassName={styles.selectedTab}
                     >
-                      {translate('Works')}
+                      {translate('ui.author.works.title')}
                     </Tab>
 
                     {
@@ -654,7 +654,7 @@ class AuthorDetails extends Component {
                   </TabPanel>
 
                   <TabPanel>
-                    <AuthorWorks authorId={id} />
+                    <AuthorWorks key={id} authorId={id} />
                   </TabPanel>
                 </Tabs>
             }

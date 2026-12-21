@@ -6168,5 +6168,38 @@
     "patterns": [
       "Queued at the peer (place {value0})."
     ]
+  },
+  {
+    "id": "server.message.wantedFormatRejected",
+    "source": "Format {value0} is not in the wanted {value1} formats",
+    "parameters": [
+      {
+        "name": "value0",
+        "description": "Release format"
+      },
+      {
+        "name": "value1",
+        "description": "Media type"
+      }
+    ],
+    "patterns": [
+      "Format {value0} is not in the wanted {value1} formats"
+    ]
+  },
+  {
+    "id": "ui.author.works.configureLanguages",
+    "source": "Configure wanted languages under Settings > Versions first",
+    "parameters": [],
+    "patterns": [
+      "Configure wanted languages under Settings > Versions first"
+    ]
+  },
+  {
+    "id": "server.message.worksAuthorIdRequired",
+    "source": "authorId is required",
+    "parameters": [],
+    "patterns": [
+      "authorId is required"
+    ]
   }
 ]

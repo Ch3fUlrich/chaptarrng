@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+
 import { versionLabel, versionState } from '../src/Author/Details/workVersions.js';
 
 test('label combines medium and language', () => {
-  assert.equal(versionLabel({ mediaType: 'audiobook', language: 'deu' }), 'AUDIO DEU');
-  assert.equal(versionLabel({ mediaType: 'ebook', language: 'eng' }), 'EBOOK ENG');
-  assert.equal(versionLabel({ mediaType: 'ebook', language: null }), 'EBOOK');
+  assert.equal(versionLabel({ mediaType: 'audiobook', language: 'deu' }, 'Hörbuch'), 'Hörbuch DEU');
+  assert.equal(versionLabel({ mediaType: 'ebook', language: 'eng' }, 'eBook'), 'eBook ENG');
+  assert.equal(versionLabel({ mediaType: 'ebook', language: null }, 'eBook'), 'eBook');
 });
 
 test('state: file wins over monitored', () => {
