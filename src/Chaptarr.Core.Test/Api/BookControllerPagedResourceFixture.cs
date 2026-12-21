@@ -11,6 +11,7 @@ using NzbDrone.Core.AuthorStats;
 using NzbDrone.Core.Books;
 using NzbDrone.Core.MediaCover;
 using NzbDrone.Core.MediaCover.Commands;
+using NzbDrone.Core.MediaFiles;
 using MediaCoverModel = NzbDrone.Core.MediaCover.MediaCover;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Validation;
@@ -90,6 +91,41 @@ namespace Chaptarr.Core.Test.Api
             });
 
             bookService.Verify(service => service.GetBooksPaged(0, 50, "bookshelfTitle", "ASC", false, null, null, null, null, null), Times.Once);
+        }
+
+        [Test]
+        public void should_load_native_availability_for_the_entire_page_in_one_call()
+        {
+            var bookService = new Mock<IBookService>();
+            bookService.Setup(service => service.GetBooksPaged(0, 50, "bookshelfTitle", "ASC", false, null, null, null, null, null))
+                .Returns(new PagedBookResource
+                {
+                    Records = new List<Book>
+                    {
+                        new Book { Id = 20, Title = "The Lantern Workshop", LanguageCode = "deu" },
+                        new Book { Id = 21, Title = "Harbor Instruments" }
+                    },
+                    TotalCount = 2,
+                    PageSize = 50
+                });
+            var files = new Mock<IMediaFileService>(MockBehavior.Strict);
+            files.Setup(service => service.GetFilesByBooks(It.Is<List<int>>(ids => ids.SequenceEqual(new[] { 20, 21 }))))
+                .Returns(new List<BookFile>
+                {
+                    new BookFile { Path = "/library/lantern.epub", Edition = new Edition { BookId = 20, Language = "deu" } }
+                });
+            var controller = CreateController(bookService.Object, mediaFileService: files.Object);
+
+            var result = (OkObjectResult)controller.GetBooksPaged().Result;
+            var page = (PagedBookApiResource)result.Value;
+            Assert.Multiple(() =>
+            {
+                Assert.That(page.Records[0].Availability.CanRead, Is.True);
+                Assert.That(page.Records[0].Availability.Languages, Is.EqualTo(new[] { "deu" }));
+                Assert.That(page.Records[1].Availability.CanRead, Is.False);
+                Assert.That(page.Records[1].Availability.CanListen, Is.False);
+            });
+            files.VerifyAll();
         }
 
         [Test]
@@ -311,7 +347,8 @@ namespace Chaptarr.Core.Test.Api
             IBookService bookService,
             IBookshelfLegacyIdentityMapService legacyIdentityMap = null,
             IManageCommandQueue commandQueue = null,
-            IAuthorService authorService = null)
+            IAuthorService authorService = null,
+            IMediaFileService mediaFileService = null)
         {
             var seriesLinks = new Mock<ISeriesBookLinkService>();
             seriesLinks.Setup(service => service.GetLinksByBook(It.IsAny<List<int>>()))
@@ -331,6 +368,9 @@ namespace Chaptarr.Core.Test.Api
             coverMapper.Setup(mapper => mapper.ConvertToBookshelfLocalUrls(It.IsAny<int>(), It.IsAny<MediaCoverEntity>(), It.IsAny<IEnumerable<MediaCoverModel>>()))
                 .Callback<int, MediaCoverEntity, IEnumerable<MediaCoverModel>>(legacyCovers.ConvertToBookshelfLocalUrls);
 
+            mediaFileService ??= Mock.Of<IMediaFileService>(service =>
+                service.GetFilesByBooks(It.IsAny<List<int>>()) == new List<BookFile>());
+
             var controller = new BookController(
                 authorService: authorService,
                 bookService: bookService,
@@ -339,7 +379,7 @@ namespace Chaptarr.Core.Test.Api
                 editionSelector: null,
                 seriesBookLinkService: seriesLinks.Object,
                 authorStatisticsService: authorStatistics.Object,
-                mediaFileService: null,
+                mediaFileService: mediaFileService,
                 coverMapper: coverMapper.Object,
                 mediaCoverProxy: null,
                 upgradableSpecification: null,

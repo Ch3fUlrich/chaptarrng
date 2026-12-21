@@ -14,11 +14,11 @@ namespace Chaptarr.Core.Test.DecisionEngine
     [TestFixture]
     public class SeriesAsAuthorMediaTypeFixture
     {
-        private const string AudioReleaseTitle = "Bibi Blocksberg-Folge 1 Hexen gibt es doch-16BIT-44-KHZ-WEB-FLAC-2017-WALKMAN";
-        private const string EbookReleaseTitle = "Bibi Blocksberg-Folge 1 Hexen gibt es doch-16BIT-44-KHZ-WEB-EPUB-2017-WALKMAN";
-        private const string ReleaseAuthor = "Bibi Blocksberg";
-        private const string BookTitle = "Hexen gibt es doch";
-        private const string SeriesName = "Bibi Blocksberg";
+        private const string AudioReleaseTitle = "Fritzi Funkelwald-Folge 1 Hexen am Laternenweg-16BIT-44-KHZ-WEB-FLAC-2017-KLANGTEAM";
+        private const string EbookReleaseTitle = "Fritzi Funkelwald-Folge 1 Hexen am Laternenweg-16BIT-44-KHZ-WEB-EPUB-2017-KLANGTEAM";
+        private const string ReleaseAuthor = "Fritzi Funkelwald";
+        private const string BookTitle = "Hexen am Laternenweg";
+        private const string SeriesName = "Fritzi Funkelwald";
         private const string SeriesPosition = "1";
 
         private Logger _logger;
@@ -109,7 +109,7 @@ namespace Chaptarr.Core.Test.DecisionEngine
         {
             return new Author
             {
-                Name = "Elfie Donnelly",
+                Name = "Mira Tannfeld",
                 EbookMonitored = true,
                 AudiobookMonitored = true
             };

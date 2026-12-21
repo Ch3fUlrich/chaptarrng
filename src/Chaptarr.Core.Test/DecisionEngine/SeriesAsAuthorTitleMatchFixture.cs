@@ -13,13 +13,13 @@ namespace Chaptarr.Core.Test.DecisionEngine
     [TestFixture]
     public class SeriesAsAuthorTitleMatchFixture
     {
-        [TestCase("Bibi Blocksberg-Folge 1 Hexen gibt es doch-16BIT-44-KHZ-WEB-FLAC-2017-WALKMAN", "Bibi Blocksberg", true, null)]
-        [TestCase("Bibi Blocksberg-Folge 1 Hexen gibt es doch-16BIT-44-KHZ-WEB-FLAC-1980-WALKMAN", "Bibi Blocksberg", true, null)]
-        [TestCase("Bibi Blocksberg - 001 - Bibi Hexen gibt es doch", "", true, null)]
-        [TestCase("Helen Harper-Hexen gibt es doch - Hex Files, Band 1 (Ungekuerzt)-16BIT-44-KHZ-WEB-FLAC-2020-WALKMAN", "Helen Harper", false, "Title/Author mismatch")]
-        [TestCase("Helen Harper - Hex Files - Hexen gibt es doch Band 1 Ungekuerzt-Audiobook-WEB-DE-2020-AUDiAL", "Helen Harper", false, null)]
-        [TestCase("Helen Harper - Hex Files 01 - Hexen gibt es doch", "", false, null)]
-        [TestCase("Helen Harper - Hex Files - Band 01 - Hexen gibt es doch", "", false, null)]
+        [TestCase("Fritzi Funkelwald-Folge 1 Hexen am Laternenweg-16BIT-44-KHZ-WEB-FLAC-2017-KLANGTEAM", "Fritzi Funkelwald", true, null)]
+        [TestCase("Fritzi Funkelwald-Folge 1 Hexen am Laternenweg-16BIT-44-KHZ-WEB-FLAC-1980-KLANGTEAM", "Fritzi Funkelwald", true, null)]
+        [TestCase("Fritzi Funkelwald - 001 - Fritzi Hexen am Laternenweg", "", true, null)]
+        [TestCase("Lena Silberborn-Hexen am Laternenweg - Hexenchronik, Band 1 (Ungekuerzt)-16BIT-44-KHZ-WEB-FLAC-2020-KLANGTEAM", "Lena Silberborn", false, "Title/Author mismatch")]
+        [TestCase("Lena Silberborn - Hexenchronik - Hexen am Laternenweg Band 1 Ungekuerzt-Audiobook-WEB-DE-2020-KLANGWERK", "Lena Silberborn", false, null)]
+        [TestCase("Lena Silberborn - Hexenchronik 01 - Hexen am Laternenweg", "", false, null)]
+        [TestCase("Lena Silberborn - Hexenchronik - Band 01 - Hexen am Laternenweg", "", false, null)]
         public void should_evaluate_series_as_author_or_leading_series_episode(
             string releaseTitle,
             string releaseAuthor,
@@ -53,17 +53,17 @@ namespace Chaptarr.Core.Test.DecisionEngine
             }
         }
 
-        [TestCase("The Witcher", "The Witcher - 001 - Hexen gibt es doch", true)]
-        [TestCase("Diary of a Wimpy Kid", "Diary of a Wimpy Kid - 001 - Hexen gibt es doch", true)]
-        [TestCase("Babylon 5", "Babylon 5 - 001 - Hexen gibt es doch", true)]
+        [TestCase("The Clockmaker", "The Clockmaker - 001 - Hexen am Laternenweg", true)]
+        [TestCase("Letters of a Lost Cartographer", "Letters of a Lost Cartographer - 001 - Hexen am Laternenweg", true)]
+        [TestCase("Hafenstation 5", "Hafenstation 5 - 001 - Hexen am Laternenweg", true)]
         // a series name with its own trailing number plus a bare title is still the series-prefixed title, not an episode mismatch
-        [TestCase("Babylon 5", "Babylon 5 - Hexen gibt es doch", true)]
+        [TestCase("Hafenstation 5", "Hafenstation 5 - Hexen am Laternenweg", true)]
         public void leading_series_episode_uses_raw_series_tokens(string seriesName, string releaseTitle, bool expectedAccepted)
         {
-            var targetBook = new Book { Title = "Hexen gibt es doch", SeriesName = seriesName, SeriesPosition = "1", MediaType = BookMediaType.Audiobook };
+            var targetBook = new Book { Title = "Hexen am Laternenweg", SeriesName = seriesName, SeriesPosition = "1", MediaType = BookMediaType.Audiobook };
             var criteria = new BookSearchCriteria
             {
-                Author = new Author { Name = "Elfie Donnelly" },
+                Author = new Author { Name = "Mira Tannfeld" },
                 Books = new List<Book> { targetBook },
                 InteractiveSearch = true
             };
@@ -77,19 +77,19 @@ namespace Chaptarr.Core.Test.DecisionEngine
         [Test]
         public void should_treat_series_author_as_positive_identity_evidence()
         {
-            var expectedAuthor = new Author { Name = "Elfie Donnelly" };
+            var expectedAuthor = new Author { Name = "Mira Tannfeld" };
             var targetBook = new Book
             {
-                Title = "Hexen gibt es doch",
-                SeriesName = "Bibi Blocksberg",
+                Title = "Hexen am Laternenweg",
+                SeriesName = "Fritzi Funkelwald",
                 SeriesPosition = "1",
                 MediaType = BookMediaType.Audiobook
             };
 
             var release = new ReleaseInfo
             {
-                Title = "Bibi Blocksberg-Folge 1 Hexen gibt es doch-16BIT-44-KHZ-WEB-FLAC-2017-WALKMAN",
-                Author = "Bibi Blocksberg",
+                Title = "Fritzi Funkelwald-Folge 1 Hexen am Laternenweg-16BIT-44-KHZ-WEB-FLAC-2017-KLANGTEAM",
+                Author = "Fritzi Funkelwald",
                 PublishDate = DateTime.UtcNow
             };
 
@@ -105,15 +105,15 @@ namespace Chaptarr.Core.Test.DecisionEngine
         {
             var targetBook = new Book
             {
-                Title = "Hexen gibt es doch",
-                SeriesName = "Bibi Blocksberg",
+                Title = "Hexen am Laternenweg",
+                SeriesName = "Fritzi Funkelwald",
                 SeriesPosition = "1",
                 MediaType = BookMediaType.Audiobook
             };
 
             return new BookSearchCriteria
             {
-                Author = new Author { Name = "Elfie Donnelly" },
+                Author = new Author { Name = "Mira Tannfeld" },
                 Books = new List<Book> { targetBook },
                 InteractiveSearch = true
             };

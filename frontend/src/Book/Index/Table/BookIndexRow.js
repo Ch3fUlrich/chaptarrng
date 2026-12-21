@@ -308,8 +308,8 @@ class BookIndexRow extends Component {
                   className={styles[name]}
                 >
                   {[
-                    availability?.canRead ? translate('Read') : null,
-                    availability?.canListen ? translate('Listen') : null
+                    availability?.canRead ? translate('ui.book.availability.read') : null,
+                    availability?.canListen ? translate('ui.book.availability.listen') : null
                   ].filter(Boolean).join(' / ')}
                 </VirtualTableRowCell>
               );

@@ -104,7 +104,7 @@ function DownloadClientOptions(props) {
             </FieldSet>
 
             <FieldSet
-              legend={translate('AllowUnknownReleaseLanguage')}
+              legend={translate('ui.settings.releaseLanguage.allowUnknown')}
             >
               <Form>
                 <FormGroup
@@ -112,12 +112,12 @@ function DownloadClientOptions(props) {
                   isAdvanced={true}
                   size={sizes.MEDIUM}
                 >
-                  <FormLabel>{translate('AllowUnknownReleaseLanguage')}</FormLabel>
+                  <FormLabel>{translate('ui.settings.releaseLanguage.allowUnknown')}</FormLabel>
 
                   <FormInputGroup
                     type={inputTypes.CHECK}
                     name="allowUnknownReleaseLanguage"
-                    helpText={translate('AllowUnknownReleaseLanguageHelpText')}
+                    helpText={translate('ui.settings.releaseLanguage.allowUnknownHelpText')}
                     onChange={onInputChange}
                     {...settings.allowUnknownReleaseLanguage}
                   />
@@ -126,7 +126,7 @@ function DownloadClientOptions(props) {
             </FieldSet>
 
             <FieldSet
-              legend={translate('GrabBudget')}
+              legend={translate('ui.settings.grabBudget.title')}
             >
               <Form>
                 <FormGroup
@@ -134,12 +134,12 @@ function DownloadClientOptions(props) {
                   isAdvanced={true}
                   size={sizes.MEDIUM}
                 >
-                  <FormLabel>{translate('GrabBudgetEnabled')}</FormLabel>
+                  <FormLabel>{translate('ui.settings.grabBudget.enabled')}</FormLabel>
 
                   <FormInputGroup
                     type={inputTypes.CHECK}
                     name="grabBudgetEnabled"
-                    helpText={translate('GrabBudgetEnabledHelpText')}
+                    helpText={translate('ui.settings.grabBudget.enabledHelpText')}
                     onChange={onInputChange}
                     {...settings.grabBudgetEnabled}
                   />
@@ -150,13 +150,13 @@ function DownloadClientOptions(props) {
                   isAdvanced={true}
                   size={sizes.MEDIUM}
                 >
-                  <FormLabel>{translate('GrabBudgetMaxPerRun')}</FormLabel>
+                  <FormLabel>{translate('ui.settings.grabBudget.maxPerRun')}</FormLabel>
 
                   <FormInputGroup
                     type={inputTypes.NUMBER}
                     name="grabBudgetMaxPerRun"
                     min={0}
-                    helpText={translate('GrabBudgetMaxPerRunHelpText')}
+                    helpText={translate('ui.settings.grabBudget.maxPerRunHelpText')}
                     onChange={onInputChange}
                     {...settings.grabBudgetMaxPerRun}
                   />
@@ -167,13 +167,13 @@ function DownloadClientOptions(props) {
                   isAdvanced={true}
                   size={sizes.MEDIUM}
                 >
-                  <FormLabel>{translate('GrabBudgetMaxPerDay')}</FormLabel>
+                  <FormLabel>{translate('ui.settings.grabBudget.maxPerDay')}</FormLabel>
 
                   <FormInputGroup
                     type={inputTypes.NUMBER}
                     name="grabBudgetMaxPerDay"
                     min={0}
-                    helpText={translate('GrabBudgetMaxPerDayHelpText')}
+                    helpText={translate('ui.settings.grabBudget.maxPerDayHelpText')}
                     onChange={onInputChange}
                     {...settings.grabBudgetMaxPerDay}
                   />
@@ -184,13 +184,13 @@ function DownloadClientOptions(props) {
                   isAdvanced={true}
                   size={sizes.MEDIUM}
                 >
-                  <FormLabel>{translate('GrabBudgetMaxActiveQueue')}</FormLabel>
+                  <FormLabel>{translate('ui.settings.grabBudget.maxActiveQueue')}</FormLabel>
 
                   <FormInputGroup
                     type={inputTypes.NUMBER}
                     name="grabBudgetMaxActiveQueue"
                     min={0}
-                    helpText={translate('GrabBudgetMaxActiveQueueHelpText')}
+                    helpText={translate('ui.settings.grabBudget.maxActiveQueueHelpText')}
                     onChange={onInputChange}
                     {...settings.grabBudgetMaxActiveQueue}
                   />
@@ -201,13 +201,13 @@ function DownloadClientOptions(props) {
                   isAdvanced={true}
                   size={sizes.MEDIUM}
                 >
-                  <FormLabel>{translate('GrabBudgetMaxConsecutiveFailures')}</FormLabel>
+                  <FormLabel>{translate('ui.settings.grabBudget.maxConsecutiveFailures')}</FormLabel>
 
                   <FormInputGroup
                     type={inputTypes.NUMBER}
                     name="grabBudgetMaxConsecutiveFailures"
                     min={0}
-                    helpText={translate('GrabBudgetMaxConsecutiveFailuresHelpText')}
+                    helpText={translate('ui.settings.grabBudget.maxConsecutiveFailuresHelpText')}
                     onChange={onInputChange}
                     {...settings.grabBudgetMaxConsecutiveFailures}
                   />
@@ -218,12 +218,12 @@ function DownloadClientOptions(props) {
                   isAdvanced={true}
                   size={sizes.MEDIUM}
                 >
-                  <FormLabel>{translate('GrabBudgetApplyToInteractive')}</FormLabel>
+                  <FormLabel>{translate('ui.settings.grabBudget.applyToInteractive')}</FormLabel>
 
                   <FormInputGroup
                     type={inputTypes.CHECK}
                     name="grabBudgetApplyToInteractive"
-                    helpText={translate('GrabBudgetApplyToInteractiveHelpText')}
+                    helpText={translate('ui.settings.grabBudget.applyToInteractiveHelpText')}
                     onChange={onInputChange}
                     {...settings.grabBudgetApplyToInteractive}
                   />
@@ -234,12 +234,12 @@ function DownloadClientOptions(props) {
                   isAdvanced={true}
                   size={sizes.MEDIUM}
                 >
-                  <FormLabel>{translate('GrabBudgetDryRun')}</FormLabel>
+                  <FormLabel>{translate('ui.settings.grabBudget.dryRun')}</FormLabel>
 
                   <FormInputGroup
                     type={inputTypes.CHECK}
                     name="grabBudgetDryRun"
-                    helpText={translate('GrabBudgetDryRunHelpText')}
+                    helpText={translate('ui.settings.grabBudget.dryRunHelpText')}
                     onChange={onInputChange}
                     {...settings.grabBudgetDryRun}
                   />

@@ -78,7 +78,7 @@ namespace NzbDrone.Core.Download
 
             var budgetEnabled = IsGrabBudgetEnabled();
             var queueSnapshot = budgetEnabled ? GetActiveQueueCount() : 0;
-            var maxConsecutiveFailures = _configService?.GrabBudgetMaxConsecutiveFailures ?? 3;
+            var maxConsecutiveFailures = budgetEnabled ? _configService.GrabBudgetMaxConsecutiveFailures : 0;
             var consecutiveFailures = 0;
             var skippedCount = 0;
             var failedCount = 0;
@@ -307,24 +307,45 @@ namespace NzbDrone.Core.Download
                 return ProcessedDecisionResult.Rejected;
             }
 
+            // Indexer pushes are unattended and share the budget with search and RSS runs.
+            var budgetEnabled = IsGrabBudgetEnabled();
+            var isDryRun = budgetEnabled && _configService.GrabBudgetDryRun;
             if (decision.TemporarilyRejected)
             {
+                if (isDryRun)
+                {
+                    return ProcessedDecisionResult.Skipped;
+                }
+
                 _pendingReleaseService.Add(decision, PendingReleaseReason.Delay);
 
                 return ProcessedDecisionResult.Pending;
             }
 
-            // Single-release path used by the indexer release push: unattended ingest, so the budget always applies
-            // (GrabBudgetApplyToInteractive only governs the UI grab endpoints).
-            if (IsGrabBudgetEnabled())
+            if (budgetEnabled)
             {
+                var startedAt = DateTime.UtcNow;
                 var budget = _grabBudgetService.CheckBudget(0, GetActiveQueueCount());
+                if (budget.Allowed && GetCooldownIndexerIds().Contains(decision.RemoteBook.Release?.IndexerId ?? 0))
+                {
+                    budget = GrabBudgetResult.Block(GrabBudgetStopReason.IndexerCooldown, "The indexer is on cooldown.");
+                }
 
                 if (!budget.Allowed)
                 {
                     GrabBudgetResult = budget;
                     _logger.Info("Grab budget exhausted ({0}): {1} Skipping pushed release.", budget.StopReason, budget.Reason);
+                }
 
+                if (isDryRun)
+                {
+                    var detail = budget.Allowed ? "[would grab]" : $"[skipped: {budget.StopReason}]";
+                    _grabBudgetService.RecordBatch(budget.Allowed ? 1 : 0, budget.Allowed ? 0 : 1, 0,
+                        budget.StopReason, startedAt, $"{detail} {decision.RemoteBook.Release?.Title}");
+                }
+
+                if (!budget.Allowed || isDryRun)
+                {
                     return ProcessedDecisionResult.Skipped;
                 }
             }

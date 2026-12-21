@@ -66,7 +66,7 @@ namespace Chaptarr.Core.Test.IndexerTests
                     new Book
                     {
                         MediaType = BookMediaType.Audiobook,
-                        SeriesName = "Bibi Blocksberg",
+                        SeriesName = "Fritzi Funkelwald",
                         SeriesPosition = position
                     }
                 }
@@ -75,9 +75,9 @@ namespace Chaptarr.Core.Test.IndexerTests
             var chain = generator.GetSearchRequests(searchCriteria);
             var urls = chain.GetTier(chain.Tiers - 1).SelectMany(s => s.Select(r => r.HttpRequest.Url.FullUri)).ToList();
 
-            Assert.That(urls, Has.Some.Contains("t=book").And.Contains("title=Bibi%20Blocksberg%20Der%20Zauberspiegel"));
-            Assert.That(urls, Has.Some.Contains("t=book").And.Contains($"title=Bibi%20Blocksberg%20{position}"));
-            Assert.That(urls, Has.Some.Contains("t=search").And.Contains($"q=Bibi%20Blocksberg%20{position}"));
+            Assert.That(urls, Has.Some.Contains("t=book").And.Contains("title=Fritzi%20Funkelwald%20Der%20Zauberspiegel"));
+            Assert.That(urls, Has.Some.Contains("t=book").And.Contains($"title=Fritzi%20Funkelwald%20{position}"));
+            Assert.That(urls, Has.Some.Contains("t=search").And.Contains($"q=Fritzi%20Funkelwald%20{position}"));
         }
 
         [Test]

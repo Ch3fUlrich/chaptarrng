@@ -10,6 +10,7 @@ const matching = require('../src/Utilities/Localization/server-message-match.cjs
 const records = require('../src/Utilities/Localization/server-messages.json');
 const ledger = require('../../docs/localization/source-followup-20261031.json');
 const currentSourceSnapshot = require('../../docs/localization/source-followup-20261101.json');
+const sourceFingerprints = require('../../docs/localization/source-message-hashes.json');
 const ui = require('../../docs/localization/followup-ui-sources.json');
 const english = require('../../src/NzbDrone.Core/Localization/Core/en.json');
 const root = path.resolve(__dirname, '../..');
@@ -81,7 +82,8 @@ test('historical source ledger retains its 69-key inventory and current IDs rema
   const wrapperAudit = serverInventory.sourceExtensions.find(({ id }) => id === '20261031-diagnostic-exception-wrappers');
   const localeRegistry = require('../../src/NzbDrone.Core/Localization/Core/ui-locales.json');
   const tags = new Set(['es', 'zh-Hans', 'hi', 'de', 'ja', 'fr', 'pt-BR', 'ar', 'ko', 'zh-Hant', 'vi', 'id']);
-  assert.equal(Object.keys(english).length, currentSourceSnapshot.counts.englishSourceIds);
+  assert.equal(currentSourceSnapshot.counts.englishSourceIds, 4173);
+  assert.deepEqual(Object.keys(english).sort(), Object.keys(sourceFingerprints.messages).sort());
   const reviewedIds = [...new Set([...ledger.newSourceIds, ...wrapperAudit.sourceIds, ...ledger.reusedSourceIds])];
   for (const id of reviewedIds) assert.equal(typeof english[id], 'string', id);
   for (const locale of localeRegistry.locales.filter(({ tag }) => tags.has(tag))) {
