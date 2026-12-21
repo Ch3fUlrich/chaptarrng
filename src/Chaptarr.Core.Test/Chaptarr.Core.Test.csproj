@@ -31,6 +31,7 @@
     <ProjectReference Include="..\Chaptarr.Diagnostics\Chaptarr.Diagnostics.csproj" />
     <ProjectReference Include="..\Chaptarr.Api.V1\Chaptarr.Api.V1.csproj" />
     <ProjectReference Include="..\NzbDrone.Host\Chaptarr.Host.csproj" />
+    <ProjectReference Include="..\NzbDrone.Mono\Chaptarr.Mono.csproj" />
     <ProjectReference Include="..\NzbDrone.Windows\Chaptarr.Windows.csproj" />
   </ItemGroup>
 </Project>

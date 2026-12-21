@@ -45,8 +45,8 @@ namespace Chaptarr.Core.Test.Datastore
                             StopReason INTEGER NOT NULL, Details TEXT NULL);
                         CREATE INDEX IX_GrabBudgetBatch_StartedAt ON GrabBudgetBatch (StartedAt);
                         INSERT INTO VersionInfo (Version, AppliedOn, Description)
-                            VALUES (108, CURRENT_TIMESTAMP, 'old fork budget log'),
-                                   (109, CURRENT_TIMESTAMP, 'old fork budget batch');
+                            VALUES (108, CURRENT_TIMESTAMP, 'add_grab_budget_log'),
+                                   (109, CURRENT_TIMESTAMP, 'add_grab_budget_batch');
                         INSERT INTO RemotePathMappings (Id, DownloadClientId, Host, RemotePath, LocalPath)
                             VALUES (1, 0, 'download.example', '/remote/usenet/completed/', '/downloads/'),
                                    (2, 0, 'download.example', '/remote/usenet/test/', '/test/');
