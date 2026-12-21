@@ -91,14 +91,14 @@ namespace Chaptarr.Core.Test.Datastore
                 AssertHistory(db, 129, "add_grab_budget_log", AppliedOn);
                 AssertHistory(db, 130, batchAlreadyRemapped ? "retained target history" : "add_grab_budget_batch", targetBatchAppliedOn);
                 AssertHistory(db, 131, "add_missing_search_attempt", AppliedOn);
-                Assert.That(ReadHistory(db).Any(r => r.Version == 132), Is.EqualTo(hasIllustratedQualities));
+                Assert.That(ReadHistory(db).Single(r => r.Version == 132).Description, Is.EqualTo("add_illustrated_ebook_qualities"));
                 if (hasIllustratedQualities)
                 {
                     AssertHistory(db, 132, "add_illustrated_ebook_qualities", AppliedOn);
-                    Assert.That(db.Query<string>("SELECT Title FROM QualityDefinitions WHERE Quality BETWEEN 5 AND 7 ORDER BY Quality"),
-                        Is.EqualTo(new[] { "CBZ", "CBR", "CB7" }));
                 }
 
+                Assert.That(db.Query<string>("SELECT Title FROM QualityDefinitions WHERE Quality BETWEEN 5 AND 7 ORDER BY Quality"),
+                    Is.EqualTo(new[] { "CBZ", "CBR", "CB7" }));
                 Assert.That(db.QuerySingle<int>("SELECT COUNT(*) FROM pragma_table_info('Books') WHERE name = 'AdditionalMetadataProviderId'"), Is.EqualTo(1));
                 Assert.That(db.QuerySingle<int>("SELECT COUNT(*) FROM pragma_table_info('BookFiles') WHERE name = 'LastRemoteSearchTime'"), Is.EqualTo(1));
                 Assert.That(db.QuerySingle<int>("SELECT COUNT(*) FROM pragma_table_info('PendingAuthorImport') WHERE name = 'SelectedRemoteEditions'"), Is.EqualTo(1));
