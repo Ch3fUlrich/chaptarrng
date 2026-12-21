@@ -13090,7 +13090,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/ExternalToolsService.cs",
-          "line": 519,
+          "line": 521,
           "sourceLine": "result.ErrorMessage = \"Process failed to start\";",
           "sourceLineSha256": "1cb279507e237a672e144273ed0ddcbd24bb8eca075fa6ccbc53ba32862699b0",
           "category": "operational-message",
@@ -16281,7 +16281,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/MediaFiles/ExternalToolsService.cs",
-          "line": 534,
+          "line": 536,
           "sourceLine": "result.ErrorMessage = \"Process cancelled\";",
           "sourceLineSha256": "6a9107ae933db11e32272f5dc882264720e04562043e520c2e29323f440fd304",
           "category": "operational-message",
