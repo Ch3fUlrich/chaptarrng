@@ -143,12 +143,6 @@ namespace NzbDrone.Core.Soulseek
         public bool IsLoggedIn => State != null && State.Contains("LoggedIn", StringComparison.OrdinalIgnoreCase);
     }
 
-    public class SlskdConnection
-    {
-        public string BaseUrl { get; set; }
-        public string ApiKey { get; set; }
-    }
-
     public class SlskdApiException : Exception
     {
         public int StatusCode { get; }

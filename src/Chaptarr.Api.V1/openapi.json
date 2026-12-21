@@ -17342,7 +17342,8 @@
           "unknown",
           "usenet",
           "torrent",
-          "direct"
+          "direct",
+          "soulseek"
         ],
         "type": "string"
       },

@@ -10,6 +10,7 @@ history grouped from conventional commits.
 
 #### Added
 
+- Search and download ebooks and audiobooks through Soulseek with slskd. Soulseek observes the longer of the Usenet and torrent delays. [@olnir](https://github.com/olnir) requested [slskd support upstream](https://github.com/Chaptarr/chaptarr/issues/138). ChaptarrNG independently integrated the indexer and download client.
 - Exchange chapter reactions with a reading buddy and reveal them as you finish chapters.
 - Plan series reading order and share confirmed gaps from your browser. Source checkouts include local audiobook review, blind samples and EPUB chapter alignment tools.
 - Search Newznab with German transliterations and series-title or episode-number variants. Recognize releases that use the series as the author when the title or episode supplies matching evidence.

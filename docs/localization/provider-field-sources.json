@@ -132,6 +132,20 @@
           "kind": "Label",
           "sourceLine": "[FieldDefinition(3, Label = \"ApiKey\", Type = FieldType.Password, Privacy = PrivacyLevel.ApiKey, HelpText = \"provider.bookOrbit.apiKeyHelp\")]",
           "sourceLineSha256": "5059ce18293e8b5ac9e21a03b69e693732b3b4ee6c50611654f7818b2ed294d4"
+        },
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 49,
+          "kind": "Label",
+          "sourceLine": "[FieldDefinition(1, Label = \"ApiKey\", Type = FieldType.Password, Privacy = PrivacyLevel.ApiKey, HelpText = \"provider.field.slskdApiKeyHelp\")]",
+          "sourceLineSha256": "b6e5a254f9bd25507240f86517b48a8eee191cac22e4e8d2c58214b375dbd095"
+        },
+        {
+          "file": "src/NzbDrone.Core/Download/Clients/Slskd/SlskdDownloadClientSettings.cs",
+          "line": 27,
+          "kind": "Label",
+          "sourceLine": "[FieldDefinition(1, Label = \"ApiKey\", Type = FieldType.Password, Privacy = PrivacyLevel.ApiKey, HelpText = \"provider.field.slskdApiKeyHelp\")]",
+          "sourceLineSha256": "b6e5a254f9bd25507240f86517b48a8eee191cac22e4e8d2c58214b375dbd095"
         }
       ],
       "protectedLiterals": [
@@ -8232,14 +8246,410 @@
         }
       ],
       "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdUrl",
+      "source": "slskd URL",
+      "sourceFingerprint": "ec5678b00930b1559067e4f459d53c091126c7a01485f04a02694d078e3e33dc",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 46,
+          "kind": "Label",
+          "sourceLine": "[FieldDefinition(0, Label = \"provider.field.slskdUrl\", HelpText = \"provider.field.slskdUrlHelp\")]",
+          "sourceLineSha256": "11284b3b27dd40dbc501163bfb2be7dfd2d46989bf2fa0309ed694b63b8ced77"
+        },
+        {
+          "file": "src/NzbDrone.Core/Download/Clients/Slskd/SlskdDownloadClientSettings.cs",
+          "line": 24,
+          "kind": "Label",
+          "sourceLine": "[FieldDefinition(0, Label = \"provider.field.slskdUrl\", HelpText = \"provider.field.slskdUrlHelp\")]",
+          "sourceLineSha256": "11284b3b27dd40dbc501163bfb2be7dfd2d46989bf2fa0309ed694b63b8ced77"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdUrlHelp",
+      "source": "Base URL of your slskd instance, for example http://slskd:5030 (slskd 0.26.0 or newer).",
+      "sourceFingerprint": "69d749fd945ee4489cdc335b7e4b3c3c63b51b0fb583514a45b6cfc93fc65870",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 46,
+          "kind": "HelpText",
+          "sourceLine": "[FieldDefinition(0, Label = \"provider.field.slskdUrl\", HelpText = \"provider.field.slskdUrlHelp\")]",
+          "sourceLineSha256": "11284b3b27dd40dbc501163bfb2be7dfd2d46989bf2fa0309ed694b63b8ced77"
+        },
+        {
+          "file": "src/NzbDrone.Core/Download/Clients/Slskd/SlskdDownloadClientSettings.cs",
+          "line": 24,
+          "kind": "HelpText",
+          "sourceLine": "[FieldDefinition(0, Label = \"provider.field.slskdUrl\", HelpText = \"provider.field.slskdUrlHelp\")]",
+          "sourceLineSha256": "11284b3b27dd40dbc501163bfb2be7dfd2d46989bf2fa0309ed694b63b8ced77"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdApiKeyHelp",
+      "source": "slskd API key (slskd.yml: web.authentication.api_keys). Leave empty only if slskd authentication is disabled.",
+      "sourceFingerprint": "38fa049db885854722fda03b856ce253996e1b87b77e7c2f48383d85a68a7d4f",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 49,
+          "kind": "HelpText",
+          "sourceLine": "[FieldDefinition(1, Label = \"ApiKey\", Type = FieldType.Password, Privacy = PrivacyLevel.ApiKey, HelpText = \"provider.field.slskdApiKeyHelp\")]",
+          "sourceLineSha256": "b6e5a254f9bd25507240f86517b48a8eee191cac22e4e8d2c58214b375dbd095"
+        },
+        {
+          "file": "src/NzbDrone.Core/Download/Clients/Slskd/SlskdDownloadClientSettings.cs",
+          "line": 27,
+          "kind": "HelpText",
+          "sourceLine": "[FieldDefinition(1, Label = \"ApiKey\", Type = FieldType.Password, Privacy = PrivacyLevel.ApiKey, HelpText = \"provider.field.slskdApiKeyHelp\")]",
+          "sourceLineSha256": "b6e5a254f9bd25507240f86517b48a8eee191cac22e4e8d2c58214b375dbd095"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdSearchTimeout",
+      "source": "Search Timeout",
+      "sourceFingerprint": "2a34c9bed80c9d443af1cbb93326adbd4a60d362c5ec6f45056d5da24bbf4124",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 52,
+          "kind": "Label",
+          "sourceLine": "[FieldDefinition(2, Type = FieldType.Number, Label = \"provider.field.slskdSearchTimeout\", Unit = \"seconds\", HelpText = \"provider.field.slskdSearchTimeoutHelp\", Advanced = true)]",
+          "sourceLineSha256": "4779a30e3cff78f9e3ae8a891e831a7e0c0895f0c8599c798488012d1bb092b2"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdSearchTimeoutHelp",
+      "source": "How long one slskd network search may run.",
+      "sourceFingerprint": "7eda3e50b75452ae186b9c5255719755db8c40697c2e8bba75aeb217994c5efd",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 52,
+          "kind": "HelpText",
+          "sourceLine": "[FieldDefinition(2, Type = FieldType.Number, Label = \"provider.field.slskdSearchTimeout\", Unit = \"seconds\", HelpText = \"provider.field.slskdSearchTimeoutHelp\", Advanced = true)]",
+          "sourceLineSha256": "4779a30e3cff78f9e3ae8a891e831a7e0c0895f0c8599c798488012d1bb092b2"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdMaximumResults",
+      "source": "Maximum Results",
+      "sourceFingerprint": "bcf5ce534b89317039ba40bd91a2fe86c5c0e584869531cb9bc1d7be16a65fea",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 55,
+          "kind": "Label",
+          "sourceLine": "[FieldDefinition(3, Type = FieldType.Number, Label = \"provider.field.slskdMaximumResults\", HelpText = \"provider.field.slskdMaximumResultsHelp\", Advanced = true)]",
+          "sourceLineSha256": "82141f762bf71ec590b75e30061f00603ae4f8933db8feafffa010bfbe5a0d6c"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdMaximumResultsHelp",
+      "source": "Maximum results per search. The best release for each detected language is kept as the limit permits.",
+      "sourceFingerprint": "ba4cfa437824e1322568cdc75705e43ea19aeb88fac4fd5b770b720de44e4c65",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 55,
+          "kind": "HelpText",
+          "sourceLine": "[FieldDefinition(3, Type = FieldType.Number, Label = \"provider.field.slskdMaximumResults\", HelpText = \"provider.field.slskdMaximumResultsHelp\", Advanced = true)]",
+          "sourceLineSha256": "82141f762bf71ec590b75e30061f00603ae4f8933db8feafffa010bfbe5a0d6c"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdFreeUploadSlot",
+      "source": "Require Free Upload Slot",
+      "sourceFingerprint": "dd07514faef36b0c870d1a4e337619dc3126c2262fdf4203ff60f8a41d030b05",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 58,
+          "kind": "Label",
+          "sourceLine": "[FieldDefinition(4, Type = FieldType.Checkbox, Label = \"provider.field.slskdFreeUploadSlot\", HelpText = \"provider.field.slskdFreeUploadSlotHelp\")]",
+          "sourceLineSha256": "c2c35a06470f5dd9432c3c3f268985c3080498d36174e3613ae8ccf7352daf8f"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdFreeUploadSlotHelp",
+      "source": "Only use peers that can start the transfer immediately.",
+      "sourceFingerprint": "a01397e01422611d02a8f4c7d6417274daec7d6b920ac8bce142ccde04379281",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 58,
+          "kind": "HelpText",
+          "sourceLine": "[FieldDefinition(4, Type = FieldType.Checkbox, Label = \"provider.field.slskdFreeUploadSlot\", HelpText = \"provider.field.slskdFreeUploadSlotHelp\")]",
+          "sourceLineSha256": "c2c35a06470f5dd9432c3c3f268985c3080498d36174e3613ae8ccf7352daf8f"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdMaximumQueueLength",
+      "source": "Maximum Peer Queue Length",
+      "sourceFingerprint": "762d2c76d435f08f153e85ce921ae84344cfafdfedbd7a3f0cf5e5795cc0a1e0",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 61,
+          "kind": "Label",
+          "sourceLine": "[FieldDefinition(5, Type = FieldType.Number, Label = \"provider.field.slskdMaximumQueueLength\", HelpText = \"provider.field.slskdMaximumQueueLengthHelp\")]",
+          "sourceLineSha256": "6802fd2cdad915aeda554d3f52eeb870a417646ea7660d227c9e7141910fd47e"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdMaximumQueueLengthHelp",
+      "source": "Skip peers with a longer upload queue. 0 disables the filter.",
+      "sourceFingerprint": "e4af702119f3c33d8eb746d1da4f60997ab3a63349c83774d0a51d0352fa1f39",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 61,
+          "kind": "HelpText",
+          "sourceLine": "[FieldDefinition(5, Type = FieldType.Number, Label = \"provider.field.slskdMaximumQueueLength\", HelpText = \"provider.field.slskdMaximumQueueLengthHelp\")]",
+          "sourceLineSha256": "6802fd2cdad915aeda554d3f52eeb870a417646ea7660d227c9e7141910fd47e"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdMinimumUploadSpeed",
+      "source": "Minimum Peer Upload Speed",
+      "sourceFingerprint": "c345e9d7cd022188b82cdf6e8d71a1c96588b4c13b8032ddac315ad99cdd4409",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 64,
+          "kind": "Label",
+          "sourceLine": "[FieldDefinition(6, Type = FieldType.Number, Label = \"provider.field.slskdMinimumUploadSpeed\", Unit = \"KB/s\", HelpText = \"provider.field.slskdMinimumUploadSpeedHelp\")]",
+          "sourceLineSha256": "7ce7d317edbe70130255514d2d95e6b1798dde7784dfb4a4fbee43d29d6b3697"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdMinimumUploadSpeedHelp",
+      "source": "Skip peers that report a slower upload speed. 0 disables the filter.",
+      "sourceFingerprint": "85a1f83dd15515466bc7ebacdea9708d3f43dff83276104b907a095b99664b78",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 64,
+          "kind": "HelpText",
+          "sourceLine": "[FieldDefinition(6, Type = FieldType.Number, Label = \"provider.field.slskdMinimumUploadSpeed\", Unit = \"KB/s\", HelpText = \"provider.field.slskdMinimumUploadSpeedHelp\")]",
+          "sourceLineSha256": "7ce7d317edbe70130255514d2d95e6b1798dde7784dfb4a4fbee43d29d6b3697"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdMinimumAudiobookSize",
+      "source": "Minimum Audiobook Size",
+      "sourceFingerprint": "6f6f25cd06f486722ef9c352865c58aecb6ab09bef7ec3e0fd476d9c2e799112",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 67,
+          "kind": "Label",
+          "sourceLine": "[FieldDefinition(7, Type = FieldType.Number, Label = \"provider.field.slskdMinimumAudiobookSize\", Unit = \"MB\", HelpText = \"provider.field.slskdMinimumAudiobookSizeHelp\", Advanced = true)]",
+          "sourceLineSha256": "71de53a2b49d20dc7def8c311234fef890de46b932fdd943969fed8ead3ffe97"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdMinimumAudiobookSizeHelp",
+      "source": "Folders smaller than this are not offered as audiobooks.",
+      "sourceFingerprint": "b9a0ce18c858eb81fa987f7a4aefbaa9a70830f2a251e11caec818bd6e14cd1e",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 67,
+          "kind": "HelpText",
+          "sourceLine": "[FieldDefinition(7, Type = FieldType.Number, Label = \"provider.field.slskdMinimumAudiobookSize\", Unit = \"MB\", HelpText = \"provider.field.slskdMinimumAudiobookSizeHelp\", Advanced = true)]",
+          "sourceLineSha256": "71de53a2b49d20dc7def8c311234fef890de46b932fdd943969fed8ead3ffe97"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdMinimumTitleMatch",
+      "source": "Minimum Title Match",
+      "sourceFingerprint": "ef7af94a916e3417dd2cec4b19ef2eb6160fef798da832b4337fbf04c9ee4c89",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 70,
+          "kind": "Label",
+          "sourceLine": "[FieldDefinition(8, Type = FieldType.Number, Label = \"provider.field.slskdMinimumTitleMatch\", Unit = \"%\", HelpText = \"provider.field.slskdMinimumTitleMatchHelp\", Advanced = true)]",
+          "sourceLineSha256": "02f09e4592621cdff202e1322b7d05d569df01f96e4ae765357946f1fdc9df4e"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdMinimumTitleMatchHelp",
+      "source": "Share of the book title words that must appear in the remote path.",
+      "sourceFingerprint": "422ba570fdf80f312d30bf377bf60ee9524c2d096b902b3fcf28c8ccca6332ce",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 70,
+          "kind": "HelpText",
+          "sourceLine": "[FieldDefinition(8, Type = FieldType.Number, Label = \"provider.field.slskdMinimumTitleMatch\", Unit = \"%\", HelpText = \"provider.field.slskdMinimumTitleMatchHelp\", Advanced = true)]",
+          "sourceLineSha256": "02f09e4592621cdff202e1322b7d05d569df01f96e4ae765357946f1fdc9df4e"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdRequireAuthorInPath",
+      "source": "Require Author In Path",
+      "sourceFingerprint": "647133f8ccbf5858a87b181d925428502c1d6dffc471252ccec08b68bdcb091a",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 73,
+          "kind": "Label",
+          "sourceLine": "[FieldDefinition(9, Type = FieldType.Checkbox, Label = \"provider.field.slskdRequireAuthorInPath\", HelpText = \"provider.field.slskdRequireAuthorInPathHelp\", Advanced = true)]",
+          "sourceLineSha256": "95dfe9b10e7210f526075b4eae2aad93cf65ce451483388f0a270a8462a077ce"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdRequireAuthorInPathHelp",
+      "source": "The author's last name must appear in the remote path.",
+      "sourceFingerprint": "4fac042395f1a9fa6b69ca97641b99fc92b6b9927eba7102a8953a374818466d",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 73,
+          "kind": "HelpText",
+          "sourceLine": "[FieldDefinition(9, Type = FieldType.Checkbox, Label = \"provider.field.slskdRequireAuthorInPath\", HelpText = \"provider.field.slskdRequireAuthorInPathHelp\", Advanced = true)]",
+          "sourceLineSha256": "95dfe9b10e7210f526075b4eae2aad93cf65ce451483388f0a270a8462a077ce"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "AllowedLanguages",
+      "source": "Allowed Languages",
+      "sourceFingerprint": "ed1d77eaef3b9ad632f70bc8c2a73ee9b10438d48df4049f02001f5a08d0dafd",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 76,
+          "kind": "Label",
+          "sourceLine": "[FieldDefinition(10, Label = \"AllowedLanguages\", HelpText = \"provider.field.slskdLanguagesHelp\", Advanced = true)]",
+          "sourceLineSha256": "e84ea95f3146c8b914b13909ee2d4811b7ec5cde346fc6c6020041fc23c8b5a6"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdLanguagesHelp",
+      "source": "Enter comma-separated language names, such as German, English. Leave empty to accept every language.",
+      "sourceFingerprint": "aca1e22b9fa3c093fac6c03186beb9f57a2f8c5b80a28884e64ebc81192f1283",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 76,
+          "kind": "HelpText",
+          "sourceLine": "[FieldDefinition(10, Label = \"AllowedLanguages\", HelpText = \"provider.field.slskdLanguagesHelp\", Advanced = true)]",
+          "sourceLineSha256": "e84ea95f3146c8b914b13909ee2d4811b7ec5cde346fc6c6020041fc23c8b5a6"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdAllowUnknownLanguage",
+      "source": "Allow Unknown Language",
+      "sourceFingerprint": "8d3ad23188620ff509dff04bd667eceee85b0093042ae45d38191514d3ac7724",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 79,
+          "kind": "Label",
+          "sourceLine": "[FieldDefinition(11, Type = FieldType.Checkbox, Label = \"provider.field.slskdAllowUnknownLanguage\", HelpText = \"provider.field.slskdAllowUnknownLanguageHelp\", Advanced = true)]",
+          "sourceLineSha256": "847af3aab53ea1cfc1916cebeea8b8f28b7d2317c3c417a374abb0e6740db881"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdAllowUnknownLanguageHelp",
+      "source": "Keep releases whose language cannot be told from the remote path.",
+      "sourceFingerprint": "929817ddea4049d14a37208c2d3e812b37dd9b8be044ecfcdd6d81d0370946d1",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Indexers/Soulseek/SlskdIndexerSettings.cs",
+          "line": 79,
+          "kind": "HelpText",
+          "sourceLine": "[FieldDefinition(11, Type = FieldType.Checkbox, Label = \"provider.field.slskdAllowUnknownLanguage\", HelpText = \"provider.field.slskdAllowUnknownLanguageHelp\", Advanced = true)]",
+          "sourceLineSha256": "847af3aab53ea1cfc1916cebeea8b8f28b7d2317c3c417a374abb0e6740db881"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "DownloadClientDelugeSettingsDirectory",
+      "source": "Download Directory",
+      "sourceFingerprint": "f9c353d15ec8122786f29758b5c4bc1780f59813890fb6da9f2da567802f9761",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Download/Clients/Slskd/SlskdDownloadClientSettings.cs",
+          "line": 30,
+          "kind": "Label",
+          "sourceLine": "[FieldDefinition(2, Label = \"DownloadClientDelugeSettingsDirectory\", Type = FieldType.Path, HelpText = \"provider.field.slskdDownloadDirectoryHelp\")]",
+          "sourceLineSha256": "adf811a1b853a3c150de020ae370df2cc94e23a58a696a8ba4204985456adc83"
+        }
+      ],
+      "protectedLiterals": []
+    },
+    {
+      "id": "provider.field.slskdDownloadDirectoryHelp",
+      "source": "Path to the slskd download directory as seen by Chaptarr. Chaptarr imports from chaptarr-<id> subfolders and can delete them after import.",
+      "sourceFingerprint": "583b1a03e38d33303cb4c04762a20ae54e77ff33776e164a11c2201261289e73",
+      "callsites": [
+        {
+          "file": "src/NzbDrone.Core/Download/Clients/Slskd/SlskdDownloadClientSettings.cs",
+          "line": 30,
+          "kind": "HelpText",
+          "sourceLine": "[FieldDefinition(2, Label = \"DownloadClientDelugeSettingsDirectory\", Type = FieldType.Path, HelpText = \"provider.field.slskdDownloadDirectoryHelp\")]",
+          "sourceLineSha256": "adf811a1b853a3c150de020ae370df2cc94e23a58a696a8ba4204985456adc83"
+        }
+      ],
+      "protectedLiterals": []
     }
   ],
   "counts": {
-    "total": 820,
+    "total": 850,
     "existingId": 168,
-    "changedFiles": 69,
-    "mappedDistinctSources": 414,
-    "newSourceKeys": 398,
-    "mappedCallsites": 652
+    "changedFiles": 71,
+    "mappedDistinctSources": 439,
+    "newSourceKeys": 421,
+    "mappedCallsites": 682
   }
 }

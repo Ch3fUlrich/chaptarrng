@@ -1,9 +1,12 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Text.Json;
 using Chaptarr.Core.Test;
 using NLog;
 using NUnit.Framework;
 using NzbDrone.Core.Books;
+using NzbDrone.Core.Datastore.Converters;
 using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Indexers.Soulseek;
@@ -110,6 +113,27 @@ namespace Chaptarr.Core.Test.Soulseek
 
             Assert.That(profile.GetProtocolDelay(DownloadProtocol.Soulseek), Is.EqualTo(expected));
             Assert.That(profile.GetProtocolDelay(DownloadProtocol.Direct), Is.EqualTo(0));
+        }
+
+        [TestCase("4")]
+        [TestCase("\"soulseek\"")]
+        public void pending_release_protocol_remains_compatible_with_existing_fork_rows(string storedProtocol)
+        {
+            var converter = new EmbeddedDocumentConverter<ReleaseInfo>();
+
+            Assert.That((int)DownloadProtocol.Soulseek, Is.EqualTo(4));
+            Assert.That(converter.Parse($"{{\"downloadProtocol\":{storedProtocol}}}").DownloadProtocol, Is.EqualTo(DownloadProtocol.Soulseek));
+        }
+
+        [Test]
+        public void api_schema_lists_soulseek_alongside_existing_protocols()
+        {
+            using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Chaptarr.Core.Test.Contracts.openapi.json");
+            using var schema = JsonDocument.Parse(stream);
+            var protocols = schema.RootElement.GetProperty("components").GetProperty("schemas")
+                .GetProperty("DownloadProtocol").GetProperty("enum").EnumerateArray().Select(value => value.GetString());
+
+            Assert.That(protocols, Is.EqualTo(new[] { "unknown", "usenet", "torrent", "direct", "soulseek" }));
         }
     }
 }

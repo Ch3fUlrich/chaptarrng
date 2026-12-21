@@ -27,11 +27,25 @@ class AddIndexerModalContent extends Component {
       usenetIndexers,
       torrentIndexers,
       directIndexers,
+      soulseekIndexers,
       onIndexerSelect,
       onModalClose
     } = this.props;
 
-    const implementationNameCounts = [...usenetIndexers, ...torrentIndexers, ...directIndexers].reduce((counts, indexer) => {
+    const groups = [
+      { legend: translate('Usenet'), providers: usenetIndexers },
+      { legend: translate('Torrents'), providers: torrentIndexers }
+    ];
+
+    if (directIndexers.length > 0) {
+      groups.push({ legend: translate('DirectDownload'), providers: directIndexers });
+    }
+
+    if (soulseekIndexers.length > 0) {
+      groups.push({ legend: translate('ui.protocol.soulseek'), providers: soulseekIndexers });
+    }
+
+    const implementationNameCounts = [...usenetIndexers, ...torrentIndexers, ...directIndexers, ...soulseekIndexers].reduce((counts, indexer) => {
       const key = (indexer.implementationName || '').toLowerCase();
       counts[key] = (counts[key] || 0) + 1;
       return counts;
@@ -78,61 +92,24 @@ class AddIndexerModalContent extends Component {
                   </div>
                 </Alert>
 
-                <FieldSet legend={translate('Usenet')}>
-                  <div className={styles.indexers}>
-                    {
-                      usenetIndexers.map((indexer) => {
-                        return (
-                          <AddIndexerItem
-                            key={indexer.implementation}
-                            implementation={indexer.implementation}
-                            {...indexer}
-                            implementationName={getDisplayName(indexer)}
-                            onIndexerSelect={onIndexerSelect}
-                          />
-                        );
-                      })
-                    }
-                  </div>
-                </FieldSet>
-
-                <FieldSet legend={translate('Torrents')}>
-                  <div className={styles.indexers}>
-                    {
-                      torrentIndexers.map((indexer) => {
-                        return (
-                          <AddIndexerItem
-                            key={indexer.implementation}
-                            implementation={indexer.implementation}
-                            {...indexer}
-                            implementationName={getDisplayName(indexer)}
-                            onIndexerSelect={onIndexerSelect}
-                          />
-                        );
-                      })
-                    }
-                  </div>
-                </FieldSet>
-
                 {
-                  directIndexers.length > 0 &&
-                    <FieldSet legend={translate('DirectDownload')}>
+                  groups.map(({ legend, providers }) => (
+                    <FieldSet key={legend} legend={legend}>
                       <div className={styles.indexers}>
                         {
-                          directIndexers.map((indexer) => {
-                            return (
-                              <AddIndexerItem
-                                key={indexer.implementation}
-                                implementation={indexer.implementation}
-                                {...indexer}
-                                implementationName={getDisplayName(indexer)}
-                                onIndexerSelect={onIndexerSelect}
-                              />
-                            );
-                          })
+                          providers.map((indexer) => (
+                            <AddIndexerItem
+                              key={indexer.implementation}
+                              implementation={indexer.implementation}
+                              {...indexer}
+                              implementationName={getDisplayName(indexer)}
+                              onIndexerSelect={onIndexerSelect}
+                            />
+                          ))
                         }
                       </div>
                     </FieldSet>
+                  ))
                 }
               </div>
           }
@@ -156,6 +133,7 @@ AddIndexerModalContent.propTypes = {
   usenetIndexers: PropTypes.arrayOf(PropTypes.object).isRequired,
   torrentIndexers: PropTypes.arrayOf(PropTypes.object).isRequired,
   directIndexers: PropTypes.arrayOf(PropTypes.object).isRequired,
+  soulseekIndexers: PropTypes.arrayOf(PropTypes.object).isRequired,
   onIndexerSelect: PropTypes.func.isRequired,
   onModalClose: PropTypes.func.isRequired
 };

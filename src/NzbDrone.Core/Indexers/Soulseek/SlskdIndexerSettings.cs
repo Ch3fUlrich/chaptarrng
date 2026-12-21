@@ -4,6 +4,7 @@ using System.Linq;
 using FluentValidation;
 using NzbDrone.Core.Annotations;
 using NzbDrone.Core.Languages;
+using NzbDrone.Core.Soulseek;
 using NzbDrone.Core.Validation;
 
 namespace NzbDrone.Core.Indexers.Soulseek
@@ -12,14 +13,11 @@ namespace NzbDrone.Core.Indexers.Soulseek
     {
         public SlskdIndexerSettingsValidator()
         {
-            RuleFor(c => c.BaseUrl)
-                .Must(url => Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
-                             (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) &&
-                             string.IsNullOrEmpty(uri.UserInfo) && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment))
-                .WithMessage("'slskd URL' must be an http:// or https:// URL without credentials, query or fragment");
+            SlskdConnection.ValidateBaseUrl(RuleFor(c => c.BaseUrl));
             RuleFor(c => c.Languages)
                 .Must(value => new SlskdIndexerSettings { Languages = value }.LanguageNames().All(name => Language.All.Any(l => l != null && string.Equals(l.Name, name, StringComparison.OrdinalIgnoreCase))))
-                .WithMessage("'Languages' contains a name that is not a known language (for example German, English)");
+                .WithMessage("Enter known language names, such as German, English.")
+                .WithState(_ => NzbDroneValidationState.ForMessage("server.message.slskdInvalidLanguages"));
 
             RuleFor(c => c.SearchTimeoutSeconds).InclusiveBetween(5, 120);
             RuleFor(c => c.MaximumResults).InclusiveBetween(1, 100);
@@ -45,40 +43,40 @@ namespace NzbDrone.Core.Indexers.Soulseek
             AllowUnknownLanguage = true;
         }
 
-        [FieldDefinition(0, Label = "slskd URL", HelpText = "Base URL of your slskd instance, for example http://slskd:5030 (slskd 0.26.0 or newer).")]
+        [FieldDefinition(0, Label = "provider.field.slskdUrl", HelpText = "provider.field.slskdUrlHelp")]
         public string BaseUrl { get; set; }
 
-        [FieldDefinition(1, Label = "API Key", Type = FieldType.Password, Privacy = PrivacyLevel.ApiKey, HelpText = "slskd API key (slskd.yml: web.authentication.api_keys). Leave empty only if slskd authentication is disabled.")]
+        [FieldDefinition(1, Label = "ApiKey", Type = FieldType.Password, Privacy = PrivacyLevel.ApiKey, HelpText = "provider.field.slskdApiKeyHelp")]
         public string ApiKey { get; set; }
 
-        [FieldDefinition(2, Type = FieldType.Number, Label = "Search Timeout", Unit = "seconds", HelpText = "How long one slskd network search may run. Every book search waits for it, so keep it short.", Advanced = true)]
+        [FieldDefinition(2, Type = FieldType.Number, Label = "provider.field.slskdSearchTimeout", Unit = "seconds", HelpText = "provider.field.slskdSearchTimeoutHelp", Advanced = true)]
         public int SearchTimeoutSeconds { get; set; }
 
-        [FieldDefinition(3, Type = FieldType.Number, Label = "Maximum Results", HelpText = "Best-scoring releases returned per search; the best release of every detected language is always kept.", Advanced = true)]
+        [FieldDefinition(3, Type = FieldType.Number, Label = "provider.field.slskdMaximumResults", HelpText = "provider.field.slskdMaximumResultsHelp", Advanced = true)]
         public int MaximumResults { get; set; }
 
-        [FieldDefinition(4, Type = FieldType.Checkbox, Label = "Require Free Upload Slot", HelpText = "Only use peers that can start the transfer immediately.")]
+        [FieldDefinition(4, Type = FieldType.Checkbox, Label = "provider.field.slskdFreeUploadSlot", HelpText = "provider.field.slskdFreeUploadSlotHelp")]
         public bool RequireFreeSlot { get; set; }
 
-        [FieldDefinition(5, Type = FieldType.Number, Label = "Maximum Peer Queue Length", HelpText = "Skip peers with a longer upload queue. 0 disables the filter.")]
+        [FieldDefinition(5, Type = FieldType.Number, Label = "provider.field.slskdMaximumQueueLength", HelpText = "provider.field.slskdMaximumQueueLengthHelp")]
         public int MaximumQueueLength { get; set; }
 
-        [FieldDefinition(6, Type = FieldType.Number, Label = "Minimum Peer Upload Speed", Unit = "KB/s", HelpText = "Skip peers that report a slower upload speed. 0 disables the filter.")]
+        [FieldDefinition(6, Type = FieldType.Number, Label = "provider.field.slskdMinimumUploadSpeed", Unit = "KB/s", HelpText = "provider.field.slskdMinimumUploadSpeedHelp")]
         public int MinimumUploadSpeedKBps { get; set; }
 
-        [FieldDefinition(7, Type = FieldType.Number, Label = "Minimum Audiobook Size", Unit = "MB", HelpText = "Folders smaller than this are not offered as audiobooks.", Advanced = true)]
+        [FieldDefinition(7, Type = FieldType.Number, Label = "provider.field.slskdMinimumAudiobookSize", Unit = "MB", HelpText = "provider.field.slskdMinimumAudiobookSizeHelp", Advanced = true)]
         public int MinimumAudiobookSizeMB { get; set; }
 
-        [FieldDefinition(8, Type = FieldType.Number, Label = "Minimum Title Match", Unit = "%", HelpText = "Share of the book title words that must appear in the remote path.", Advanced = true)]
+        [FieldDefinition(8, Type = FieldType.Number, Label = "provider.field.slskdMinimumTitleMatch", Unit = "%", HelpText = "provider.field.slskdMinimumTitleMatchHelp", Advanced = true)]
         public int MinimumTitleMatchPercent { get; set; }
 
-        [FieldDefinition(9, Type = FieldType.Checkbox, Label = "Require Author In Path", HelpText = "The author's last name must appear in the remote path.", Advanced = true)]
+        [FieldDefinition(9, Type = FieldType.Checkbox, Label = "provider.field.slskdRequireAuthorInPath", HelpText = "provider.field.slskdRequireAuthorInPathHelp", Advanced = true)]
         public bool RequireAuthorMatch { get; set; }
 
-        [FieldDefinition(10, Label = "Languages", HelpText = "Comma separated language names to accept (for example German, English). Empty accepts every language.", Advanced = true)]
+        [FieldDefinition(10, Label = "AllowedLanguages", HelpText = "provider.field.slskdLanguagesHelp", Advanced = true)]
         public string Languages { get; set; }
 
-        [FieldDefinition(11, Type = FieldType.Checkbox, Label = "Allow Unknown Language", HelpText = "Keep releases whose language cannot be told from the remote path.", Advanced = true)]
+        [FieldDefinition(11, Type = FieldType.Checkbox, Label = "provider.field.slskdAllowUnknownLanguage", HelpText = "provider.field.slskdAllowUnknownLanguageHelp", Advanced = true)]
         public bool AllowUnknownLanguage { get; set; }
 
         // Soulseek files have no release date, so this has no effect and is not shown.
