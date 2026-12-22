@@ -447,7 +447,8 @@ namespace Chaptarr.Core.Test.Notifications.AudioBookShelf
                 rootFolderService: new FakeRootFolderService(rootFolders),
                 bookService: null,
                 editionService: null,
-                logger: LogManager.GetLogger("AudioBookShelfTargetedUpdatesFixture"))
+                logger: LogManager.GetLogger("AudioBookShelfTargetedUpdatesFixture"),
+                scanStore: null)
             {
                 Definition = new NotificationDefinition
                 {

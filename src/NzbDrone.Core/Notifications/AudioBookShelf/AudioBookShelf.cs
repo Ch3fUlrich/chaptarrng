@@ -36,9 +36,10 @@ namespace NzbDrone.Core.Notifications.AudioBookShelf
         private readonly IBookService _bookService;
         private readonly IEditionService _editionService;
         private readonly Logger _logger;
+        private readonly AudioBookShelfScanStore _scanStore;
 
         private static readonly TimeSpan LibraryCacheDuration = TimeSpan.FromMinutes(1);
-        private static readonly TimeSpan PurgeDelay = TimeSpan.FromSeconds(30);
+        internal static readonly TimeSpan PurgeDelay = TimeSpan.FromSeconds(30);
         private static readonly TimeSpan RescanDelay = TimeSpan.FromSeconds(45);
 
         private static readonly ConcurrentDictionary<string, byte> PendingPurges = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
@@ -50,7 +51,8 @@ namespace NzbDrone.Core.Notifications.AudioBookShelf
                               IRootFolderService rootFolderService,
                               IBookService bookService,
                               IEditionService editionService,
-                              Logger logger)
+                              Logger logger,
+                              AudioBookShelfScanStore scanStore)
         {
             _proxy = proxy;
             _httpClient = httpClient;
@@ -61,6 +63,7 @@ namespace NzbDrone.Core.Notifications.AudioBookShelf
             _bookService = bookService;
             _editionService = editionService;
             _logger = logger;
+            _scanStore = scanStore;
         }
 
         public override string Link => "https://www.audiobookshelf.org/";
@@ -85,7 +88,7 @@ namespace NzbDrone.Core.Notifications.AudioBookShelf
                 AddLegacyLibraryScans(message.Author, filePath, mediaType, libraryScans);
             }
 
-            SendLibraryScans(libraryScans);
+            FinishScanEvent(libraryScans, AudioBookShelfScanEvent.Import, message.Book?.Id, message.Author?.Id);
         }
 
         public override void OnRename(Author author, List<RenamedBookFile> renamedFiles)
@@ -110,19 +113,39 @@ namespace NzbDrone.Core.Notifications.AudioBookShelf
 
             var libraryScans = NewLibraryScanSet();
 
+            var deferred = Settings.DefersScans;
+            var changes = new List<(string LibraryId, int BookId)>();
             foreach (var renamedFile in renamedFiles.Where(x => x?.BookFile != null))
             {
+                var targets = deferred ? NewLibraryScanSet() : libraryScans;
                 var bookFile = renamedFile.BookFile;
                 var mediaType = GetMediaType(null, bookFile);
 
                 if (Settings.HasConfiguredLibraryMappings())
                 {
-                    SendMappedRename(author, renamedFile.PreviousPath, bookFile.Path, mediaType, libraryScans);
+                    SendMappedRename(author, renamedFile.PreviousPath, bookFile.Path, mediaType, targets);
                 }
                 else
                 {
-                    AddLegacyLibraryScans(author, bookFile.Path, mediaType, libraryScans);
+                    AddLegacyLibraryScans(author, bookFile.Path, mediaType, targets);
                 }
+
+                if (deferred && targets.Count > 0)
+                {
+                    var bookId = bookFile.Edition?.BookId ??
+                        (bookFile.EditionId > 0 ? _editionService.GetEdition(bookFile.EditionId)?.BookId : null) ?? 0;
+                    changes.AddRange(targets.Select(id => (id, bookId)));
+                }
+            }
+
+            if (deferred)
+            {
+                foreach (var group in changes.GroupBy(x => x.LibraryId, StringComparer.OrdinalIgnoreCase))
+                {
+                    _scanStore.Record(Definition.Id, group.Key, AudioBookShelfScanEvent.Rename, group.Select(x => x.BookId), author?.Id);
+                }
+
+                return;
             }
 
             SendLibraryScans(libraryScans);
@@ -155,8 +178,7 @@ namespace NzbDrone.Core.Notifications.AudioBookShelf
                 AddLegacyLibraryScans(author, filePath, mediaType, libraryScans);
             }
 
-            SendLibraryScans(libraryScans);
-            SchedulePurgeForDelete(libraryScans);
+            FinishScanEvent(libraryScans, AudioBookShelfScanEvent.Delete, deleteMessage.Book?.Id, author?.Id);
         }
 
         public override void OnBookDelete(BookDeleteMessage deleteMessage)
@@ -180,8 +202,7 @@ namespace NzbDrone.Core.Notifications.AudioBookShelf
                 AddLegacyLibraryScans(author, null, mediaType, libraryScans);
             }
 
-            SendLibraryScans(libraryScans);
-            SchedulePurgeForDelete(libraryScans);
+            FinishScanEvent(libraryScans, AudioBookShelfScanEvent.Delete, deleteMessage.Book?.Id, author?.Id);
         }
 
         public override void OnAuthorDelete(AuthorDeleteMessage deleteMessage)
@@ -204,8 +225,26 @@ namespace NzbDrone.Core.Notifications.AudioBookShelf
                 AddLegacyLibraryScans(author, null, null, libraryScans);
             }
 
+            FinishScanEvent(libraryScans, AudioBookShelfScanEvent.Delete, null, author?.Id);
+        }
+
+        private void FinishScanEvent(ISet<string> libraryScans, AudioBookShelfScanEvent kind, int? bookId, int? authorId)
+        {
+            if (Settings.DefersScans)
+            {
+                foreach (var libraryId in libraryScans)
+                {
+                    _scanStore.Record(Definition.Id, libraryId, kind, new[] { bookId ?? 0 }, authorId);
+                }
+
+                return;
+            }
+
             SendLibraryScans(libraryScans);
-            SchedulePurgeForDelete(libraryScans);
+            if (kind == AudioBookShelfScanEvent.Delete)
+            {
+                SchedulePurgeForDelete(libraryScans);
+            }
         }
 
         // Watcher updates and scan fallbacks are sent at event time (fire and forget). Notification
@@ -218,7 +257,8 @@ namespace NzbDrone.Core.Notifications.AudioBookShelf
                 return;
             }
 
-            if (target.RelativePath.IsNullOrWhiteSpace() ||
+            if (Settings.DefersScans ||
+                target.RelativePath.IsNullOrWhiteSpace() ||
                 (string.Equals(type, "rename", StringComparison.OrdinalIgnoreCase) && oldRelativePath.IsNullOrWhiteSpace()))
             {
                 libraryScans.Add(target.LibraryId);
@@ -1135,7 +1175,7 @@ namespace NzbDrone.Core.Notifications.AudioBookShelf
 
         private void SendMappedDelete(Author author, string filePath, string mediaType, ISet<string> libraryScans)
         {
-            var target = ResolveMappedTarget(author, filePath, mediaType);
+            var target = ResolveMappedTarget(author, filePath, mediaType, Settings.DefersScans);
             if (target == null)
             {
                 _logger.Debug("AudioBookShelf: no configured library mapping matched author '{0}', mediaType '{1}', file '{2}'",
@@ -1237,9 +1277,9 @@ namespace NzbDrone.Core.Notifications.AudioBookShelf
             return libraries;
         }
 
-        private ResolvedMappedTarget ResolveMappedTarget(Author author, string filePath, string mediaType)
+        private ResolvedMappedTarget ResolveMappedTarget(Author author, string filePath, string mediaType, bool allowAuthorRoot = false)
         {
-            if (filePath.IsNullOrWhiteSpace())
+            if (!allowAuthorRoot && filePath.IsNullOrWhiteSpace())
             {
                 return null;
             }

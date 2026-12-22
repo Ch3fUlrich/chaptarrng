@@ -73,5 +73,10 @@
     "name": "ProcessPendingImports",
     "id": "ui.task.processPendingImports",
     "source": "Process Pending Imports"
+  },
+  {
+    "name": "FlushAudioBookShelfScans",
+    "id": "ui.task.flushAudiobookShelfScans",
+    "source": "Scan AudioBookShelf Libraries"
   }
 ]

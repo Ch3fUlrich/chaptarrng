@@ -254,6 +254,11 @@ namespace NzbDrone.Core.Notifications.AudioBookShelf
             }
         }
 
+        [FieldDefinition(10, Label = "provider.field.audiobookShelfScanMode", Type = FieldType.Select, SelectOptions = typeof(AudioBookShelfScanMode), HelpText = "provider.field.audiobookShelfScanModeHelpText")]
+        public int ScanMode { get; set; }
+
+        internal bool DefersScans => ScanMode is (int)AudioBookShelfScanMode.HourlyBatch or (int)AudioBookShelfScanMode.LogOnly;
+
         private static bool TryParseServerUrl(string trimmedServerUrl, out string host, out int port, out bool useSsl, out string urlBase)
         {
             host = null;
@@ -311,5 +316,12 @@ namespace NzbDrone.Core.Notifications.AudioBookShelf
 
             return true;
         }
+    }
+
+    public enum AudioBookShelfScanMode
+    {
+        [FieldOption("provider.option.audiobookShelfScanImmediate")] Immediate = 0,
+        [FieldOption("provider.option.audiobookShelfScanHourlyBatch")] HourlyBatch = 1,
+        [FieldOption("provider.option.audiobookShelfScanLogOnly")] LogOnly = 2
     }
 }

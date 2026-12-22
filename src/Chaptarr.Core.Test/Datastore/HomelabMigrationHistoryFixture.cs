@@ -160,11 +160,11 @@ namespace Chaptarr.Core.Test.Datastore
             db.Execute("INSERT INTO GrabBudgetLog (GrabbedAt) VALUES (@AppliedOn)", new { AppliedOn });
             var schemaVersion = db.QuerySingle<int>("PRAGMA schema_version");
 
-            MigrateTo();
+            MigrateTo(133);
             Assert.That(ReadHistory(db).SingleOrDefault(r => r.Version == 133).Description, Is.EqualTo("homelab_postgres_timestamps"));
             db.Execute("DELETE FROM VersionInfo WHERE Version = 133");
 
-            MigrateTo();
+            MigrateTo(133);
             Assert.That(ReadHistory(db).Single(r => r.Version == 133).Description, Is.EqualTo("homelab_postgres_timestamps"));
             Assert.That(db.QuerySingle<int>("PRAGMA schema_version"), Is.EqualTo(schemaVersion));
             Assert.That(db.QuerySingle<string>("SELECT GrabbedAt FROM GrabBudgetLog"), Is.EqualTo(AppliedOn));

@@ -10,7 +10,7 @@ test('every app-scheduled command has a source-current display label without alt
   const taskManager = fs.readFileSync(path.resolve(__dirname, '../../../../src/NzbDrone.Core/Jobs/TaskManager.cs'), 'utf8');
   const commands = [...taskManager.matchAll(/TypeName = typeof\((\w+)Command\)/g)].map((match) => match[1]);
   assert.deepEqual(labels.map((record) => record.name), commands);
-  assert.equal(labels.length, 15);
+  assert.equal(labels.length, 16);
   const calls = [];
   for (const record of labels) {
     const original = JSON.stringify(record);
@@ -21,8 +21,8 @@ test('every app-scheduled command has a source-current display label without alt
     }), `localized:${record.id}`);
     assert.equal(JSON.stringify(record), original);
   }
-  assert.equal(calls.length, 15);
-  assert.equal(labels.filter((record) => record.id.startsWith('ui.task.')).length, 11);
+  assert.equal(calls.length, 16);
+  assert.equal(labels.filter((record) => record.id.startsWith('ui.task.')).length, 12);
 });
 
 test('unknown task IDs and inherited-property names retain their raw API label', () => {
@@ -35,7 +35,7 @@ test('unknown task IDs and inherited-property names retain their raw API label',
 
 test('known task labels can resolve the current language on each render with English fallback', () => {
   let language = 'en';
-  const translate = (id, source) => language === 'ar' ? `عربي:${id}` : source;
+  const translate = (id, source) => (language === 'ar' ? `عربي:${id}` : source);
   assert.equal(getScheduledTaskLabel('CheckHealth', 'raw', translate), 'Check Health');
   language = 'ar';
   assert.equal(getScheduledTaskLabel('CheckHealth', 'raw', translate), 'عربي:ui.task.checkHealth');

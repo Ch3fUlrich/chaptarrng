@@ -207,6 +207,13 @@ namespace NzbDrone.Core.Jobs
                     }
                 };
 
+            defaultTasks.Add(new ScheduledTask
+            {
+                Interval = 60,
+                TypeName = typeof(FlushAudioBookShelfScansCommand).FullName,
+                Priority = CommandPriority.Low
+            });
+
             List<ScheduledTask> currentTasks;
             try
             {
@@ -370,5 +377,10 @@ namespace NzbDrone.Core.Jobs
             _cache.Set(rss.TypeName, rss);
             _cache.Set(backup.TypeName, backup);
         }
+    }
+
+    public class FlushAudioBookShelfScansCommand : Command
+    {
+        public override bool IsTypeExclusive => true;
     }
 }

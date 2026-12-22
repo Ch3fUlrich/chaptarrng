@@ -36,6 +36,7 @@ namespace Chaptarr.Core.Test.Notifications.AudioBookShelf
             Assert.That(settings.UseSsl, Is.False);
             Assert.That(settings.UrlBase, Is.Null);
             Assert.That(settings.ServerUrl, Is.Null);
+            Assert.That(settings.ScanMode, Is.EqualTo((int)AudioBookShelfScanMode.Immediate));
         }
 
         [Test]

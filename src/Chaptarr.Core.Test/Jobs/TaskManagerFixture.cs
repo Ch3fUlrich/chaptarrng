@@ -130,8 +130,9 @@ namespace Chaptarr.Core.Test.Jobs
             Assert.That(nextExecution, Is.InRange(before, after.AddSeconds(1)));
         }
 
-        [Test]
-        public void should_schedule_mam_account_status_refresh_hourly()
+        [TestCase(typeof(RefreshMyAnonaMouseAccountStatusCommand))]
+        [TestCase(typeof(FlushAudioBookShelfScansCommand))]
+        public void should_schedule_hourly_task(Type commandType)
         {
             var repository = DispatchProxy.Create<IScheduledTaskRepository, ScheduledTaskRepositoryProxy>();
             var repositoryProxy = (ScheduledTaskRepositoryProxy)(object)repository;
@@ -140,9 +141,8 @@ namespace Chaptarr.Core.Test.Jobs
 
             subject.Handle(new ApplicationStartedEvent());
 
-            var mamTask = repositoryProxy.UpsertedTasks.Single(task =>
-                task.TypeName == typeof(RefreshMyAnonaMouseAccountStatusCommand).FullName);
-            Assert.That(mamTask.Interval, Is.EqualTo(60));
+            var task = repositoryProxy.UpsertedTasks.Single(t => t.TypeName == commandType.FullName);
+            Assert.That(task.Interval, Is.EqualTo(60));
         }
 
         [Test]
