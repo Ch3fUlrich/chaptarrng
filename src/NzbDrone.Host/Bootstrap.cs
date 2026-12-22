@@ -14,6 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Hosting.WindowsServices;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using NLog;
 using NLog.Extensions.Logging;
 using Npgsql;
@@ -94,8 +95,44 @@ namespace NzbDrone.Host
                 Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
             container.Register<AccessControl.IFirewallAdapter, AccessControl.FirewallAdapter>(
                 Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
+            RegisterRemoteAccessAdapter(container);
+            RegisterConfigFileProvider(container);
 
             RegisterPlatformDiskServices(container);
+        }
+
+        internal static void RegisterRemoteAccessAdapter(IContainer container)
+        {
+            // The Linux x86 utility path can omit this dependency from assembly discovery.
+            container.Register<AccessControl.IRemoteAccessAdapter, AccessControl.RemoteAccessAdapter>(
+                Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
+        }
+
+        internal static void RegisterConfigFileProvider(IContainer container)
+        {
+            // Linux x86 assembly discovery can omit this dependency during rollback utility startup.
+            container.Register<IConfigFileProvider, ConfigFileProvider>(
+                Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Keep);
+        }
+
+        internal static void RegisterUtilityOptions(IContainer container, IConfiguration configuration)
+        {
+            // The standalone DryIoc utility adapter does not import the open-generic IOptions registrations
+            // used by the Generic Host. Register the bound options needed by rollback's config provider.
+            RegisterUtilityOption<PostgresOptions>(container, configuration, "Chaptarr:Postgres");
+            RegisterUtilityOption<AppOptions>(container, configuration, "Chaptarr:App");
+            RegisterUtilityOption<AuthOptions>(container, configuration, "Chaptarr:Auth");
+            RegisterUtilityOption<ServerOptions>(container, configuration, "Chaptarr:Server");
+            RegisterUtilityOption<LogOptions>(container, configuration, "Chaptarr:Log");
+            RegisterUtilityOption<UpdateOptions>(container, configuration, "Chaptarr:Update");
+        }
+
+        private static void RegisterUtilityOption<TOptions>(IContainer container, IConfiguration configuration, string section)
+            where TOptions : class, new()
+        {
+            var value = configuration.GetSection(section).Get<TOptions>() ?? new TOptions();
+            container.RegisterInstance<IOptions<TOptions>>(
+                Options.Create(value), ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         }
 
         internal static void RegisterHostLifetimeServices(IContainer container)
@@ -250,12 +287,6 @@ namespace NzbDrone.Host
                                 logging.SetMinimumLevel(Microsoft.Extensions.Logging.LogLevel.Trace);
                                 logging.AddNLog();
                             });
-                            utilityServices.Configure<PostgresOptions>(config.GetSection("Chaptarr:Postgres"));
-                            utilityServices.Configure<AppOptions>(config.GetSection("Chaptarr:App"));
-                            utilityServices.Configure<AuthOptions>(config.GetSection("Chaptarr:Auth"));
-                            utilityServices.Configure<ServerOptions>(config.GetSection("Chaptarr:Server"));
-                            utilityServices.Configure<LogOptions>(config.GetSection("Chaptarr:Log"));
-                            utilityServices.Configure<UpdateOptions>(config.GetSection("Chaptarr:Update"));
 
                             var utilityFactory = new DryIocServiceProviderFactory(
                                 new Container(rules => rules.WithNzbDroneRules()));
@@ -272,6 +303,7 @@ namespace NzbDrone.Host
                                 // .AddHardcoverServices() // Removed - using V5 API via BookInfoProxy
                                 .AddStartupContext(startupContext);
 
+                            RegisterUtilityOptions(utilityContainer, config);
                             RegisterUtilityModeRouter(utilityContainer);
                             RegisterRealRemotePathMappingService(utilityContainer);
                             RegisterUpdatePackageProviders(utilityContainer);
