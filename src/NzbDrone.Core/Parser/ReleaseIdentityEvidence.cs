@@ -40,6 +40,13 @@ namespace NzbDrone.Core.Parser
         public bool HasStructuredAuthorMismatch { get; set; }
         public bool HasPositiveIdentityEvidence { get; set; }
 
+        public static bool MatchesExpectedAuthor(Author expectedAuthor, string actualAuthor)
+        {
+            return expectedAuthor != null &&
+                   actualAuthor.IsNotNullOrWhiteSpace() &&
+                   StructuredAuthorMatches(expectedAuthor, actualAuthor);
+        }
+
         public static ReleaseIdentityEvidence Analyze(
             ReleaseInfo release,
             Author expectedAuthor,

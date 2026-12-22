@@ -224,7 +224,12 @@ namespace Chaptarr.Core.Test.DecisionEngine
 
             var remoteBook = new RemoteBook
             {
-                Release = release
+                Release = release,
+                ParsedBookInfo = new ParsedBookInfo
+                {
+                    AuthorName = author.Name,
+                    BookTitle = book.Title
+                }
             };
 
             var logger = LogManager.GetCurrentClassLogger();
@@ -314,6 +319,51 @@ namespace Chaptarr.Core.Test.DecisionEngine
             var remoteBook = new RemoteBook
             {
                 Release = new ReleaseInfo { Title = book.Title }
+            };
+
+            var decision = new ReleaseTitleMatchSpecification(LogManager.GetCurrentClassLogger())
+                .IsSatisfiedBy(remoteBook, criteria);
+
+            Assert.That(decision.Accepted, Is.False);
+            Assert.That(decision.Reason, Is.EqualTo("Title/Author mismatch"));
+        }
+
+        [Test]
+        public void should_reject_exact_parsed_title_when_structured_release_author_conflicts()
+        {
+            var author = new Author { Name = "Neven Iliev" };
+            var book = new Book
+            {
+                Title = "Goroth",
+                Subtitle = "Everybody Loves Large Chests",
+                Editions = new List<Edition>
+                {
+                    new Edition
+                    {
+                        Title = "Goroth: Everybody Loves Large Chests",
+                        Subtitle = "Everybody Loves Large Chests",
+                        Monitored = true
+                    }
+                }
+            };
+            var criteria = new BookSearchCriteria
+            {
+                Author = author,
+                Books = new List<Book> { book },
+                InteractiveSearch = true
+            };
+            var remoteBook = new RemoteBook
+            {
+                Release = new ReleaseInfo
+                {
+                    Title = "Goroth by Neven Iliev [ENG / EPUB] [VIP]",
+                    Author = "Another Author"
+                },
+                ParsedBookInfo = new ParsedBookInfo
+                {
+                    AuthorName = author.Name,
+                    BookTitle = book.Title
+                }
             };
 
             var decision = new ReleaseTitleMatchSpecification(LogManager.GetCurrentClassLogger())
