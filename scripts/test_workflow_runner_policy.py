@@ -969,14 +969,82 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
     def test_postgres_restore_uses_client_matching_server_major(self) -> None:
         source = WORKFLOW.read_text(encoding="utf-8")
         migrations = job_block(source, "postgres-migrations")
-        self.assertIn("image: public.ecr.aws/docker/library/postgres:16-bookworm@sha256:", migrations)
-        self.assertIn("CHAPTARRNG_POSTGRES_IMAGE: public.ecr.aws/docker/library/postgres:16-bookworm@sha256:", migrations)
-        self.assertIn("bash scripts/setup-postgres-test-tools.sh", migrations)
+        self.assertIn("image: docker.io/library/postgres:16-bookworm@sha256:", migrations)
+        self.assertIn("CHAPTARRNG_POSTGRES_IMAGE: docker.io/library/postgres:16-bookworm@sha256:", migrations)
+        self.assertIn("path: workflow-tools", migrations)
+        self.assertIn('bash "$POSTGRES_VALIDATION_ROOT/scripts/setup-postgres-test-tools.sh"', migrations)
+        self.assertIn("secrets.DOCKERHUB_USERNAME", migrations)
+        self.assertIn("secrets.DOCKERHUB_TOKEN", migrations)
+        self.assertIn("scripts/requirements.txt", migrations)
         tools = (WORKFLOW.parents[2] / "scripts/setup-postgres-test-tools.sh").read_text()
+        self.assertIn("public\\.ecr\\.aws/docker|docker\\.io", tools)
         self.assertIn('"$CHAPTARRNG_POSTGRES_IMAGE" "$tool" "$@"', tools)
         self.assertIn("GITHUB_PATH", tools)
         self.assertIn("Chaptarr__Postgres__MainDb: acceptance-main", migrations)
         self.assertIn("CHAPTARRNG_KEEP_POSTGRES_EVIDENCE: 'true'", migrations)
+
+        release_workflow = (WORKFLOW.parent / "release.yml").read_text(encoding="utf-8")
+        release_validate = job_block(release_workflow, "validate")
+        self.assertIn("DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}", release_validate)
+        self.assertIn("DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}", release_validate)
+
+        postgres_acceptance = (WORKFLOW.parent / "postgres-acceptance.yml").read_text(encoding="utf-8")
+        self.assertIn("docker.io/library/postgres:16-bookworm@sha256:", postgres_acceptance)
+        self.assertIn("docker.io/library/postgres:17-bookworm@sha256:", postgres_acceptance)
+        self.assertIn("username: ${{ secrets.DOCKERHUB_USERNAME }}", postgres_acceptance)
+        self.assertIn("password: ${{ secrets.DOCKERHUB_TOKEN }}", postgres_acceptance)
+
+    def test_postgres_client_setup_accepts_only_pinned_official_registry_images(self) -> None:
+        script = WORKFLOW.parents[2] / "scripts/setup-postgres-test-tools.sh"
+        valid_images = (
+            "public.ecr.aws/docker/library/postgres:16-bookworm@sha256:" + "a" * 64,
+            "docker.io/library/postgres:17-bookworm@sha256:" + "b" * 64,
+        )
+        invalid_images = (
+            "docker.io/library/postgres:16-bookworm",
+            "attacker.example/library/postgres:16-bookworm@sha256:" + "a" * 64,
+            "docker.io/other/postgres:16-bookworm@sha256:" + "a" * 64,
+        )
+        with tempfile.TemporaryDirectory(prefix="postgres-client-setup-test-") as temporary:
+            root = Path(temporary)
+            fake_bin = root / "bin"
+            fake_bin.mkdir()
+            (fake_bin / "python3").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            (fake_bin / "docker").write_text("#!/bin/sh\nprintf 'Docker version test\\n'\n", encoding="utf-8")
+            (fake_bin / "python3").chmod(0o755)
+            (fake_bin / "docker").chmod(0o755)
+
+            def run(image: str) -> subprocess.CompletedProcess[str]:
+                runner_temp = root / ("runner-" + str(len(list(root.glob("runner-*")))))
+                runner_temp.mkdir()
+                github_path = root / (runner_temp.name + ".github-path")
+                github_env = root / (runner_temp.name + ".github-env")
+                env = os.environ.copy()
+                env.update(
+                    {
+                        "PATH": f"{fake_bin}{os.pathsep}{env['PATH']}",
+                        "RUNNER_TEMP": str(runner_temp),
+                        "GITHUB_PATH": str(github_path),
+                        "GITHUB_ENV": str(github_env),
+                        "CHAPTARRNG_POSTGRES_IMAGE": image,
+                    }
+                )
+                return subprocess.run(
+                    ["bash", str(script)],
+                    cwd=WORKFLOW.parents[2],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+
+            for image in valid_images:
+                with self.subTest(image=image.split("@", 1)[0]):
+                    result = run(image)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+            for image in invalid_images:
+                with self.subTest(image=image):
+                    self.assertNotEqual(run(image).returncode, 0)
 
     def test_hardened_tool_download_retries_transient_errors_and_checks_digest(self) -> None:
         downloader = (

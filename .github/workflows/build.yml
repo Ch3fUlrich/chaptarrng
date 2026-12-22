@@ -883,6 +883,19 @@ jobs:
         ref: ${{ inputs.action == 'publish' && inputs.release_tag != '' && inputs.release_sha || github.sha }}
         persist-credentials: false
 
+    - name: Check out current PostgreSQL validation helpers
+      if: inputs.action == 'publish' && inputs.release_tag != ''
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        ref: ${{ github.sha }}
+        path: workflow-tools
+        sparse-checkout: |
+          scripts/setup-acceptance-python.sh
+          scripts/setup-postgres-test-tools.sh
+          scripts/requirements.txt
+        sparse-checkout-cone-mode: false
+        persist-credentials: false
+
     - name: Configure user-writable .NET install directory
       shell: bash
       run: |
@@ -897,7 +910,9 @@ jobs:
         dotnet-version: 11.0.101
 
     - name: Use the service image for PostgreSQL clients
-      run: bash scripts/setup-postgres-test-tools.sh
+      env:
+        POSTGRES_VALIDATION_ROOT: ${{ inputs.action == 'publish' && inputs.release_tag != '' && 'workflow-tools' || '.' }}
+      run: bash "$POSTGRES_VALIDATION_ROOT/scripts/setup-postgres-test-tools.sh"
 
     - name: Create databases
       shell: bash
