@@ -780,11 +780,18 @@ jobs:
           if [[ "$FLAVOR" == x86 ]]; then
             image="local/chaptarrng-release-x86-handoff-fixture:$GITHUB_RUN_ID"
             fixture_options=(--preinitialized-source-auxiliary-databases --exclude-legacy-x86-mam-indexer)
+            # The pinned BookshelfNG .76 x86 predecessor performs a startup
+            # time-service request. Its bundled .NET 10 x86 runtime can exit
+            # with AccessViolationException when the offline fixture forces
+            # that request to throw, so let this synthetic, secret-free case
+            # complete its startup check.
+            network=bridge
           else
             image="chaptarrng-release-handoff-${RID}:$GITHUB_RUN_ID"
             docker build -t "$image" -f "integration/standalone-handoff/Dockerfile.$FLAVOR" integration/standalone-handoff
+            network=none
           fi
-          docker run --rm --network none --user "$(id -u):$(id -g)" \
+          docker run --rm --network "$network" --user "$(id -u):$(id -g)" \
             --cap-drop ALL --security-opt no-new-privileges --pids-limit 512 --memory 6g --cpus 2 \
             -e TMPDIR=/work/work -v "$PWD:/repo:ro" \
             -v "$RUNNER_TEMP/standalone-predecessor:/predecessor:ro" \
