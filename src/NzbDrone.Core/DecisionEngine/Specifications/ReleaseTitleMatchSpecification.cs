@@ -89,7 +89,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
 
             if (searchCriteria is BookSearchCriteria { InteractiveSearch: true } &&
                 MatchesOnlyBaseOfMonitoredEditionSubtitle(best) &&
-                !IsSameBook(GetExactParsedBookIdentity(subject, context), best.Book))
+                !IsSameBook(GetExactParsedBookIdentity(subject, context, requireStructuredAuthor: true), best.Book))
             {
                 return Decision.RejectSoftFilter("Title/Author mismatch", "Matching");
             }
@@ -118,7 +118,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
             return Decision.Accept();
         }
 
-        private static Book GetExactParsedBookIdentity(RemoteBook subject, TitleMatchContext context)
+        private static Book GetExactParsedBookIdentity(RemoteBook subject, TitleMatchContext context, bool requireStructuredAuthor = false)
         {
             var parsedBookTitle = subject?.ParsedBookInfo?.BookTitle?.Trim();
             if (string.IsNullOrWhiteSpace(parsedBookTitle) ||
@@ -135,7 +135,8 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
                     return null;
                 }
             }
-            else if (!ReleaseIdentityEvidence.MatchesExpectedAuthor(context.Author, subject.ParsedBookInfo.AuthorName))
+            else if (requireStructuredAuthor ||
+                     !ReleaseIdentityEvidence.MatchesExpectedAuthor(context.Author, subject.ParsedBookInfo.AuthorName))
             {
                 return null;
             }
