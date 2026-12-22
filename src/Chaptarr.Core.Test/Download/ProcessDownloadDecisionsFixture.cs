@@ -240,6 +240,53 @@ namespace Chaptarr.Core.Test.Download
             }
         }
 
+        [TestCase(55, 0)]
+        [TestCase(1000, 0)]
+        [TestCase(1001, 2)]
+        [TestCase(55, 949)]
+        public async Task dry_run_records_release_details_up_to_the_shared_line_limit(int wouldGrab, int skipped)
+        {
+            var config = new Mock<IConfigService>();
+            config.SetupGet(x => x.GrabBudgetEnabled).Returns(true);
+            config.SetupGet(x => x.GrabBudgetDryRun).Returns(true);
+            var budget = new Mock<IGrabBudgetService>();
+            var blocked = GrabBudgetResult.Block(GrabBudgetStopReason.MaxPerRunReached, "limit");
+            budget.Setup(x => x.CheckBudget(It.IsAny<int>(), It.IsAny<int>(), null, It.IsAny<int>()))
+                .Returns((int count, int queue, DateTime? now, int extra) => count < wouldGrab ? GrabBudgetResult.Allow() : blocked);
+            var path = System.IO.Path.GetFullPath("Audio Shelf");
+            var router = new Mock<IAudiobookShelfRouter>();
+            router.Setup(x => x.GetRouting()).Returns(new AudiobookShelfRouting(new[] { new RootFolder { Id = 1, Path = path } },
+                null, null, null, null));
+            var downloads = new RecordingDownloadService();
+            var subject = new ProcessDownloadDecisions(downloads, new IdentityPrioritizer(), new NoopPendingReleaseService(),
+                config.Object, null, LogManager.GetCurrentClassLogger(), budget.Object, shelfRouter: router.Object);
+            var decisions = Enumerable.Range(1, wouldGrab + skipped).Select(id =>
+            {
+                var decision = BuildDecision(new Book { Id = id, LanguageCode = "en", MediaType = BookMediaType.Audiobook }, $"Release {id}", Quality.MP3);
+                decision.RemoteBook.Release.Indexer = "Audio Find";
+                return decision;
+            }).ToList();
+            var stop = skipped == 0 ? GrabBudgetStopReason.None : blocked.StopReason;
+            string details = null;
+            budget.Setup(x => x.RecordBatch(wouldGrab, skipped, 0, stop, It.IsAny<DateTime?>(), It.IsAny<string>()))
+                .Callback((int grabbed, int omitted, int failed, GrabBudgetStopReason reason, DateTime? started, string value) => details = value);
+
+            var result = await subject.ProcessDecisions(decisions);
+
+            var shelf = System.Text.Json.JsonSerializer.Serialize(path);
+            var expected = Enumerable.Range(1, wouldGrab + skipped).Take(1000).Select(id => id <= wouldGrab
+                ? $"[would grab] Release {id} lang=en audience=adult src=metadata protocol=torrent indexer=Audio%20Find author=38 book={id} shelf={shelf}"
+                : $"[skipped: MaxPerRunReached] Release {id}").ToList();
+            if (wouldGrab + skipped > 1000)
+            {
+                expected.Add($"[truncated] {wouldGrab + skipped - 1000} line(s) omitted");
+            }
+
+            Assert.That(result.WouldGrabCount, Is.EqualTo(wouldGrab));
+            Assert.That(downloads.Downloaded, Is.Empty);
+            Assert.That(details?.Split('\n'), Is.EqualTo(expected));
+        }
+
         private static DownloadDecision BuildDecision(Book book, string title, Quality quality)
         {
             var author = new Author { Id = 38, Name = "Joe Abercrombie" };

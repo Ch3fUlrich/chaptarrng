@@ -113,7 +113,7 @@ namespace NzbDrone.Core.Download
             var isDryRun = budgetEnabled && (_configService?.GrabBudgetDryRun ?? false);
             var wouldGrabCount = 0;
             var wouldGrabbed = isDryRun ? new List<DownloadDecision>() : null;
-            var detailsLines = isDryRun ? new List<string>() : null;
+            var batchDetails = isDryRun ? new GrabBudgetDetails() : null;
             var shelfRouting = new AudiobookShelfRoutingBatch(_shelfRouter, _logger);
 
             for (var index = 0; index < prioritizedDecisions.Count; index++)
@@ -168,10 +168,7 @@ namespace NzbDrone.Core.Download
                         if (isDryRun)
                         {
                             skippedCount++;
-                            if (detailsLines.Count < 50)
-                            {
-                                detailsLines.Add($"[skipped: {budget.StopReason}] {report.RemoteBook?.Release?.Title}");
-                            }
+                            batchDetails.Add($"[skipped: {budget.StopReason}] {report.RemoteBook?.Release?.Title}");
                             continue;
                         }
                         else
@@ -192,13 +189,7 @@ namespace NzbDrone.Core.Download
                         indexerCooldownSkipped = true;
                         _logger.Debug("Skipping grab from Indexer {0} due to indexer cooldown.", report.RemoteBook?.Release?.IndexerId);
 
-                        if (isDryRun)
-                        {
-                            if (detailsLines.Count < 50)
-                            {
-                                detailsLines.Add($"[skipped: {GrabBudgetStopReason.IndexerCooldown}] {report.RemoteBook?.Release?.Title}");
-                            }
-                        }
+                        batchDetails?.Add($"[skipped: {GrabBudgetStopReason.IndexerCooldown}] {report.RemoteBook?.Release?.Title}");
 
                         continue;
                     }
@@ -214,7 +205,7 @@ namespace NzbDrone.Core.Download
                     var runLimit = _configService?.GrabBudgetMaxPerRun ?? 0;
                     var totalWouldGrab = wouldGrabCount + (run?.WouldGrab ?? 0);
 
-                    var (logSuffix, detailSuffix) = shelfRouting.GrabSuffixes(report.RemoteBook, includeDetail: detailsLines.Count < 50);
+                    var (logSuffix, detailSuffix) = shelfRouting.GrabSuffixes(report.RemoteBook, includeDetail: batchDetails.HasSpace);
                     _logger.Info("[dry-run] would grab '{0}' (author {1}/book {2}, {3} of {4}){5}",
                         report.RemoteBook?.Release?.Title,
                         authorId,
@@ -223,10 +214,7 @@ namespace NzbDrone.Core.Download
                         runLimit,
                         logSuffix ?? "");
 
-                    if (detailsLines.Count < 50)
-                    {
-                        detailsLines.Add($"[would grab] {report.RemoteBook?.Release?.Title}{detailSuffix}");
-                    }
+                    batchDetails.Add($"[would grab] {report.RemoteBook?.Release?.Title}{detailSuffix}");
 
                     continue;
                 }
@@ -321,8 +309,8 @@ namespace NzbDrone.Core.Download
             // ScheduledMissingSearch records the summary for the whole run.
             if (run == null && budgetEnabled && decisions != null && decisions.Any())
             {
-                var details = isDryRun && detailsLines != null ? string.Join("\n", detailsLines) : null;
-                _grabBudgetService.RecordBatch(isDryRun ? wouldGrabCount : grabbed.Count, skippedCount, failedCount, budgetResult.StopReason, runStartedAt, details);
+                _grabBudgetService.RecordBatch(isDryRun ? wouldGrabCount : grabbed.Count, skippedCount, failedCount, budgetResult.StopReason, runStartedAt,
+                    batchDetails?.Format());
             }
 
             GrabBudgetResult = budgetResult;
@@ -330,7 +318,8 @@ namespace NzbDrone.Core.Download
             return new ProcessedDecisions(grabbed, pending, rejected)
             {
                 WouldGrabCount = wouldGrabCount,
-                Budget = budgetResult
+                Budget = budgetResult,
+                BatchDetails = run != null ? batchDetails : null
             };
         }
 

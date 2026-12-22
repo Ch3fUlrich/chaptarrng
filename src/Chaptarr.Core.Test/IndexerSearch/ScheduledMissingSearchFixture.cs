@@ -10,10 +10,12 @@ using NzbDrone.Core.Configuration;
 using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.GrabBudget;
+using NzbDrone.Core.Indexers;
 using NzbDrone.Core.IndexerSearch;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Queue;
+using NzbDrone.Core.RootFolders;
 using QueueItem = NzbDrone.Core.Queue.Queue;
 
 namespace Chaptarr.Core.Test.IndexerSearch
@@ -157,9 +159,64 @@ namespace Chaptarr.Core.Test.IndexerSearch
                 Assert.That(result.WouldGrab, Is.EqualTo(dryRun ? 1 : 0));
                 Assert.That(result.StopReason, Is.EqualTo(GrabBudgetStopReason.MaxPerRunReached));
             });
-            _budget.Verify(b => b.RecordBatch(1, 2, 0, GrabBudgetStopReason.MaxPerRunReached, It.IsAny<DateTime?>(), result.Message), Times.Once);
+            var details = dryRun ? result.Message + "\n[would grab] Fixture release\n[skipped: MaxPerRunReached] Fixture release" : result.Message;
+            _budget.Verify(b => b.RecordBatch(1, 2, 0, GrabBudgetStopReason.MaxPerRunReached, It.IsAny<DateTime?>(), details), Times.Once);
             _budget.Verify(b => b.RecordBatch(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<GrabBudgetStopReason>(),
                 It.IsAny<DateTime?>(), It.IsAny<string>()), Times.Once);
+        }
+
+        [TestCase(0, true)]
+        [TestCase(2, true)]
+        [TestCase(1002, true)]
+        [TestCase(2, false)]
+        public void completed_search_records_one_batch_with_shelf_details_only_in_dry_run(int rows, bool dryRun)
+        {
+            _library = Enumerable.Range(1, rows).Select(id => new Book
+            {
+                Id = id, AuthorId = 10, Author = Author(10), MediaType = BookMediaType.Audiobook, LanguageCode = "en"
+            }).ToList();
+            _config.SetupGet(c => c.GrabBudgetDryRun).Returns(dryRun);
+            _config.SetupGet(c => c.MissingSearchMaxRows).Returns(rows);
+            _search.Setup(s => s.BookSearch(It.IsAny<Book>(), It.IsAny<List<Book>>(), false, false, false, false))
+                .ReturnsAsync((Book book, List<Book> _, bool _1, bool _2, bool _3, bool _4) => new List<DownloadDecision>
+                {
+                    new(new RemoteBook
+                    {
+                        Author = book.Author, Books = new List<Book> { book },
+                        Release = new ReleaseInfo { Title = $"Release {book.Id}", DownloadProtocol = DownloadProtocol.Torrent, Indexer = "Audio Find" }
+                    })
+                });
+            var prior = new Mock<IPrioritizeDownloadDecision>();
+            prior.Setup(p => p.PrioritizeDecisions(It.IsAny<List<DownloadDecision>>()))
+                .Returns((List<DownloadDecision> decisions) => decisions);
+            var path = System.IO.Path.GetFullPath("Audio Shelf");
+            var router = new Mock<IAudiobookShelfRouter>();
+            router.Setup(r => r.GetRouting()).Returns(new AudiobookShelfRouting(new[] { new RootFolder { Id = 1, Path = path } },
+                null, null, null, null));
+            var downloads = new Mock<IDownloadService>();
+            var logger = LogManager.GetCurrentClassLogger();
+            var process = new ProcessDownloadDecisions(downloads.Object, prior.Object, null,
+                _config.Object, null, logger, _budget.Object, _queue.Object, shelfRouter: router.Object);
+            var subject = new ScheduledMissingSearch(_search.Object, _books.Object, _queue.Object, process,
+                _budget.Object, _config.Object, _attempts.Object, logger);
+
+            var result = subject.Run(null);
+
+            Assert.That(result.Grabbed, Is.EqualTo(dryRun ? 0 : rows));
+            Assert.That(result.WouldGrab, Is.EqualTo(dryRun ? rows : 0));
+            downloads.Verify(d => d.DownloadReport(It.IsAny<RemoteBook>(), null), Times.Exactly(dryRun ? 0 : rows));
+            if (dryRun)
+            {
+                var shelf = System.Text.Json.JsonSerializer.Serialize(path);
+                var lines = Enumerable.Range(1, rows).Take(1000).Select(id =>
+                    $"[would grab] Release {id} lang=en audience=adult src=metadata protocol=torrent indexer=Audio%20Find author=10 book={id} shelf={shelf}");
+                var details = string.Join("\n", lines.Prepend(result.Message).Concat(rows > 1000
+                    ? new[] { $"[truncated] {rows - 1000} line(s) omitted" } : Array.Empty<string>()));
+                _budget.Verify(b => b.RecordBatch(rows, 0, 0, GrabBudgetStopReason.None, It.IsAny<DateTime?>(), details), Times.Once);
+            }
+
+            _budget.Verify(b => b.RecordBatch(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<GrabBudgetStopReason>(),
+                It.IsAny<DateTime?>(), It.IsAny<string>()), Times.Exactly(dryRun ? 1 : 0));
         }
 
         [Test]
@@ -256,15 +313,19 @@ namespace Chaptarr.Core.Test.IndexerSearch
             Assert.That(_searched, Is.EqualTo(new[] { 1, 3 }));
         }
 
-        [Test]
-        public void search_errors_still_count_as_attempts_and_abort_after_three_in_a_row()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void search_errors_still_count_as_attempts_and_abort_after_three_in_a_row(bool dryRun)
         {
+            _config.SetupGet(c => c.GrabBudgetDryRun).Returns(dryRun);
             _search.Setup(s => s.BookSearch(It.IsAny<Book>(), It.IsAny<List<Book>>(), false, false, false, false))
                 .Throws(new InvalidOperationException("indexer down"));
 
-            _subject.Run(null);
+            var result = _subject.Run(null);
 
             _attempts.Verify(a => a.RecordAttempt(It.IsAny<int>(), It.IsAny<DateTime>(), false), Times.Exactly(3));
+            _budget.Verify(b => b.RecordBatch(0, 0, 0, GrabBudgetStopReason.None, It.IsAny<DateTime?>(), result.Message),
+                Times.Exactly(dryRun ? 1 : 0));
         }
 
         [Test]

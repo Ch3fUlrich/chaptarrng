@@ -83,6 +83,7 @@ namespace NzbDrone.Core.IndexerSearch
             }
 
             result.Ran = true;
+            var batchDetails = _configService.GrabBudgetDryRun ? new GrabBudgetDetails() : null;
 
             var targets = _bookService.GetMissingBookSearchTargets(mediaType, null);
             var missingIds = targets.Select(target => target.BookId).ToHashSet();
@@ -139,7 +140,7 @@ namespace NzbDrone.Core.IndexerSearch
 
                 if (!check.Allowed)
                 {
-                    return Stop(result, check, plan.Count - index, startedAt);
+                    return Stop(result, check, plan.Count - index, startedAt, batchDetails);
                 }
 
                 if (!catalogs.TryGetValue(item.AuthorId, out var catalog))
@@ -179,6 +180,12 @@ namespace NzbDrone.Core.IndexerSearch
                         new ScheduledGrabBudget(result.Grabbed, result.WouldGrab, initialQueueCount)).GetAwaiter().GetResult();
                     result.Grabbed += processed.Grabbed.Count;
                     result.WouldGrab += processed.WouldGrabCount;
+                    if (processed.BatchDetails != null)
+                    {
+                        batchDetails ??= new GrabBudgetDetails();
+                        batchDetails.Append(processed.BatchDetails);
+                    }
+
                     errors = 0;
                 }
                 catch (Exception ex)
@@ -192,30 +199,35 @@ namespace NzbDrone.Core.IndexerSearch
 
                 if (processed?.Budget is { Allowed: false } budget && budget.StopReason != GrabBudgetStopReason.IndexerCooldown)
                 {
-                    return Stop(result, budget, plan.Count - index - 1, startedAt);
+                    return Stop(result, budget, plan.Count - index - 1, startedAt, batchDetails);
                 }
 
                 if (errors >= MaxConsecutiveSearchErrors)
                 {
                     result.Message = $"Scheduled missing search aborted after {errors} consecutive search errors.";
                     _logger.Warn(result.Message);
-                    return result;
+                    return batchDetails == null ? result : RecordBatch(result, 0, startedAt, batchDetails);
                 }
             }
 
             result.Message = $"Scheduled missing search finished: {result.Searched} of {result.Planned} planned rows searched, {result.Grabbed} grabbed, {result.WouldGrab} would grab.";
             _logger.Info(result.Message);
-            return result;
+            return batchDetails == null ? result : RecordBatch(result, 0, startedAt, batchDetails);
         }
 
-        private ScheduledMissingSearchResult Stop(ScheduledMissingSearchResult result, GrabBudgetResult budget, int skipped, DateTime startedAt)
+        private ScheduledMissingSearchResult Stop(ScheduledMissingSearchResult result, GrabBudgetResult budget, int skipped, DateTime startedAt, GrabBudgetDetails details = null)
         {
             result.StopReason = budget.StopReason;
             result.Message = result.Ran
                 ? $"Scheduled missing search stopped after {result.Searched} of {result.Planned} planned rows: {budget.Reason}"
                 : $"Scheduled missing search not started: {budget.Reason}";
             _logger.Info(result.Message);
-            _grabBudgetService.RecordBatch(result.Grabbed + result.WouldGrab, skipped, 0, budget.StopReason, startedAt, result.Message);
+            return RecordBatch(result, skipped, startedAt, details);
+        }
+
+        private ScheduledMissingSearchResult RecordBatch(ScheduledMissingSearchResult result, int skipped, DateTime startedAt, GrabBudgetDetails details)
+        {
+            _grabBudgetService.RecordBatch(result.Grabbed + result.WouldGrab, skipped, 0, result.StopReason, startedAt, details?.Format(result.Message) ?? result.Message);
             return result;
         }
     }

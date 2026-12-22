@@ -11,6 +11,7 @@ namespace NzbDrone.Core.Download
         public List<DownloadDecision> Rejected { get; set; }
         public int WouldGrabCount { get; init; }
         public GrabBudgetResult Budget { get; init; } = GrabBudgetResult.Allow();
+        internal GrabBudgetDetails BatchDetails { get; init; }
 
         public ProcessedDecisions(List<DownloadDecision> grabbed, List<DownloadDecision> pending, List<DownloadDecision> rejected)
         {

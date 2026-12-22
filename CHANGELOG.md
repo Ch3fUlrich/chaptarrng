@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Record per-release dry-run grab details in scheduled missing search batches. Dry-run batches retain up to 1,000 release lines and report how many were omitted.
 - Hold the entire completed download when Enforce cannot choose an audiobook shelf for one of its books. This keeps all source files available for manual import. Routed imports also preserve nested author folders.
 - Keep grabs and Log Only imports running when audiobook shelf diagnostics fail. Enforce holds automatic imports when it cannot decide on a shelf, and cleared tag and genre settings disable those matching rules.
 - Keep hourly AudioBookShelf rename scans queued when the renamed file’s edition has been deleted.
