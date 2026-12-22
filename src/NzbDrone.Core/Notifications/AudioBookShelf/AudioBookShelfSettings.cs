@@ -320,8 +320,8 @@ namespace NzbDrone.Core.Notifications.AudioBookShelf
 
     public enum AudioBookShelfScanMode
     {
-        [FieldOption("provider.option.audiobookShelfScanImmediate")] Immediate = 0,
-        [FieldOption("provider.option.audiobookShelfScanHourlyBatch")] HourlyBatch = 1,
-        [FieldOption("provider.option.audiobookShelfScanLogOnly")] LogOnly = 2
+        [FieldOption(Label = "provider.option.audiobookShelfScanImmediate")] Immediate = 0,
+        [FieldOption(Label = "provider.option.audiobookShelfScanHourlyBatch")] HourlyBatch = 1,
+        [FieldOption(Label = "provider.option.audiobookShelfScanLogOnly")] LogOnly = 2
     }
 }

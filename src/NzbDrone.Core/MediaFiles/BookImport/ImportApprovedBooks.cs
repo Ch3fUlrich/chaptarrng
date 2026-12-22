@@ -270,8 +270,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             CancellationToken cancellationToken = default)
         {
             _logger.Debug("[CLEAN-IMPORT] Starting import of {0} files", decisions.Count);
-            var shelfRouting = new Lazy<AudiobookShelfRouting>(() => _shelfRouter?.GetRouting());
-            var enforceShelf = _shelfRouter != null && _configService?.AudiobookShelfRoutingMode == AudiobookShelfRoutingMode.Enforce;
+            var shelfRouting = new AudiobookShelfRoutingBatch(_shelfRouter, _logger);
+            var shelfMode = _shelfRouter == null ? AudiobookShelfRoutingMode.Off :
+                shelfRouting.Try<AudiobookShelfRoutingMode?>(() => _configService?.AudiobookShelfRoutingMode ?? AudiobookShelfRoutingMode.Off);
+            // An unreadable mode cannot authorize automatic audiobook placement.
+            var enforceShelf = shelfMode is null or AudiobookShelfRoutingMode.Enforce;
             var downloadForced = downloadClientItem?.DownloadForced == true;
             if (_logger.IsDebugEnabled)
             {
@@ -425,7 +428,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
                 if (enforceShelf)
                 {
-                    var holdReason = PlanAudiobookShelf(shelfRouting.Value, bookDecisions, book, author, existingFiles);
+                    var holdReason = PlanAudiobookShelf(shelfRouting, shelfMode.HasValue, bookDecisions, book, author, existingFiles);
                     if (holdReason != null)
                     {
                         foreach (var decision in bookDecisions)
@@ -725,11 +728,16 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     newBookInstance?.Id ?? book.Id,
                     newBookInstance != null ? "new book instance" : "existing book");
 
-                if (!enforceShelf && shelfRouting.Value is { } routing)
+                if (shelfMode == AudiobookShelfRoutingMode.LogOnly)
                 {
-                    batchState.LogShelfRouting = (audiobook, targetBook, targetEdition) =>
-                        LogAudiobookShelf(DecideAudiobookShelf(routing, audiobook, targetBook, targetEdition, author,
-                            targetBook == book ? existingFiles : null), targetBook, author);
+                    batchState.LogShelfRouting = (audiobook, targetBook, targetEdition) => shelfRouting.Try(() =>
+                    {
+                        if (shelfRouting.Routing is { } routing)
+                        {
+                            LogAudiobookShelf(DecideAudiobookShelf(routing, audiobook, targetBook, targetEdition, author,
+                                targetBook == book ? existingFiles : null), targetBook, author);
+                        }
+                    });
                 }
 
                 // Process each file in the book group
@@ -1184,7 +1192,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             }
         }
 
-        private string PlanAudiobookShelf(AudiobookShelfRouting routing, List<ImportDecision<LocalBook>> decisions, Book book, Author author, List<BookFile> existingFiles)
+        private string PlanAudiobookShelf(AudiobookShelfRoutingBatch batch, bool modeKnown, List<ImportDecision<LocalBook>> decisions,
+            Book book, Author author, List<BookFile> existingFiles)
         {
             var candidates = decisions.Select(decision => decision.Item)
                 .Where(file => BookFile.DetermineMediaType(file.Quality) == "audiobook")
@@ -1199,29 +1208,37 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 return null;
             }
 
-            var edition = representative.Edition;
-            if (edition?.Id > 0 && edition.Book == null)
+            var (shelf, conflict) = batch.Try<(AudiobookShelfDecision, string)>(() =>
             {
-                edition = _editionService.GetEdition(edition.Id) ?? edition;
-            }
-
-            var shelf = routing == null
-                ? new AudiobookShelfDecision(null, "?", "?", "unknown", "shelf routing unavailable")
-                : DecideAudiobookShelf(routing, representative, book, edition, author, existingFiles);
-            LogAudiobookShelf(shelf, book, author);
-            if (candidates.FirstOrDefault(file => file.HasManualImportDestination) is { } manual)
-            {
-                _logger.Info("[shelf-routing] book {0} author {1}: manual destination {2}", book.Id, author.Id,
-                    manual.ExistingFile && !manual.IsLibraryConversion ? manual.Path : author.AudiobookRootFolderPath);
-            }
-
-            if (automatic != null)
-            {
-                var holdReason = shelf.UndecidedReason ?? routing.GetDestinationConflict(shelf);
-                if (holdReason != null)
+                if (!modeKnown || batch.Routing is not { } routing)
                 {
-                    return AudiobookShelfHoldPrefix + holdReason;
+                    return (null, null);
                 }
+
+                var edition = representative.Edition;
+                if (edition?.Id > 0 && edition.Book == null)
+                {
+                    edition = _editionService.GetEdition(edition.Id) ?? edition;
+                }
+
+                var decision = DecideAudiobookShelf(routing, representative, book, edition, author, existingFiles);
+                return (decision, automatic != null && decision?.Shelf != null ? routing.GetDestinationConflict(decision) : null);
+            });
+
+            batch.Try(() =>
+            {
+                LogAudiobookShelf(shelf, book, author);
+                if (candidates.FirstOrDefault(file => file.HasManualImportDestination) is { } manual)
+                {
+                    _logger.Info("[shelf-routing] book {0} author {1}: manual destination {2}", book.Id, author.Id,
+                        manual.ExistingFile && !manual.IsLibraryConversion ? manual.Path : author.AudiobookRootFolderPath);
+                }
+            });
+
+            var holdReason = shelf?.UndecidedReason ?? conflict;
+            if (automatic != null && (shelf?.Shelf == null || holdReason != null))
+            {
+                return AudiobookShelfHoldPrefix + (holdReason ?? "shelf routing unavailable");
             }
 
             foreach (var file in transfers)
@@ -1249,8 +1266,14 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
         private void LogAudiobookShelf(AudiobookShelfDecision shelf, Book book, Author author)
         {
+            if (shelf == null)
+            {
+                return;
+            }
+
             var root = author.AudiobookRootFolderPath;
-            var comparison = shelf.Shelf == null ? "undecided" : shelf.Shelf.Path.PathEquals(root) ? "match" : "MISMATCH";
+            var comparison = shelf.Shelf == null ? "undecided" :
+                AudiobookShelfRouting.IsUsablePath(root) && shelf.Shelf.Path.PathEquals(root) ? "match" : "MISMATCH";
             _logger.Info("[shelf-routing] book {0} '{1}' author {2}: decided {3} ({4}, {5}, {6}); author root {7}; {8}",
                 book.Id, book.Title, author.Id, shelf.Destination, shelf.Language, shelf.Audience, shelf.Source, root, comparison);
         }

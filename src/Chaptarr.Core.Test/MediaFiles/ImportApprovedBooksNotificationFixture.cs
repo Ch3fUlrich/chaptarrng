@@ -590,8 +590,11 @@ namespace Chaptarr.Core.Test.MediaFiles
         [TestCase(true, true, ImportResultType.Imported, AudiobookShelfRoutingMode.Enforce, "eng")]
         [TestCase(true, true, ImportResultType.Imported, AudiobookShelfRoutingMode.Enforce, "eng", false, false)]
         [TestCase(true, true, ImportResultType.Imported, AudiobookShelfRoutingMode.Enforce, "eng", false, true)]
+        [TestCase(true, true, ImportResultType.Imported, AudiobookShelfRoutingMode.LogOnly, "deu", false, null, true)]
+        [TestCase(true, true, ImportResultType.Rejected, AudiobookShelfRoutingMode.Enforce, "deu", false, null, true)]
+        [TestCase(true, true, ImportResultType.Imported, AudiobookShelfRoutingMode.LogOnly, "deu", false, null, false, true)]
         public void manual_grab_override_should_survive_profile_import_gates(bool downloadForced, bool hasQualityProfile, ImportResultType expectedResult,
-            AudiobookShelfRoutingMode mode = AudiobookShelfRoutingMode.LogOnly, string language = "deu", bool explicitDestination = false, bool? additionalFormat = null)
+            AudiobookShelfRoutingMode mode = AudiobookShelfRoutingMode.LogOnly, string language = "deu", bool explicitDestination = false, bool? additionalFormat = null, bool routingFailure = false, bool blankAuthorRoot = false)
         {
             var format = new CustomFormat
             {
@@ -616,12 +619,12 @@ namespace Chaptarr.Core.Test.MediaFiles
                 }
             };
 
-            var ownRoot = mode == AudiobookShelfRoutingMode.Enforce ? Path.GetFullPath("/audiobooks") : "/audiobooks";
+            var ownRoot = Path.GetFullPath("/audiobooks");
             var author = new Author
             {
                 Id = 57,
                 Name = "Jim Butcher",
-                AudiobookRootFolderPath = ownRoot,
+                AudiobookRootFolderPath = blankAuthorRoot ? " " : ownRoot,
                 AudiobookPath = Path.Combine(ownRoot, "Butcher, Jim"),
                 AudiobookQualityProfileId = hasQualityProfile ? qualityProfile.Id : null,
                 AudiobookQualityProfile = hasQualityProfile ? qualityProfile : null
@@ -672,7 +675,7 @@ namespace Chaptarr.Core.Test.MediaFiles
             var logConfig = new NLog.Config.LoggingConfiguration();
             logConfig.AddRuleForAllLevels(logTarget);
             logFactory.Configuration = logConfig;
-            var germanShelf = new RootFolder { Id = 2, Path = mode == AudiobookShelfRoutingMode.Enforce ? Path.GetFullPath("/german-audiobooks") : "/german-audiobooks", DefaultTags = new() { 2 } };
+            var germanShelf = new RootFolder { Id = 2, Path = Path.GetFullPath("/german-audiobooks"), DefaultTags = new() { 2 } };
             var recycle = new Mock<IRecycleBinProvider>();
             var temp = additionalFormat.HasValue ? Directory.CreateTempSubdirectory("shelf-import-") : null;
             using var cleanup = temp == null ? null : new TempDirectoryCleanup(temp);
@@ -702,7 +705,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                         File.Delete(path);
                     });
             }
-            var englishShelf = new RootFolder { Path = author.AudiobookRootFolderPath };
+            var englishShelf = new RootFolder { Path = ownRoot };
             var routing = new AudiobookShelfRouting(new[] { germanShelf, englishShelf }, 2, null, null, null);
             var config = Mock.Of<IConfigService>(x => x.AudiobookShelfRoutingMode == mode);
             var transfer = new Mock<IDiskTransferService>();
@@ -718,6 +721,16 @@ namespace Chaptarr.Core.Test.MediaFiles
                     x.Plan(It.IsAny<BookFile>(), author, edition, It.IsAny<string>(), null) == new EbookColocationPlan()),
                 transfer.Object, disk, null, Mock.Of<IRootFolderWatchingService>(), Mock.Of<IMediaFileAttributeService>(),
                 eventAggregator, config, Mock.Of<IFileMutationSafetyService>(), logFactory.GetCurrentClassLogger());
+
+            var router = new Mock<IAudiobookShelfRouter>();
+            if (routingFailure)
+            {
+                router.Setup(x => x.GetRouting()).Throws<System.InvalidOperationException>();
+            }
+            else
+            {
+                router.Setup(x => x.GetRouting()).Returns(routing);
+            }
 
             var service = new ImportApprovedBooks(
                 mediaFileService,
@@ -740,7 +753,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                 logFactory.GetLogger("ImportApprovedBooksNotificationFixture"),
                 configService: config,
                 customFormatCalculationService: formatCalculationService,
-                shelfRouter: Mock.Of<IAudiobookShelfRouter>(router => router.GetRouting() == routing));
+                shelfRouter: router.Object);
 
             var localBook = new LocalBook
             {
@@ -780,7 +793,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                 Assert.That(results.Single().Result, Is.EqualTo(expectedResult));
                 if (expectedResult == ImportResultType.Rejected)
                 {
-                    Assert.That(results.Single().Errors, Is.EqualTo(new[] { "Audiobook shelf undecided: language" }));
+                    Assert.That(results.Single().Errors, Is.EqualTo(new[] { routingFailure ? "Audiobook shelf undecided: shelf routing unavailable" : "Audiobook shelf undecided: language" }));
                     Assert.That(mediaFileService.AddedFiles, Is.Empty);
                     transfer.VerifyNoOtherCalls();
                 }
@@ -814,7 +827,8 @@ namespace Chaptarr.Core.Test.MediaFiles
                 Assert.That(formatCalculationService.LocalBookCalls, Is.EqualTo(0));
                 Assert.That(mediaFileService.AddedFiles.Single().Path, Is.EqualTo(mover.DestinationPath));
                 Assert.That(logTarget.Logs.Single(line => line.StartsWith("[shelf-routing]")),
-                    Does.EndWith("decided /german-audiobooks (de, adult, edition); author root /audiobooks; MISMATCH"));
+                    routingFailure ? Does.Contain("failed") :
+                        Does.EndWith($"decided {germanShelf.Path} (de, adult, edition); author root {author.AudiobookRootFolderPath}; MISMATCH"));
                 Assert.That(eventAggregator.Events.OfType<BookImportedEvent>(), Has.Exactly(1).Items);
             }
             else

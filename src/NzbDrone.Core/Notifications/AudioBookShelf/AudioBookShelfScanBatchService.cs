@@ -39,8 +39,9 @@ namespace NzbDrone.Core.Notifications.AudioBookShelf
                 }
                 else if (settings.ScanMode == (int)AudioBookShelfScanMode.LogOnly)
                 {
+                    var bookIds = batch.BookIds.ToList();
                     _logger.Info("[abs-batch] would scan library {0} ({1} events: import {2}, rename {3}, delete {4}; books {5})",
-                        batch.LibraryId, batch.Count, batch.Imports, batch.Renames, batch.Deletes, string.Join(", ", batch.BookIds));
+                        batch.LibraryId, batch.Count, batch.Imports, batch.Renames, batch.Deletes, bookIds.Count == 0 ? "none" : string.Join(", ", bookIds));
                     _store.Complete(batch);
                 }
                 else if (Send(batch, () => _proxy.ScanLibrary(settings, batch.LibraryId), "scan"))

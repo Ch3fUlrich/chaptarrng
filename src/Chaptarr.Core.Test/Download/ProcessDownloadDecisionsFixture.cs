@@ -2,17 +2,23 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Moq;
 using NLog;
+using NLog.Config;
+using NLog.Targets;
 using NUnit.Framework;
 using NzbDrone.Core.Books;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.Clients;
+using NzbDrone.Core.Download.GrabBudget;
 using NzbDrone.Core.Download.Pending;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Qualities;
+using NzbDrone.Core.RootFolders;
+using NzbDrone.Core.Tags;
 
 namespace Chaptarr.Core.Test.Download
 {
@@ -157,6 +163,81 @@ namespace Chaptarr.Core.Test.Download
                 Assert.That(result, Is.EqualTo(ProcessedDecisionResult.Skipped));
                 Assert.That(pending.Added, Is.Empty);
             });
+        }
+
+        [TestCase(AudiobookShelfRoutingMode.Off)]
+        [TestCase(AudiobookShelfRoutingMode.LogOnly)]
+        [TestCase(AudiobookShelfRoutingMode.Enforce)]
+        [TestCase(AudiobookShelfRoutingMode.LogOnly, true)]
+        public async Task shelf_diagnostics_preserve_dry_run_push_and_real_grab_outcomes(AudiobookShelfRoutingMode mode, bool routingFailure = false)
+        {
+            using var logFactory = new LogFactory();
+            var logs = new MemoryTarget { Layout = "${level} ${message}" };
+            var logging = new LoggingConfiguration();
+            logging.AddRuleForAllLevels(logs);
+            logFactory.Configuration = logging;
+            var logger = logFactory.GetCurrentClassLogger();
+
+            var config = new Mock<IConfigService>();
+            config.SetupGet(x => x.AudiobookShelfRoutingMode).Returns(mode);
+            config.SetupGet(x => x.AudiobookShelfRootFolderIds).Returns("1");
+            config.SetupGet(x => x.GrabBudgetEnabled).Returns(true);
+            config.SetupGet(x => x.GrabBudgetDryRun).Returns(true);
+            config.SetupGet(x => x.GrabBudgetMaxPerRun).Returns(5);
+            var roots = new Mock<IRootFolderService>();
+            var path = System.IO.Path.GetFullPath("Audio Shelf");
+            if (routingFailure)
+            {
+                roots.Setup(x => x.All()).Throws<InvalidOperationException>();
+            }
+            else
+            {
+                roots.Setup(x => x.All()).Returns(new List<RootFolder> { new() { Id = 1, Path = path } });
+            }
+
+            var tags = new Mock<ITagRepository>();
+            var router = new AudiobookShelfRouter(config.Object, roots.Object, tags.Object, logger);
+            var budget = new Mock<IGrabBudgetService>();
+            budget.Setup(x => x.CheckBudget(It.IsAny<int>(), It.IsAny<int>(), null, It.IsAny<int>())).Returns(GrabBudgetResult.Allow());
+            var downloads = new RecordingDownloadService();
+            var subject = new ProcessDownloadDecisions(downloads, new IdentityPrioritizer(), new NoopPendingReleaseService(),
+                config.Object, null, logger, budget.Object, shelfRouter: router);
+            var decision = BuildDecision(new Book { Id = 81, LanguageCode = "en" }, "Audio Release", Quality.MP3);
+            decision.RemoteBook.Release.Indexer = "Audio Find";
+            var another = BuildDecision(new Book { Id = 82, LanguageCode = "en" }, "Second Release", Quality.MP3);
+            another.RemoteBook.Release.Indexer = "Audio Find";
+
+            var dryRun = await subject.ProcessDecisions(new() { decision, another });
+            var push = await subject.ProcessDecision(decision, null);
+            Assert.That(dryRun.WouldGrabCount, Is.EqualTo(2));
+            Assert.That(push, Is.EqualTo(ProcessedDecisionResult.Skipped));
+            Assert.That(downloads.Downloaded, Is.Empty);
+
+            var enabled = mode != AudiobookShelfRoutingMode.Off && !routingFailure;
+            var fields = enabled ? " lang=en audience=adult src=metadata" : "";
+            string Suffix(int bookId, bool detail) => enabled
+                ? $"{fields}{(detail ? " protocol=torrent indexer=Audio%20Find" : "")} author=38 book={bookId} shelf={System.Text.Json.JsonSerializer.Serialize(path)}"
+                : "";
+            var detail = "[would grab] Audio Release" + Suffix(81, true);
+            var batchDetail = detail + "\n[would grab] Second Release" + Suffix(82, true);
+            budget.Verify(x => x.RecordBatch(2, 0, 0, GrabBudgetStopReason.None, It.IsAny<DateTime?>(),
+                batchDetail), Times.Once);
+            budget.Verify(x => x.RecordBatch(1, 0, 0, GrabBudgetStopReason.None, It.IsAny<DateTime?>(), detail), Times.Once);
+            Assert.That(logs.Logs, Does.Contain("Info [dry-run] would grab 'Audio Release' (author 38/book 81, 1 of 5)" + Suffix(81, false)));
+            Assert.That(logs.Logs.Count(line => line.StartsWith("Warn [shelf-routing]")), Is.EqualTo(routingFailure ? 2 : 0));
+
+            config.SetupGet(x => x.GrabBudgetDryRun).Returns(false);
+            var real = await subject.ProcessDecision(decision, null);
+            Assert.That(real, Is.EqualTo(ProcessedDecisionResult.Grabbed));
+            Assert.That(downloads.Downloaded, Is.EqualTo(new[] { decision.RemoteBook }));
+            Assert.That(logs.Logs, Does.Contain(enabled
+                ? "Info Grabbing from Indexer Audio Find at priority 0. 'Audio Release'" + Suffix(81, false)
+                : "Trace Grabbing from Indexer Audio Find at priority 0."));
+            if (mode == AudiobookShelfRoutingMode.Off)
+            {
+                roots.Verify(x => x.All(), Times.Never);
+                tags.Verify(x => x.All(), Times.Never);
+            }
         }
 
         private static DownloadDecision BuildDecision(Book book, string title, Quality quality)

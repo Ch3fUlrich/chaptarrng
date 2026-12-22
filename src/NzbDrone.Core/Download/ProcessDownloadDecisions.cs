@@ -114,7 +114,7 @@ namespace NzbDrone.Core.Download
             var wouldGrabCount = 0;
             var wouldGrabbed = isDryRun ? new List<DownloadDecision>() : null;
             var detailsLines = isDryRun ? new List<string>() : null;
-            var shelfRouting = new Lazy<AudiobookShelfRouting>(() => _shelfRouter?.GetRouting());
+            var shelfRouting = new AudiobookShelfRoutingBatch(_shelfRouter, _logger);
 
             for (var index = 0; index < prioritizedDecisions.Count; index++)
             {
@@ -214,18 +214,18 @@ namespace NzbDrone.Core.Download
                     var runLimit = _configService?.GrabBudgetMaxPerRun ?? 0;
                     var totalWouldGrab = wouldGrabCount + (run?.WouldGrab ?? 0);
 
-                    var shelf = shelfRouting.Value?.DecideGrab(report.RemoteBook);
+                    var (logSuffix, detailSuffix) = shelfRouting.GrabSuffixes(report.RemoteBook, includeDetail: detailsLines.Count < 50);
                     _logger.Info("[dry-run] would grab '{0}' (author {1}/book {2}, {3} of {4}){5}",
                         report.RemoteBook?.Release?.Title,
                         authorId,
                         bookIds,
                         totalWouldGrab,
                         runLimit,
-                        shelf?.GrabSuffix(report.RemoteBook) ?? "");
+                        logSuffix ?? "");
 
                     if (detailsLines.Count < 50)
                     {
-                        detailsLines.Add($"[would grab] {report.RemoteBook?.Release?.Title}{shelf?.GrabSuffix(report.RemoteBook, includeRelease: true)}");
+                        detailsLines.Add($"[would grab] {report.RemoteBook?.Release?.Title}{detailSuffix}");
                     }
 
                     continue;
@@ -351,7 +351,7 @@ namespace NzbDrone.Core.Download
             // Indexer pushes are unattended and share the budget with search and RSS runs.
             var budgetEnabled = IsGrabBudgetEnabled();
             var isDryRun = budgetEnabled && _configService.GrabBudgetDryRun;
-            var shelfRouting = new Lazy<AudiobookShelfRouting>(() => _shelfRouter?.GetRouting());
+            var shelfRouting = new AudiobookShelfRoutingBatch(_shelfRouter, _logger);
             if (decision.TemporarilyRejected)
             {
                 if (isDryRun)
@@ -382,9 +382,9 @@ namespace NzbDrone.Core.Download
                 if (isDryRun)
                 {
                     var detail = budget.Allowed ? "[would grab]" : $"[skipped: {budget.StopReason}]";
-                    var shelf = budget.Allowed ? shelfRouting.Value?.DecideGrab(decision.RemoteBook) : null;
+                    var detailSuffix = budget.Allowed ? shelfRouting.GrabSuffixes(decision.RemoteBook, includeDetail: true).Detail : null;
                     _grabBudgetService.RecordBatch(budget.Allowed ? 1 : 0, budget.Allowed ? 0 : 1, 0,
-                        budget.StopReason, startedAt, $"{detail} {decision.RemoteBook.Release?.Title}{shelf?.GrabSuffix(decision.RemoteBook, includeRelease: true)}");
+                        budget.StopReason, startedAt, $"{detail} {decision.RemoteBook.Release?.Title}{detailSuffix}");
                 }
 
                 if (!budget.Allowed || isDryRun)
@@ -518,21 +518,22 @@ namespace NzbDrone.Core.Download
             pending.Add(report);
         }
 
-        private async Task<ProcessedDecisionResult> ProcessDecisionInternal(DownloadDecision decision, Lazy<AudiobookShelfRouting> shelfRouting, int? downloadClientId = null)
+        private async Task<ProcessedDecisionResult> ProcessDecisionInternal(DownloadDecision decision, AudiobookShelfRoutingBatch shelfRouting, int? downloadClientId = null)
         {
             var remoteBook = decision.RemoteBook;
 
             try
             {
-                var shelf = shelfRouting.Value?.DecideGrab(remoteBook);
-                if (shelf == null)
+                var suffix = shelfRouting.GrabSuffixes(remoteBook).Log;
+                if (suffix == null)
                 {
                     _logger.TraceSafe("Grabbing from Indexer {0} at priority {1}.", remoteBook.Release.Indexer, remoteBook.Release.IndexerPriority);
                 }
                 else
                 {
-                    _logger.Info("Grabbing from Indexer {0} at priority {1}. '{2}'{3}", CleanseLogMessage.Cleanse(remoteBook.Release.Indexer),
-                        remoteBook.Release.IndexerPriority, CleanseLogMessage.Cleanse(remoteBook.Release.Title), shelf.GrabSuffix(remoteBook));
+                    shelfRouting.Try(() =>
+                        _logger.Info("Grabbing from Indexer {0} at priority {1}. '{2}'{3}", CleanseLogMessage.Cleanse(remoteBook.Release.Indexer),
+                            remoteBook.Release.IndexerPriority, CleanseLogMessage.Cleanse(remoteBook.Release.Title), suffix));
                 }
 
                 await _downloadService.DownloadReport(remoteBook, downloadClientId);

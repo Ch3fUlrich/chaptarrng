@@ -186,6 +186,37 @@ namespace Chaptarr.Core.Test.Notifications.AudioBookShelf
             Assert.That(db.QuerySingle<int>("SELECT Version FROM VersionInfo WHERE Version = 134"), Is.EqualTo(134));
         }
 
+        [Test]
+        public void should_record_rename_without_book_id_when_edition_has_disappeared()
+        {
+            _settings.ScanMode = (int)AudioBookShelfScanMode.LogOnly;
+            var editions = new Mock<IEditionService>();
+            editions.Setup(x => x.GetEdition(42)).Throws(new ModelNotFoundException(typeof(Edition), 42));
+            var subject = new NzbDrone.Core.Notifications.AudioBookShelf.AudioBookShelf(_proxy.Object, null,
+                Mock.Of<IPendingProviderSecretService>(), new CacheManager(), Mock.Of<IRootFolderService>(), null, editions.Object,
+                _logFactory.GetCurrentClassLogger(), _store) { Definition = _definition };
+            var author = new Author { Id = 5, AudiobookRootFolderPath = "/audio" };
+            subject.OnRename(author, new List<RenamedBookFile>
+            {
+                new() { PreviousPath = "/audio/author/old.m4b", BookFile = new BookFile { Path = "/audio/author/new.m4b", EditionId = 42 } }
+            });
+
+            Assert.That(_store.Pending().Single().BookIds, Is.Empty);
+            Flush();
+            Assert.That(_logs.Logs.Single(), Is.EqualTo("Info [abs-batch] would scan library audio (1 events: import 0, rename 1, delete 0; books none)"));
+            _proxy.VerifyNoOtherCalls();
+        }
+
+        [Test]
+        public void should_allow_completion_when_the_snapshot_was_already_removed()
+        {
+            Record("audio", AudioBookShelfScanEvent.Import);
+            var snapshot = _store.Pending().Single();
+            _store.Complete(snapshot);
+            _store.Complete(snapshot);
+            Assert.That(_store.Pending(), Is.Empty);
+        }
+
         private void Migrate() => new MigrationController(LogManager.GetCurrentClassLogger(), null)
             .Migrate(ConnectionString, new MigrationContext(MigrationType.Main, 134), DatabaseType.SQLite);
 

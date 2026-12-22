@@ -1339,7 +1339,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Notifications/AudioBookShelf/AudioBookShelf.cs",
-          "line": 906,
+          "line": 915,
           "sourceLine": "throw new BadRequestException(\"QueryParam state invalid.\");",
           "sourceLineSha256": "6654582937ebb62e7e63f25e6e7b131ced0b9c1c1a7f9b4421ebf5ced42e9bb3",
           "category": "api-error",
@@ -1397,7 +1397,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Notifications/AudioBookShelf/AudioBookShelf.cs",
-          "line": 830,
+          "line": 839,
           "sourceLine": "NzbDroneValidationFailure.ForMessage(nameof(AudioBookShelfSettings.Host), \"Host is required\", \"server.message.m100ee5f8c87f\")",
           "sourceLineSha256": "e3abee7a6c2e159d9015f4c77bcc2a685e21f885289db42bc34ac0ce33e41a7c",
           "category": "validation-failure",
@@ -2685,7 +2685,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Notifications/AudioBookShelf/AudioBookShelf.cs",
-          "line": 901,
+          "line": 910,
           "sourceLine": "throw new BadRequestException(\"QueryParam code invalid.\");",
           "sourceLineSha256": "8510dd55c6d63b20b622367a0917867d60204efbaf1f829ec9dd356dc4a82a20",
           "category": "api-error",
@@ -3708,7 +3708,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Notifications/AudioBookShelf/AudioBookShelf.cs",
-          "line": 982,
+          "line": 991,
           "sourceLine": "NzbDroneValidationFailure.ForMessage(nameof(AudioBookShelfSettings.ApiKey), \"AudioBookShelf requires an admin user to create API keys. Sign in as an admin, or create an API key manually in AudioBookShelf and paste it here.\", \"server.message.m354806fe14c2\")",
           "sourceLineSha256": "3d3a19c8da89dd2653aa57eef6c04312851ad2238943dc0d60e79492925d04c2",
           "category": "validation-failure",
@@ -4857,7 +4857,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Notifications/AudioBookShelf/AudioBookShelf.cs",
-          "line": 1000,
+          "line": 1009,
           "sourceLine": "throw new BadRequestException(\"AudioBookShelf did not return an API key.\");",
           "sourceLineSha256": "82fc670d7cdc06891536e4fdee05630d8738ad1c70a9324ac0a7c79c809474e6",
           "category": "api-error",
@@ -5480,7 +5480,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Notifications/AudioBookShelf/AudioBookShelf.cs",
-          "line": 952,
+          "line": 961,
           "sourceLine": "throw new BadRequestException(\"AudioBookShelf did not return a valid access token.\");",
           "sourceLineSha256": "01beba37c35a4c47130d02075f5ac325994ac30aa9542d161a61372f1a7bde4d",
           "category": "api-error",
@@ -5643,7 +5643,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Notifications/AudioBookShelf/AudioBookShelf.cs",
-          "line": 881,
+          "line": 890,
           "sourceLine": "throw new BadRequestException(\"AudioBookShelf did not return any cookies for the OIDC session.\");",
           "sourceLineSha256": "1975df1c17fd16d1391c0fbbf663a5925511c2d36f6837da75455bacbdd159bc",
           "category": "api-error",
@@ -7194,7 +7194,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Notifications/AudioBookShelf/AudioBookShelf.cs",
-          "line": 875,
+          "line": 884,
           "sourceLine": "throw new BadRequestException(\"AudioBookShelf OIDC redirect missing Location header.\");",
           "sourceLineSha256": "c4ac035c95a0c5bbec7ea41f2bb0fabf766114d3d8788c0444941931eb85af66",
           "category": "api-error",
@@ -10467,7 +10467,7 @@
         },
         {
           "file": "src/NzbDrone.Core/Notifications/AudioBookShelf/AudioBookShelf.cs",
-          "line": 822,
+          "line": 831,
           "sourceLine": "throw new BadRequestException(\"QueryParam callbackUrl invalid.\");",
           "sourceLineSha256": "56c521eeba8919bae70369b6da72bae2ddd39cb13fbfe7d493b135f4525bc28c",
           "category": "api-error",
@@ -11945,7 +11945,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Notifications/AudioBookShelf/AudioBookShelf.cs",
-          "line": 869,
+          "line": 878,
           "sourceLine": "throw new BadRequestException($\"AudioBookShelf OIDC did not redirect (status {(int)response.StatusCode} {response.StatusCode}). Ensure OpenID Connect is enabled and configured on your AudioBookShelf server.\");",
           "sourceLineSha256": "c6c6900704b9ce3d111163e90df47ff5da1cee57d868ab03959f56f10772112f",
           "category": "api-error",
@@ -17149,7 +17149,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Notifications/AudioBookShelf/AudioBookShelf.cs",
-          "line": 919,
+          "line": 928,
           "sourceLine": "throw new BadRequestException(\"OIDC session expired. Please try again.\");",
           "sourceLineSha256": "4428f0846fe161cb0664b1791a95b11d35f3eb9632baffc4d770b7104de12b0e",
           "category": "api-error",
@@ -17365,7 +17365,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Notifications/AudioBookShelf/AudioBookShelf.cs",
-          "line": 1071,
+          "line": 1080,
           "sourceLine": "NzbDroneValidationFailure.ForMessage(nameof(AudioBookShelfSettings.Host), $\"Unable to retrieve libraries from AudioBookShelf: {message}\", \"server.message.mf59d87558dd2\", new { value0 = message })",
           "sourceLineSha256": "7746ad4245c18c60c6fada669df050e455e960e1b90a64526ef972722abc19ef",
           "category": "validation-failure",

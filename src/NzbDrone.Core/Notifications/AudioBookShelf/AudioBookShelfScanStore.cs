@@ -82,7 +82,7 @@ namespace NzbDrone.Core.Notifications.AudioBookShelf
         {
             using var db = _database.OpenConnection();
             using var tx = db.BeginTransaction();
-            var batch = drop ? null : db.QuerySingle<AudioBookShelfScanBatch>("""
+            var batch = drop ? null : db.QuerySingleOrDefault<AudioBookShelfScanBatch>("""
                 UPDATE "AudioBookShelfScanBatches" SET
                     "Imports" = "Imports" - @Imports,
                     "Renames" = "Renames" - @Renames,
@@ -90,11 +90,11 @@ namespace NzbDrone.Core.Notifications.AudioBookShelf
                 WHERE
                 """ + Key + " RETURNING *", snapshot, tx);
 
-            if (batch == null || batch.Count == 0)
+            if (drop || batch?.Count == 0)
             {
                 db.Execute("""DELETE FROM "AudioBookShelfScanBatches" WHERE """ + Key, snapshot, tx);
             }
-            else
+            else if (batch != null)
             {
                 WriteSamples(db, tx, batch, batch.ReadSamples().Where(x => x.EventNumber > snapshot.Count)
                     .Select(x => x with { EventNumber = x.EventNumber - snapshot.Count }));

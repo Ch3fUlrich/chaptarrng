@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using NLog;
+using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Books;
 using NzbDrone.Core.Configuration;
@@ -48,7 +50,7 @@ namespace NzbDrone.Core.Download
 
             var ids = (_config.AudiobookShelfRootFolderIds ?? "").Split(',')
                 .Select(id => int.TryParse(id, out var value) ? value : 0).Where(id => id > 0).ToHashSet();
-            var shelves = ids.Count == 0 ? new List<RootFolder>() : _roots.All().Where(root => ids.Contains(root.Id)).ToList();
+            var shelves = ids.Count == 0 ? new List<RootFolder>() : _roots.All().Where(root => root != null && ids.Contains(root.Id)).ToList();
             foreach (var missing in ids.Except(shelves.Select(root => root.Id)))
             {
                 if (_warnedMissingIds.TryAdd(missing, 0))
@@ -58,7 +60,8 @@ namespace NzbDrone.Core.Download
             }
 
             var tags = _tags.All();
-            int? TagId(string label) => tags.FirstOrDefault(tag => string.Equals(tag.Label, label?.Trim(), StringComparison.OrdinalIgnoreCase))?.Id;
+            int? TagId(string label) => string.IsNullOrWhiteSpace(label) ? null :
+                tags?.FirstOrDefault(tag => string.Equals(tag?.Label, label.Trim(), StringComparison.OrdinalIgnoreCase))?.Id;
 
             return new AudiobookShelfRouting(shelves, TagId(_config.AudiobookShelfGermanTag), TagId(_config.AudiobookShelfKidsTag),
                 _config.AudiobookShelfKidsGenrePattern, _config.AudiobookShelfKidsTitlePattern);
@@ -69,15 +72,63 @@ namespace NzbDrone.Core.Download
     {
         public string Destination => Shelf?.Path ?? $"undecided:{UndecidedReason}";
 
-        // The comparison tool reads space-delimited key=value tokens. Indexer names and
-        // undecided reasons are URI-escaped. The final shelf token is a JSON string.
+        // Protocol and URI-escaped indexer are batch-detail tokens. The default JSON
+        // encoder escapes non-ASCII and HTML-sensitive characters in the shelf token.
+        // JSON-decode it before checking "undecided:" and URI-decoding the reason.
         public string GrabSuffix(RemoteBook remote, bool includeRelease = false)
         {
-            var batchRelease = includeRelease ? remote.Release : null;
+            var batchRelease = includeRelease ? remote?.Release : null;
+            var indexer = string.IsNullOrWhiteSpace(batchRelease?.Indexer) ? "unknown" : batchRelease.Indexer;
             var batch = batchRelease == null ? "" :
-                $" protocol={batchRelease.DownloadProtocol.ToString().ToLowerInvariant()} indexer={Uri.EscapeDataString(batchRelease.Indexer ?? "unknown")}";
-            var shelf = Shelf?.Path ?? $"undecided:{Uri.EscapeDataString(UndecidedReason)}";
-            return $" lang={Language} audience={Audience} src={Source}{batch} author={remote.Author?.Id ?? 0} book={string.Join(",", remote.Books.Select(book => book.Id))} shelf={JsonSerializer.Serialize(shelf)}";
+                $" protocol={batchRelease.DownloadProtocol.ToString().ToLowerInvariant()} indexer={Uri.EscapeDataString(indexer)}";
+            var shelf = Shelf?.Path ?? $"undecided:{Uri.EscapeDataString(UndecidedReason ?? "")}";
+            var books = remote?.Books?.Where(book => book != null).Select(book => book.Id) ?? Enumerable.Empty<int>();
+            return $" lang={Language} audience={Audience} src={Source}{batch} author={remote?.Author?.Id ?? 0} book={string.Join(",", books)} shelf={JsonSerializer.Serialize(shelf)}";
+        }
+    }
+
+    // One snapshot and at most one warning per grab or import batch.
+    internal sealed class AudiobookShelfRoutingBatch(IAudiobookShelfRouter router, Logger logger)
+    {
+        private readonly Lazy<AudiobookShelfRouting> _routing = new(() => router?.GetRouting());
+        private bool _warned;
+
+        public AudiobookShelfRouting Routing => _routing.Value;
+
+        public (string Log, string Detail) GrabSuffixes(RemoteBook remote, bool includeDetail = false)
+        {
+            return Try(() =>
+            {
+                var shelf = Routing?.DecideGrab(remote);
+                return (shelf?.GrabSuffix(remote), includeDetail ? shelf?.GrabSuffix(remote, includeRelease: true) : null);
+            });
+        }
+
+        public void Try(Action evaluate)
+        {
+            Try(() =>
+            {
+                evaluate();
+                return true;
+            });
+        }
+
+        public T Try<T>(Func<T> evaluate)
+        {
+            try
+            {
+                return evaluate();
+            }
+            catch (Exception ex)
+            {
+                if (!_warned)
+                {
+                    _warned = true;
+                    logger.Warn(ex, "[shelf-routing] Audiobook shelf routing failed.");
+                }
+
+                return default;
+            }
         }
     }
 
@@ -92,7 +143,8 @@ namespace NzbDrone.Core.Download
 
         internal AudiobookShelfRouting(IEnumerable<RootFolder> shelves, int? germanTag, int? kidsTag, string genrePattern, string titlePattern)
         {
-            _shelves = shelves.OrderByDescending(root => root.Path.Length).ThenBy(root => root.Id)
+            _shelves = shelves.Where(root => IsUsablePath(root?.Path))
+                .OrderByDescending(root => root.Path.Length).ThenBy(root => root.Id)
                 .Select(root => new AudiobookShelfDecision(root, HasTag(root, germanTag) ? "de" : "en", HasTag(root, kidsTag) ? "kids" : "adult", "existing-file"))
                 .ToList();
             _kidsTag = kidsTag;
@@ -103,16 +155,23 @@ namespace NzbDrone.Core.Download
         // All inputs are in-memory evidence. Existing files must belong to this exact book row.
         public AudiobookShelfDecision Decide(Book book, Edition edition, Author author, IReadOnlyCollection<string> releaseLanguages, IReadOnlyCollection<BookFile> existingFiles)
         {
+            if (book == null)
+            {
+                return null;
+            }
+
             // Prefer the most specific root for nested shelves. Root ID breaks ties for existing copies.
-            var existing = _shelves.FirstOrDefault(shelf => existingFiles?.Any(file => file.MediaType == "audiobook" &&
-                !string.IsNullOrWhiteSpace(file.Path) && shelf.Shelf.Path.IsParentPath(file.Path)) == true);
+            var existing = _shelves.FirstOrDefault(shelf => existingFiles?.Any(file =>
+                string.Equals(file?.MediaType, "audiobook", StringComparison.OrdinalIgnoreCase) &&
+                IsUsablePath(file.Path) && shelf.Shelf.Path.IsParentPath(file.Path)) == true);
             if (existing != null)
             {
                 return existing;
             }
 
             var kids = (_kidsTag is int id && (author?.Tags?.Contains(id) == true || author?.AudiobookTags?.Contains(id) == true)) ||
-                book.Genres?.Any(genre => Matches(_genrePattern, genre)) == true || Matches(_titlePattern, $"{book.Title} {book.SeriesName}");
+                book.Genres?.Any(genre => Matches(_genrePattern, genre)) == true ||
+                Matches(_titlePattern, book.Title) || Matches(_titlePattern, book.SeriesName);
             var audience = kids ? "kids" : "adult";
             var (language, source) = GetLanguage(book, edition, releaseLanguages);
             if (language == "?")
@@ -140,8 +199,8 @@ namespace NzbDrone.Core.Download
 
         public AudiobookShelfDecision DecideGrab(RemoteBook remote)
         {
-            var audiobooks = remote.Books.Where(book => book.MediaType == BookMediaType.Audiobook).ToList();
-            if (audiobooks.Count == 0 ||
+            var audiobooks = remote?.Books?.Where(book => book?.MediaType == BookMediaType.Audiobook).ToList();
+            if (audiobooks == null || audiobooks.Count == 0 ||
                 QualityMediaTypeHelper.GetKnownMediaType(remote.ParsedBookInfo?.Quality?.Quality) == BookMediaType.Ebook)
             {
                 return null;
@@ -155,7 +214,7 @@ namespace NzbDrone.Core.Download
                 return new AudiobookShelfDecision(null, "?", "adult", "unknown", "multiple books");
             }
 
-            var edition = book.Editions?.FirstOrDefault(candidate => candidate.Monitored);
+            var edition = book.Editions?.FirstOrDefault(candidate => candidate?.Monitored == true);
             return Decide(book, edition, remote.Author, ReleaseLanguageSpecification.GetDetectedReleaseLanguages(remote), book.BookFiles);
         }
 
@@ -190,6 +249,9 @@ namespace NzbDrone.Core.Download
 
         private static bool HasTag(RootFolder root, int? tag) => tag is int id &&
             (root.DefaultTags?.Contains(id) == true || root.GetAudiobookSettings()?.Tags?.Contains(id) == true);
+
+        internal static bool IsUsablePath(string path) =>
+            path.IsPathValid(PathValidationType.CurrentOs) && Path.IsPathFullyQualified(path);
 
         public static bool IsValidPattern(string pattern) => string.IsNullOrWhiteSpace(pattern) || CreatePattern(pattern) != null;
 

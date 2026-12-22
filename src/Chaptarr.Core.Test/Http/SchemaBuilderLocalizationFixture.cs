@@ -63,7 +63,7 @@ namespace Chaptarr.Core.Test.Http
                 .Select(property => property.GetCustomAttribute<FieldDefinitionAttribute>())
                 .Where(attribute => attribute?.SelectOptions?.IsEnum == true)
                 .Select(attribute => attribute.SelectOptions).Distinct().ToList();
-            Assert.That(optionTypes.Count, Is.EqualTo(27));
+            Assert.That(optionTypes.Count, Is.EqualTo(28));
             foreach (var type in optionTypes)
             {
                 foreach (var field in type.GetFields().Where(field => field.IsStatic && !field.IsDefined(typeof(System.ObsoleteAttribute))))

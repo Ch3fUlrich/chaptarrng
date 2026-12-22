@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Keep grabs and Log Only imports running when audiobook shelf diagnostics fail. Enforce holds automatic imports when it cannot decide on a shelf, and cleared tag and genre settings disable those matching rules.
+- Keep hourly AudioBookShelf rename scans queued when the renamed file’s edition has been deleted.
 - Show cached author and book covers in the web UI when trusted local users can browse without signing in.
 - Recheck download completion at the import entry point before resolving paths or restoring snapshots, so a pending import cannot process a queued or downloading item.
 - Match all-client remote path mappings when the mapping host includes a port but the download client stores its host and port separately (or vice versa).

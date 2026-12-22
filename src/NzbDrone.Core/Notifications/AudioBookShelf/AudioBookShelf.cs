@@ -132,8 +132,17 @@ namespace NzbDrone.Core.Notifications.AudioBookShelf
 
                 if (deferred && targets.Count > 0)
                 {
-                    var bookId = bookFile.Edition?.BookId ??
-                        (bookFile.EditionId > 0 ? _editionService.GetEdition(bookFile.EditionId)?.BookId : null) ?? 0;
+                    var bookId = 0;
+                    try
+                    {
+                        bookId = bookFile.Edition?.BookId ??
+                            (bookFile.EditionId > 0 ? _editionService.GetEdition(bookFile.EditionId)?.BookId : null) ?? 0;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.Debug(ex, "Unable to resolve the book for {0}", bookFile.Path);
+                    }
+
                     changes.AddRange(targets.Select(id => (id, bookId)));
                 }
             }

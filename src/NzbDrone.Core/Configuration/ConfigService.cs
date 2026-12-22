@@ -282,10 +282,13 @@ namespace NzbDrone.Core.Configuration
             set { SetValue("WantedVersionAudiobookFormats", value ?? string.Empty); }
         }
 
-        public AudiobookShelfRoutingMode AudiobookShelfRoutingMode => GetValueEnum(nameof(AudiobookShelfRoutingMode), AudiobookShelfRoutingMode.Off);
-        public string AudiobookShelfGermanTag => GetValue(nameof(AudiobookShelfGermanTag), "de");
-        public string AudiobookShelfKidsTag => GetValue(nameof(AudiobookShelfKidsTag), "kids");
-        public string AudiobookShelfKidsGenrePattern => GetValue(nameof(AudiobookShelfKidsGenrePattern), Download.AudiobookShelfRouting.DefaultKidsGenrePattern);
+        public AudiobookShelfRoutingMode AudiobookShelfRoutingMode =>
+            Enum.TryParse<AudiobookShelfRoutingMode>(GetValue(nameof(AudiobookShelfRoutingMode), AudiobookShelfRoutingMode.Off), true, out var mode) && Enum.IsDefined(mode)
+                ? mode
+                : AudiobookShelfRoutingMode.Off;
+        public string AudiobookShelfGermanTag => GetValue(nameof(AudiobookShelfGermanTag), "de", persist: false, allowEmpty: true);
+        public string AudiobookShelfKidsTag => GetValue(nameof(AudiobookShelfKidsTag), "kids", persist: false, allowEmpty: true);
+        public string AudiobookShelfKidsGenrePattern => GetValue(nameof(AudiobookShelfKidsGenrePattern), Download.AudiobookShelfRouting.DefaultKidsGenrePattern, persist: false, allowEmpty: true);
         public string AudiobookShelfKidsTitlePattern => GetValue(nameof(AudiobookShelfKidsTitlePattern), string.Empty);
         public string AudiobookShelfRootFolderIds => GetValue(nameof(AudiobookShelfRootFolderIds), string.Empty);
 
@@ -1013,7 +1016,10 @@ namespace NzbDrone.Core.Configuration
             return (T)Enum.Parse(typeof(T), GetValue(key, defaultValue), true);
         }
 
-        public string GetValue(string key, object defaultValue, bool persist = false)
+        public string GetValue(string key, object defaultValue, bool persist = false) =>
+            GetValue(key, defaultValue, persist, allowEmpty: false);
+
+        private string GetValue(string key, object defaultValue, bool persist, bool allowEmpty)
         {
             key = key.ToLowerInvariant();
             Ensure.That(key, () => key).IsNotNullOrWhiteSpace();
@@ -1029,7 +1035,7 @@ namespace NzbDrone.Core.Configuration
                 _cache.TryGetValue(key, out dbValue);
             }
 
-            if ( dbValue != null && !string.IsNullOrEmpty(dbValue))
+            if (dbValue != null && (allowEmpty || dbValue.Length > 0))
             {
                 return dbValue;
             }

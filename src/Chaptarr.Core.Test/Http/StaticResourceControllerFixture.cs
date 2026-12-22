@@ -166,7 +166,9 @@ namespace Chaptarr.Core.Test.Http
             builder.Services.AddSingleton<IAuthorizationPolicyProvider, UiAuthorizationPolicyProvider>();
             builder.Services.AddSingleton<IAuthorizationHandler, UiAuthorizationHandler>();
             builder.Services.AddAppAuthentication();
-            builder.Services.AddSingleton(Mock.Of<IInitialSetupTokenService>());
+            var setup = new Mock<IInitialSetupTokenService>();
+            setup.SetupGet(service => service.IsRequired).Returns(false);
+            builder.Services.AddSingleton(setup.Object);
             builder.Services.Configure<AuthOptions>(options => options.AllowApiKeyQuery = true);
 
             await using var app = builder.Build();
