@@ -135,6 +135,9 @@ jobs:
       checks: write
       contents: read
       pull-requests: read
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     with:
       action: publish
       runner_pool: public
