@@ -387,7 +387,10 @@ namespace NzbDrone.Core.MediaFiles
                 : _authorPathBuilder.BuildPathForQuality(localBook.Author, bookFile.Quality.Quality, useExistingRelativeFolder: false);
             if (shelfRoot != null && authorRoot.IsNotNullOrWhiteSpace() && !shelfRoot.PathEquals(authorRoot))
             {
-                bookPath = Path.Combine(shelfRoot, Path.GetFileName(Path.TrimEndingDirectorySeparator(bookPath)));
+                var relativeAuthorFolder = authorRoot.IsParentPath(bookPath)
+                    ? authorRoot.GetRelativePath(bookPath)
+                    : Path.GetFileName(Path.TrimEndingDirectorySeparator(bookPath));
+                bookPath = Path.Combine(shelfRoot, relativeAuthorFolder);
             }
 
             var filePath = Path.Combine(bookPath, newFileName + extension);

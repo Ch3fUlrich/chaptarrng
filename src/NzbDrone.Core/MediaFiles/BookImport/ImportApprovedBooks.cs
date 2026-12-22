@@ -395,11 +395,33 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 return importResults;
             }
 
+            var groupPlans = bookGroups.TakeWhile(_ => !cancellationToken.IsCancellationRequested).Select(group =>
+            {
+                var bookDecisions = group.ToList();
+                var book = group.First().Item.Book;
+                var author = book.Author ?? _authorService.GetAuthor(book.AuthorId);
+                var existingFiles = author == null ? null : _mediaFileService.GetFilesByBook(book.Id);
+                var holdReason = enforceShelf && author != null
+                    ? PlanAudiobookShelf(shelfRouting, shelfMode.HasValue, bookDecisions, book, author, existingFiles)
+                    : null;
+                return (bookDecisions, book, author, existingFiles, holdReason);
+            });
+
+            var holdTrackedDownload = false;
+            if (enforceShelf && downloadClientItem != null)
+            {
+                // A hold keeps the completed download available for manual import. Resolve every
+                // group's shelf before conversion or a move can consume any of its source files.
+                var trackedPlans = groupPlans.ToList();
+                groupPlans = trackedPlans;
+                holdTrackedDownload = trackedPlans.Any(plan => plan.holdReason != null);
+            }
+
             // Readarr-conformant history tracking: publish TrackImportedEvent per imported file.
             // This powers Activity -> History "Book Imported" rows for both download imports and manual imports.
             var trackImportedEvents = new List<TrackImportedEvent>();
 
-            foreach (var bookGroup in bookGroups)
+            foreach (var groupPlan in groupPlans)
             {
                 var __bookGroupSw = Stopwatch.StartNew();
                 var __route = "existing";
@@ -409,9 +431,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     break;
                 }
 
-                var bookDecisions = bookGroup.ToList();
-                var book = bookDecisions.First().Item.Book;
-                var author = book.Author ?? _authorService.GetAuthor(book.AuthorId);
+                var (bookDecisions, book, author, existingFiles, holdReason) = groupPlan;
 
                 if (author == null)
                 {
@@ -423,23 +443,20 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     continue;
                 }
 
-                // Check if any existing files would be replaced
-                var existingFiles = _mediaFileService.GetFilesByBook(book.Id);
-
-                if (enforceShelf)
+                if (holdReason != null || holdTrackedDownload)
                 {
-                    var holdReason = PlanAudiobookShelf(shelfRouting, shelfMode.HasValue, bookDecisions, book, author, existingFiles);
-                    if (holdReason != null)
+                    foreach (var decision in bookDecisions)
                     {
-                        foreach (var decision in bookDecisions)
+                        if (holdReason != null)
                         {
                             decision.Reject(new Rejection(holdReason));
-                            importResults.Add(new ImportResult(decision, holdReason));
                         }
 
-                        hasRejectedTrackedDownloadDecisions |= downloadClientItem != null;
-                        continue;
+                        importResults.Add(new ImportResult(decision, holdReason ??
+                            "Import deferred while another book in this download needs an audiobook shelf decision."));
                     }
+
+                    continue;
                 }
 
                 // BookshelfNG rejects a candidate whose size matches an already-imported file of a

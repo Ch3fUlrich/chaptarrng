@@ -746,6 +746,24 @@ namespace Chaptarr.Core.Test.MediaFiles
             return (service, author, authorFolder, rootFolder);
         }
 
+        [TestCase("")]
+        [TestCase(" ")]
+        public void import_should_use_normal_destination_when_shelf_override_is_blank(string shelfRoot)
+        {
+            var (service, author, authorFolder, _) = CreateLibraryConversionScenario();
+            var quality = new QualityModel(Quality.M4B);
+            var localBook = new NzbDrone.Core.Parser.Model.LocalBook
+            {
+                Author = author,
+                Path = "The Sleeper Awakes.m4b",
+                AudiobookShelfRoot = shelfRoot
+            };
+
+            var destination = service.GetImportDestinationPath(new BookFile { Quality = quality }, localBook);
+
+            Assert.That(destination, Is.EqualTo(Path.Combine(authorFolder, "The Sleeper Awakes - Alan Munro", "The Sleeper Awakes.m4b")));
+        }
+
         private static string ConvertedDestination(BookFileMovingService service, Author author, bool isLibraryConversion, params string[] sourcePaths)
         {
             var book = new Book { Id = 42, AuthorId = author.Id, Author = author };

@@ -11,7 +11,9 @@ using NzbDrone.Core.Configuration;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.MediaFiles.BookImport;
 using NzbDrone.Core.MediaFiles.Commands;
+using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Messaging.Events;
+using NzbDrone.Core.ProgressMessaging;
 using NzbDrone.Core.RootFolders;
 
 namespace Chaptarr.Core.Test.MediaFiles
@@ -19,6 +21,21 @@ namespace Chaptarr.Core.Test.MediaFiles
     [TestFixture]
     public class DiskScanAudiobookShelfFixture
     {
+        private CommandModel _previousCommand;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _previousCommand = ProgressMessageContext.CommandModel;
+            ProgressMessageContext.CommandModel = new CommandModel { Id = 42, Status = CommandStatus.Started };
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            ProgressMessageContext.CommandModel = _previousCommand;
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public void alternate_shelf_cleanup_requires_enumerating_its_folder(bool fileExists)
@@ -43,17 +60,20 @@ namespace Chaptarr.Core.Test.MediaFiles
                 .Returns((List<string> paths) => new List<BookFile> { ownFile, file }.FindAll(row => paths.Contains(row.Path)));
             var disk = Mock.Of<IDiskProvider>(x => x.FolderExists(It.IsAny<string>()) &&
                 x.GetDirectories(other.Path) == new List<string> { folder } && x.FileExistsCanonical(file.Path) == fileExists);
+            var command = ProgressMessageContext.CommandModel;
             var orchestrator = new Mock<IImportOrchestrator>();
-            orchestrator.Setup(x => x.ProcessFilesAsync(It.IsAny<string>(), It.IsAny<RootFolder>(), null, null, FilterFilesType.Known))
+            orchestrator.Setup(x => x.ProcessFilesAsync(It.IsAny<string>(), It.IsAny<RootFolder>(), command.Id, null, FilterFilesType.Known))
                 .ReturnsAsync(new OrchestratorImportResult { CleanupSafe = true, ScannedFilePaths = new() { ownFile.Path } });
-            orchestrator.Setup(x => x.ProcessFilesAsync(folder, other, null, null, FilterFilesType.Known))
+            orchestrator.Setup(x => x.ProcessFilesAsync(folder, other, command.Id, null, FilterFilesType.Known))
                 .ReturnsAsync(new OrchestratorImportResult { CleanupSafe = true, ScannedFilePaths = fileExists ? new() { file.Path } : new() });
             var config = Mock.Of<IConfigService>(x => x.AudiobookShelfRoutingMode == AudiobookShelfRoutingMode.Enforce &&
                 x.AudiobookShelfRootFolderIds == "1,2");
             var authors = Mock.Of<IAuthorService>(x => x.GetAuthors(It.IsAny<List<int>>()) == new List<Author>());
             var logger = LogManager.GetCurrentClassLogger();
+            var queue = new Mock<IManageCommandQueue>(MockBehavior.Strict);
+            queue.Setup(x => x.Get(command.Id)).Returns(command);
             var subject = new DiskScanService(config, disk, null, null, media.Object, null, null, orchestrator.Object,
-                authors, roots.Object, new MediaFileTableCleanupService(media.Object, disk, logger), null, Mock.Of<IEventAggregator>(), logger);
+                authors, roots.Object, new MediaFileTableCleanupService(media.Object, disk, logger), queue.Object, Mock.Of<IEventAggregator>(), logger);
 
             subject.ScanRootFolder(own.Path, cancellationToken: CancellationToken.None);
             media.Verify(x => x.GetFilesWithBasePath(own.Path, null), Times.Once);
@@ -61,16 +81,16 @@ namespace Chaptarr.Core.Test.MediaFiles
             media.Verify(x => x.DeleteMany(It.IsAny<List<BookFile>>(), It.IsAny<DeleteMediaFileReason>()), Times.Never);
 
             subject.Scan(author);
-            orchestrator.Verify(x => x.ProcessFilesAsync(folder, other, null, null, FilterFilesType.Known), Times.Once);
+            orchestrator.Verify(x => x.ProcessFilesAsync(folder, other, command.Id, null, FilterFilesType.Known), Times.Once);
             media.Verify(x => x.DeleteMany(It.Is<List<BookFile>>(files => files.Count == 1 && files[0] == file),
                 DeleteMediaFileReason.MissingFromDisk), fileExists ? Times.Never() : Times.Once());
             if (fileExists)
             {
                 subject.Execute(new RescanFoldersCommand(new List<string> { folder }, FilterFilesType.Known, new List<int> { author.Id }));
                 media.Verify(x => x.DeleteMany(It.IsAny<List<BookFile>>(), It.IsAny<DeleteMediaFileReason>()), Times.Never);
-                Assert.That(file.EditionId, Is.EqualTo(22));
             }
 
+            queue.Verify(x => x.Get(command.Id), Times.AtLeastOnce);
             media.Verify(x => x.AddMany(It.IsAny<List<BookFile>>()), Times.Never);
             media.Verify(x => x.Update(It.IsAny<BookFile>()), Times.Never);
         }

@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Hold the entire completed download when Enforce cannot choose an audiobook shelf for one of its books. This keeps all source files available for manual import. Routed imports also preserve nested author folders.
 - Keep grabs and Log Only imports running when audiobook shelf diagnostics fail. Enforce holds automatic imports when it cannot decide on a shelf, and cleared tag and genre settings disable those matching rules.
 - Keep hourly AudioBookShelf rename scans queued when the renamed file’s edition has been deleted.
 - Show cached author and book covers in the web UI when trusted local users can browse without signing in.
@@ -22,6 +23,8 @@ history grouped from conventional commits.
 
 - Added an AudioBookShelf scan mode: Hourly Batch scans each affected library at most once per hour, Log Only records what would be scanned without contacting AudioBookShelf. The default stays Immediate.
 - Added optional audiobook shelf routing in the shelf routing configuration API. Enforce mode routes audiobooks per book, holds undecided imports for manual selection and preserves tracked files on alternate shelves. Grab and import logs show the per-book language, audience and shelf decision.
+  - After switching from Enforce to Log Only or Off, a direct author disk scan stops discovering alternate folders from mapped audiobook paths. Use an author refresh that includes a disk rescan or scan the alternate root explicitly to check previously routed files.
+  - Selecting an author and book for a held download in Manual Import uses the author's configured audiobook root. To use an alternate shelf, resolve the routing evidence and retry the automatic import. An existing alternate-shelf copy remains outside the replacement scope of a manual import to the author's configured root.
 
 - Manage CBZ, CBR, and CB7 files as ebooks. The book-file API can list comics, manga, and magazines under a registered root and compare a complete inventory with expected issue identifiers.
 

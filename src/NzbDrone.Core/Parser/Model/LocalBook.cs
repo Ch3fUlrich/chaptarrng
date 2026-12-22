@@ -51,7 +51,11 @@ namespace NzbDrone.Core.Parser.Model
 
         // A selected local author/book supplies the manual import destination.
         internal bool HasManualImportDestination { get; set; }
-        internal string AudiobookShelfRoot { get; set; }
+        internal string AudiobookShelfRoot
+        {
+            get;
+            set => field = string.IsNullOrWhiteSpace(value) ? null : value;
+        }
 
         // Set when the file is being re-imported from the library purely so the configured
         // conversion target can be applied to a book that is already on disk. It is an explicit
