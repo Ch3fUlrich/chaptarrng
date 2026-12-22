@@ -142,9 +142,9 @@ namespace Chaptarr.Core.Test.Indexers
             Assert.Multiple(() =>
             {
                 Assert.That(primary, Has.Count.EqualTo(1));
-                Assert.That(primary.Single(), Does.Contain("&q=Goroth%20Neven%20Iliev"));
+                Assert.That(primary.Single(), Does.Contain("&q=Goroth+Neven%20Iliev"));
                 Assert.That(reversed, Has.Count.EqualTo(1));
-                Assert.That(reversed.Single(), Does.Contain("&q=Neven%20Iliev%20Goroth"));
+                Assert.That(reversed.Single(), Does.Contain("&q=Neven%20Iliev+Goroth"));
             });
         }
 
