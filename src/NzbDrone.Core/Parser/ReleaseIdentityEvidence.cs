@@ -40,7 +40,12 @@ namespace NzbDrone.Core.Parser
         public bool HasStructuredAuthorMismatch { get; set; }
         public bool HasPositiveIdentityEvidence { get; set; }
 
-        public static ReleaseIdentityEvidence Analyze(ReleaseInfo release, Author expectedAuthor, Book targetBook, TitleMatchResult titleMatch)
+        public static ReleaseIdentityEvidence Analyze(
+            ReleaseInfo release,
+            Author expectedAuthor,
+            Book targetBook,
+            TitleMatchResult titleMatch,
+            string parsedAuthorName = null)
         {
             var result = new ReleaseIdentityEvidence();
 
@@ -58,6 +63,13 @@ namespace NzbDrone.Core.Parser
                 }
 
                 result.HasStructuredAuthorMismatch = true;
+                return result;
+            }
+
+            if (parsedAuthorName.IsNotNullOrWhiteSpace() &&
+                StructuredAuthorMatches(expectedAuthor, parsedAuthorName))
+            {
+                result.HasPositiveIdentityEvidence = true;
                 return result;
             }
 

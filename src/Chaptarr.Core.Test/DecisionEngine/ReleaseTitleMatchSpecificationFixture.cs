@@ -189,7 +189,7 @@ namespace Chaptarr.Core.Test.DecisionEngine
         }
 
         [Test]
-        public void should_require_the_monitored_edition_subtitle_for_interactive_search()
+        public void should_accept_the_exact_book_title_when_the_release_author_matches_even_if_edition_has_a_subtitle()
         {
             var author = new Author { Name = "Mitch Albom" };
             var book = new Book
@@ -236,9 +236,91 @@ namespace Chaptarr.Core.Test.DecisionEngine
 
             Assert.Multiple(() =>
             {
-                Assert.That(withoutSubtitle.Accepted, Is.False);
+                Assert.That(withoutSubtitle.Accepted, Is.True);
                 Assert.That(withSubtitle.Accepted, Is.True);
             });
+        }
+
+        [Test]
+        public void should_accept_parsed_exact_book_and_author_when_release_omits_monitored_edition_subtitle()
+        {
+            var author = new Author { Name = "Neven Iliev" };
+            var book = new Book
+            {
+                Title = "Goroth",
+                Subtitle = "Everybody Loves Large Chests",
+                Editions = new List<Edition>
+                {
+                    new Edition
+                    {
+                        Id = 137793,
+                        Title = "Goroth: Everybody Loves Large Chests",
+                        Subtitle = "Everybody Loves Large Chests",
+                        Monitored = true,
+                        IsEbook = true
+                    }
+                }
+            };
+            var criteria = new BookSearchCriteria
+            {
+                Author = author,
+                Books = new List<Book> { book },
+                InteractiveSearch = true
+            };
+            var remoteBook = new RemoteBook
+            {
+                Release = new ReleaseInfo
+                {
+                    Title = "Goroth by Neven Iliev [ENG / EPUB] [VIP]"
+                },
+                ParsedBookInfo = new ParsedBookInfo
+                {
+                    AuthorName = author.Name,
+                    BookTitle = book.Title
+                }
+            };
+
+            var decision = new ReleaseTitleMatchSpecification(LogManager.GetCurrentClassLogger())
+                .IsSatisfiedBy(remoteBook, criteria);
+
+            Assert.That(decision.Accepted, Is.True, decision.Reason);
+        }
+
+        [Test]
+        public void should_still_require_author_evidence_when_interactive_release_omits_the_edition_subtitle()
+        {
+            var author = new Author { Name = "Mitch Albom" };
+            var book = new Book
+            {
+                Title = "Tuesdays with Morrie",
+                Subtitle = "An Old Man, a Young Man, and Life's Greatest Lesson",
+                Editions = new List<Edition>
+                {
+                    new Edition
+                    {
+                        Id = 1,
+                        Title = "Tuesdays with Morrie: An Old Man, a Young Man, and Life's Greatest Lesson",
+                        Subtitle = "An Old Man, a Young Man, and Life's Greatest Lesson",
+                        Monitored = true
+                    }
+                }
+            };
+            var criteria = new BookSearchCriteria
+            {
+                Author = author,
+                Books = new List<Book> { book },
+                InteractiveSearch = true
+            };
+            var remoteBook = new RemoteBook
+            {
+                Release = new ReleaseInfo { Title = book.Title }
+            };
+
+            var decision = new ReleaseTitleMatchSpecification(LogManager.GetCurrentClassLogger())
+                .IsSatisfiedBy(remoteBook, criteria);
+
+            Assert.That(decision.Accepted, Is.False);
+            Assert.That(decision.Reason, Is.EqualTo("Title/Author mismatch"));
         }
 
         [TestCase("Richard Osman - We Solve Murders (retail) (epub)")]

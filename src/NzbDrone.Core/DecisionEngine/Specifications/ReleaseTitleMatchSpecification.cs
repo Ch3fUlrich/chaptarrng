@@ -71,14 +71,20 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
                 return Decision.RejectSoftFilter("Title/Author mismatch", "Matching");
             }
 
-            var identity = ReleaseIdentityEvidence.Analyze(subject.Release, context.Author, best.Book, best);
+            var identity = ReleaseIdentityEvidence.Analyze(
+                subject.Release,
+                context.Author,
+                best.Book,
+                best,
+                subject.ParsedBookInfo?.AuthorName);
             if (identity.HasStructuredAuthorMismatch)
             {
                 return Decision.RejectSoftFilter("Title/Author mismatch", "Matching");
             }
 
             if (searchCriteria is BookSearchCriteria { InteractiveSearch: true } &&
-                MatchesOnlyBaseOfMonitoredEditionSubtitle(best))
+                MatchesOnlyBaseOfMonitoredEditionSubtitle(best) &&
+                !identity.HasPositiveIdentityEvidence)
             {
                 return Decision.RejectSoftFilter("Title/Author mismatch", "Matching");
             }
