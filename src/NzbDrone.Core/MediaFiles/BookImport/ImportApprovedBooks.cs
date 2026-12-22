@@ -92,6 +92,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         // of a batch sees the first file's freshly written destination as an "old file to replace".
         internal sealed class BookImportBatchState
         {
+            public Action<LocalBook, Book, Edition> LogShelfRouting { get; set; }
             public HashSet<string> ProtectedDestinationPaths { get; } = new(StringComparer.OrdinalIgnoreCase);
             public HashSet<int> ProtectedFileIds { get; } = new();
 
@@ -177,6 +178,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             private readonly IDiskProvider _diskProvider;
             private readonly IRootFolderService _rootFolderService;
             private readonly ICalibreProxy _calibre;
+            private readonly IAudiobookShelfRouter _shelfRouter;
             private readonly IConfigService _configService;
             private readonly IContainmentValidator _containmentValidator;
             private readonly IMapCoversToLocal _coverMapper;
@@ -225,7 +227,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 IConversionJobService conversionJobService = null,
                 IUpgradableSpecification upgradableSpecification = null,
                 IRootFolderService rootFolderService = null,
-                ICalibreProxy calibre = null)
+                ICalibreProxy calibre = null,
+                IAudiobookShelfRouter shelfRouter = null)
             {
             _mediaFileService = mediaFileService;
             _metadataTagService = metadataTagService;
@@ -254,6 +257,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 _upgradableSpecification = upgradableSpecification ?? new UpgradableSpecification(configService, logger);
                 _rootFolderService = rootFolderService;
                 _calibre = calibre;
+                _shelfRouter = shelfRouter;
                 _logger = logger;
             }
 
@@ -265,6 +269,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             CancellationToken cancellationToken = default)
         {
             _logger.Debug("[CLEAN-IMPORT] Starting import of {0} files", decisions.Count);
+            var shelfRouting = new Lazy<AudiobookShelfRouting>(() => _shelfRouter?.GetRouting());
             var downloadForced = downloadClientItem?.DownloadForced == true;
             if (_logger.IsDebugEnabled)
             {
@@ -701,6 +706,26 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     bookDecisions.Count,
                     newBookInstance?.Id ?? book.Id,
                     newBookInstance != null ? "new book instance" : "existing book");
+
+                if (shelfRouting.Value is { } routing)
+                {
+                    batchState.LogShelfRouting = (audiobook, targetBook, targetEdition) =>
+                    {
+                        var parsed = audiobook.DownloadClientBookInfo ?? audiobook.FolderTrackInfo;
+                        var releaseLanguages = ReleaseLanguageSpecification.GetDetectedReleaseLanguages(new RemoteBook
+                        {
+                            Author = author,
+                            Books = new List<Book> { targetBook },
+                            ParsedBookInfo = parsed,
+                            Release = new ReleaseInfo { Title = parsed?.ReleaseTitle }
+                        });
+                        var shelf = routing.Decide(targetBook, targetEdition, author, releaseLanguages, targetBook == book ? existingFiles : null);
+                        var root = author.AudiobookRootFolderPath;
+                        var comparison = shelf.Shelf == null ? "undecided" : shelf.Shelf.Path.PathEquals(root) ? "match" : "MISMATCH";
+                        _logger.Info("[shelf-routing] book {0} '{1}' author {2}: decided {3} ({4}, {5}, {6}); author root {7}; {8}",
+                            targetBook.Id, targetBook.Title, author.Id, shelf.Destination, shelf.Language, shelf.Audience, shelf.Source, root, comparison);
+                    };
+                }
 
                 // Process each file in the book group
                 foreach (var decision in bookDecisions)
@@ -1518,6 +1543,12 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     // No file movement, no extras import for existing files
                     _logger.Debug("[SCAN] Tracked existing file without moving: {0}", localBook.Path);
                     return (new ImportResult(decision), bookFile);
+                }
+
+                if (isAudioMedia && batchState?.LogShelfRouting is { } logShelfRouting)
+                {
+                    batchState.LogShelfRouting = null;
+                    logShelfRouting(localBook, book, edition);
                 }
 
                 if (existingFileAlreadyAtDestination)

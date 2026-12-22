@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
+using Moq;
 using NLog;
 using NUnit.Framework;
 using NzbDrone.Core.Blocklisting;
@@ -23,6 +24,7 @@ using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Profiles;
 using NzbDrone.Core.Profiles.Qualities;
 using NzbDrone.Core.Qualities;
+using NzbDrone.Core.RootFolders;
 
 namespace Chaptarr.Core.Test.MediaFiles
 {
@@ -616,6 +618,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                 Monitored = true,
                 IsEbook = false,
                 ReadingFormatId = 2,
+                Language = "deu",
                 NarratorNames = new List<string> { "James Marsters" }
             };
 
@@ -636,6 +639,14 @@ namespace Chaptarr.Core.Test.MediaFiles
             ((EditionServiceProxy)(object)editionService).Edition = edition;
             ((EditionServiceProxy)(object)editionService).EditionsByBook = new List<Edition> { edition };
 
+            using var logFactory = new LogFactory();
+            var logTarget = new NLog.Targets.MemoryTarget { Layout = "${message}" };
+            var logConfig = new NLog.Config.LoggingConfiguration();
+            logConfig.AddRuleForAllLevels(logTarget);
+            logFactory.Configuration = logConfig;
+            var germanShelf = new RootFolder { Path = "/german-audiobooks", DefaultTags = new() { 2 } };
+            var routing = new AudiobookShelfRouting(new[] { germanShelf }, 2, null, null, null);
+
             var service = new ImportApprovedBooks(
                 mediaFileService,
                 metadataTagService,
@@ -654,8 +665,9 @@ namespace Chaptarr.Core.Test.MediaFiles
                 Proxy<ISeriesService>(),
                 Proxy<IQualityProfileService>(),
                 Proxy<IM4bConversionService>(),
-                LogManager.GetLogger("ImportApprovedBooksNotificationFixture"),
-                customFormatCalculationService: formatCalculationService);
+                logFactory.GetLogger("ImportApprovedBooksNotificationFixture"),
+                customFormatCalculationService: formatCalculationService,
+                shelfRouter: Mock.Of<IAudiobookShelfRouter>(router => router.GetRouting() == routing));
 
             var localBook = new LocalBook
             {
@@ -694,7 +706,9 @@ namespace Chaptarr.Core.Test.MediaFiles
             if (downloadForced)
             {
                 Assert.That(formatCalculationService.LocalBookCalls, Is.EqualTo(0));
-                Assert.That(mediaFileService.AddedFiles, Has.Count.EqualTo(1));
+                Assert.That(mediaFileService.AddedFiles.Single().Path, Is.EqualTo(mover.DestinationPath));
+                Assert.That(logTarget.Logs.Single(line => line.StartsWith("[shelf-routing]")),
+                    Does.EndWith("decided /german-audiobooks (de, adult, edition); author root /audiobooks; MISMATCH"));
                 Assert.That(eventAggregator.Events.OfType<BookImportedEvent>(), Has.Exactly(1).Items);
             }
             else
@@ -702,6 +716,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                 Assert.That(results[0].Errors.Single(), Does.Contain("matched No Audio Plays custom format on file tags"));
                 Assert.That(formatCalculationService.LocalBookCalls, Is.EqualTo(1));
                 Assert.That(mediaFileService.AddedFiles, Is.Empty);
+                Assert.That(logTarget.Logs, Has.None.StartsWith("[shelf-routing]"));
                 Assert.That(eventAggregator.Events.OfType<BookImportedEvent>(), Is.Empty);
             }
         }

@@ -237,7 +237,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
             return distinct.Count == 1 ? distinct[0] : null;
         }
 
-        private static HashSet<string> GetDetectedReleaseLanguages(RemoteBook subject)
+        internal static HashSet<string> GetDetectedReleaseLanguages(RemoteBook subject)
         {
             var detected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var release = subject?.Release;

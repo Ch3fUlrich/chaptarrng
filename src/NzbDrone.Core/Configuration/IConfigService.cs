@@ -28,6 +28,13 @@ namespace NzbDrone.Core.Configuration
         int GrabBudgetMaxActiveQueue { get; set; }
         bool GrabBudgetApplyToInteractive { get; set; }
         int GrabBudgetMaxConsecutiveFailures { get; set; }
+        AudiobookShelfRoutingMode AudiobookShelfRoutingMode { get; }
+        string AudiobookShelfGermanTag { get; }
+        string AudiobookShelfKidsTag { get; }
+        string AudiobookShelfKidsGenrePattern { get; }
+        string AudiobookShelfKidsTitlePattern { get; }
+        string AudiobookShelfRootFolderIds { get; }
+
         bool GrabBudgetDryRun { get; set; }
 
         // Per-row language gate: let releases with no detectable language through for explicit-language rows.

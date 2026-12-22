@@ -3865,6 +3865,40 @@
         }
       }
     },
+    "/api/v1/config/shelfrouting": {
+      "get": {
+        "tags": ["AudiobookShelfRoutingConfig"],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AudiobookShelfRoutingConfigResource"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/config/shelfrouting/{id}": {
+      "put": {
+        "tags": ["AudiobookShelfRoutingConfig"],
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/AudiobookShelfRoutingConfigResource"}}}},
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AudiobookShelfRoutingConfigResource"}}}
+          }
+        }
+      },
+      "get": {
+        "tags": ["AudiobookShelfRoutingConfig"],
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "format": "int32"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AudiobookShelfRoutingConfigResource"}}}
+          }
+        }
+      }
+    },
     "/api/v1/config/conversion": {
       "get": {
         "tags": [
@@ -25852,6 +25886,20 @@
         },
         "additionalProperties": false
       },
+      "AudiobookShelfRoutingConfigResource": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer", "format": "int32"},
+          "audiobookShelfRoutingMode": {"$ref": "#/components/schemas/AudiobookShelfRoutingMode"},
+          "audiobookShelfGermanTag": {"type": "string", "nullable": true},
+          "audiobookShelfKidsTag": {"type": "string", "nullable": true},
+          "audiobookShelfKidsGenrePattern": {"type": "string", "nullable": true},
+          "audiobookShelfKidsTitlePattern": {"type": "string", "nullable": true},
+          "audiobookShelfRootFolderIds": {"type": "string", "nullable": true}
+        },
+        "additionalProperties": false
+      },
+      "AudiobookShelfRoutingMode": {"enum": ["off", "logOnly", "enforce"], "type": "string"},
       "WantedVersionsConfigResource": {
         "type": "object",
         "properties": {

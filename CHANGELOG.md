@@ -18,6 +18,8 @@ history grouped from conventional commits.
 
 #### Added
 
+- Added optional audiobook shelf routing diagnostics in the shelf routing configuration API. Grab and import logs show the per-book language, audience and shelf decision.
+
 - Manage CBZ, CBR, and CB7 files as ebooks. The book-file API can list comics, manga, and magazines under a registered root and compare a complete inventory with expected issue identifiers.
 
 - Apply the grab budget, a per-run search cap, a cool-down, and a retry limit to scheduled searches for missing books. Configure the limits in Indexer settings.

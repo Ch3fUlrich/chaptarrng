@@ -282,6 +282,13 @@ namespace NzbDrone.Core.Configuration
             set { SetValue("WantedVersionAudiobookFormats", value ?? string.Empty); }
         }
 
+        public AudiobookShelfRoutingMode AudiobookShelfRoutingMode => GetValueEnum(nameof(AudiobookShelfRoutingMode), AudiobookShelfRoutingMode.Off);
+        public string AudiobookShelfGermanTag => GetValue(nameof(AudiobookShelfGermanTag), "de");
+        public string AudiobookShelfKidsTag => GetValue(nameof(AudiobookShelfKidsTag), "kids");
+        public string AudiobookShelfKidsGenrePattern => GetValue(nameof(AudiobookShelfKidsGenrePattern), Download.AudiobookShelfRouting.DefaultKidsGenrePattern);
+        public string AudiobookShelfKidsTitlePattern => GetValue(nameof(AudiobookShelfKidsTitlePattern), string.Empty);
+        public string AudiobookShelfRootFolderIds => GetValue(nameof(AudiobookShelfRootFolderIds), string.Empty);
+
         public bool WantedVersionsFanOutOnMonitor
         {
             get { return GetValueBoolean("WantedVersionsFanOutOnMonitor", false); }
