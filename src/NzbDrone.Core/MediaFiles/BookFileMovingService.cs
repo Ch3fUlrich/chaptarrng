@@ -247,7 +247,7 @@ namespace NzbDrone.Core.MediaFiles
 
             _logger.Debug("Moving book file: {0} to {1}", bookFile.Path, filePath);
 
-            return TransferFile(bookFile, localBook.Author, localBook.Book, filePath, TransferMode.Move);
+            return TransferFile(bookFile, localBook.Author, localBook.Book, filePath, TransferMode.Move, rootFolderPath: localBook.AudiobookShelfRoot);
         }
 
         public BookFile CopyBookFile(BookFile bookFile, LocalBook localBook)
@@ -278,11 +278,11 @@ namespace NzbDrone.Core.MediaFiles
             if (_configService.CopyUsingHardlinks)
             {
                 _logger.Debug("Hardlinking book file: {0} to {1}", bookFile.Path, filePath);
-                return TransferFile(bookFile, localBook.Author, localBook.Book, filePath, TransferMode.HardLinkOrCopy);
+                return TransferFile(bookFile, localBook.Author, localBook.Book, filePath, TransferMode.HardLinkOrCopy, rootFolderPath: localBook.AudiobookShelfRoot);
             }
 
             _logger.Debug("Copying book file: {0} to {1}", bookFile.Path, filePath);
-            return TransferFile(bookFile, localBook.Author, localBook.Book, filePath, TransferMode.Copy);
+            return TransferFile(bookFile, localBook.Author, localBook.Book, filePath, TransferMode.Copy, rootFolderPath: localBook.AudiobookShelfRoot);
         }
 
         public string GetImportDestinationPath(BookFile bookFile, LocalBook localBook)
@@ -345,7 +345,7 @@ namespace NzbDrone.Core.MediaFiles
                 bookFolder = parents[0];
             }
 
-            var rootFolder = localBook.Author?.GetRootFolderForQuality(bookFile?.Quality?.Quality);
+            var rootFolder = localBook.AudiobookShelfRoot ?? localBook.Author?.GetRootFolderForQuality(bookFile?.Quality?.Quality);
 
             // Never write outside the library, and never loose into the root folder itself.
             if (rootFolder.IsNullOrWhiteSpace() || !rootFolder.IsParentPath(bookFolder))
@@ -363,6 +363,11 @@ namespace NzbDrone.Core.MediaFiles
             var newFileName = _buildFileNames.BuildBookFileName(localBook.Author, localBook.Edition, bookFile);
             var extension = Path.GetExtension(localBook.Path);
             var fileNameOnly = Path.GetFileName(newFileName) + extension;
+            var shelfRoot = localBook.AudiobookShelfRoot;
+            if (shelfRoot != null && !_diskProvider.FolderExists(shelfRoot))
+            {
+                throw new RootFolderNotFoundException($"Root folder '{shelfRoot}' was not found.");
+            }
 
             // A library conversion changes a book's format, not where it lives. Tools that sit on
             // top of the library key books by folder: Audiobookshelf keeps listening progress per
@@ -376,8 +381,25 @@ namespace NzbDrone.Core.MediaFiles
                 return Path.Combine(libraryConversionFolder, fileNameOnly);
             }
 
-            var bookPath = _authorPathBuilder.BuildPathForQuality(localBook.Author, bookFile.Quality.Quality, useExistingRelativeFolder: false);
+            var authorRoot = localBook.Author.GetRootFolderForQuality(bookFile.Quality.Quality);
+            var bookPath = shelfRoot != null && authorRoot.IsNullOrWhiteSpace()
+                ? Path.Combine(shelfRoot, _buildFileNames.GetAuthorFolder(localBook.Author))
+                : _authorPathBuilder.BuildPathForQuality(localBook.Author, bookFile.Quality.Quality, useExistingRelativeFolder: false);
+            if (shelfRoot != null && authorRoot.IsNotNullOrWhiteSpace() && !shelfRoot.PathEquals(authorRoot))
+            {
+                bookPath = Path.Combine(shelfRoot, Path.GetFileName(Path.TrimEndingDirectorySeparator(bookPath)));
+            }
+
             var filePath = Path.Combine(bookPath, newFileName + extension);
+            if (shelfRoot != null)
+            {
+                if (!shelfRoot.IsParentPath(bookPath) || !bookPath.IsParentPath(filePath))
+                {
+                    throw new InvalidOperationException("Audiobook import destination is outside the author folder on the decided shelf.");
+                }
+
+                return Path.GetFullPath(filePath);
+            }
 
             var colocationPlan = _ebookColocationPlanner.Plan(bookFile, localBook.Author, localBook.Edition, fileNameOnly);
             if (colocationPlan.Applies)
@@ -515,7 +537,8 @@ namespace NzbDrone.Core.MediaFiles
             }
         }
 
-        private BookFile TransferFile(BookFile bookFile, Author author, Book book, string destinationFilePath, TransferMode mode, string authorFolderPath = null)
+        private BookFile TransferFile(BookFile bookFile, Author author, Book book, string destinationFilePath, TransferMode mode,
+            string authorFolderPath = null, string rootFolderPath = null)
         {
             Ensure.That(bookFile, () => bookFile).IsNotNull();
             Ensure.That(author, () => author).IsNotNull();
@@ -555,7 +578,7 @@ namespace NzbDrone.Core.MediaFiles
 
             try
             {
-                var rootFolderPath = author.GetRootFolderForQuality(bookFile.Quality.Quality);
+                rootFolderPath ??= author.GetRootFolderForQuality(bookFile.Quality.Quality);
                 if (authorFolderPath.IsNullOrWhiteSpace())
                 {
                     TryGetPhysicalAuthorFolder(rootFolderPath, destinationFilePath, out authorFolderPath);
@@ -578,13 +601,13 @@ namespace NzbDrone.Core.MediaFiles
 
         private void EnsureTrackFolder(BookFile bookFile, LocalBook localBook, string filePath)
         {
-            var rootFolderPath = localBook.Author.GetRootFolderForQuality(bookFile.Quality.Quality);
+            var rootFolderPath = localBook.AudiobookShelfRoot ?? localBook.Author.GetRootFolderForQuality(bookFile.Quality.Quality);
             if (!TryGetPhysicalAuthorFolder(rootFolderPath, filePath, out var authorFolderPath))
             {
                 authorFolderPath = _authorPathBuilder.BuildPathForQuality(localBook.Author, bookFile.Quality.Quality, useExistingRelativeFolder: false);
             }
 
-            EnsureBookFolder(bookFile, localBook.Author, localBook.Book, filePath, authorFolderPath);
+            EnsureBookFolder(bookFile, localBook.Author, localBook.Book, filePath, authorFolderPath, rootFolderPath);
         }
 
         private Edition GetEditionWithBookContext(BookFile bookFile)
@@ -647,10 +670,10 @@ namespace NzbDrone.Core.MediaFiles
             return mediaType;
         }
 
-        private void EnsureBookFolder(BookFile bookFile, Author author, Book book, string filePath, string authorFolder)
+        private void EnsureBookFolder(BookFile bookFile, Author author, Book book, string filePath, string authorFolder, string rootFolderPath = null)
         {
             var trackFolder = Path.GetDirectoryName(filePath);
-            var rootFolderPath = author.GetRootFolderForQuality(bookFile.Quality.Quality);
+            rootFolderPath ??= author.GetRootFolderForQuality(bookFile.Quality.Quality);
             var rootFolder = new OsPath(rootFolderPath).FullPath;
 
             if (!_diskProvider.FolderExists(rootFolder))
@@ -666,7 +689,12 @@ namespace NzbDrone.Core.MediaFiles
             if (!_diskProvider.FolderExists(authorFolder))
             {
                 CreateFolder(authorFolder);
-                newEvent.AuthorFolder = authorFolder;
+                // The folder-created handler writes author sidecars through the stored author
+                // path. For a routed import, only the file-based sidecars belong here.
+                if (rootFolderPath.PathEquals(author.GetRootFolderForQuality(bookFile.Quality.Quality)))
+                {
+                    newEvent.AuthorFolder = authorFolder;
+                }
                 changed = true;
             }
 

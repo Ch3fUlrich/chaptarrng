@@ -135,6 +135,15 @@ namespace NzbDrone.Core.Download
                 var importResults = _downloadedTracksImportService.ProcessPath(outputPath, importMode, trackedDownload.RemoteBook?.Author, trackedDownload.DownloadItem, trackedDownload.RemoteBook);
                 ApplyActualFileQuality(trackedDownload, importResults);
 
+                var shelfHolds = importResults.Where(result => result.IsAudiobookShelfHold)
+                    .Select(result => new TrackedDownloadStatusMessage(Path.GetFileName(result.ImportDecision.Item.Path), result.Errors))
+                    .ToArray();
+                if (shelfHolds.Length > 0)
+                {
+                    BlockImport(trackedDownload, shelfHolds);
+                    return;
+                }
+
                 if (importResults.Any(result => result.Result == ImportResultType.Pending))
                 {
                     trackedDownload.MissingAuthoritativeMediaFileAttempts = 0;
@@ -504,6 +513,11 @@ namespace NzbDrone.Core.Download
 
         public bool VerifyImport(TrackedDownload trackedDownload, List<ImportResult> importResults)
         {
+            if (importResults.Any(result => result.IsAudiobookShelfHold))
+            {
+                return false;
+            }
+
             var expectedBooks = GetExpectedTrackedBooks(trackedDownload);
             var strictExpectedBooks = GetStrictExpectedTrackedBooks(expectedBooks);
             var strictExpectedBookIds = strictExpectedBooks.Select(book => book.Id).Distinct().ToList();

@@ -419,8 +419,9 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
             });
         }
 
-        [Test]
-        public void manual_import_that_imports_nothing_should_report_unsuccessful_with_the_reason()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void manual_import_that_imports_nothing_should_report_unsuccessful_with_the_reason(bool selectLocalDestination)
         {
             var root = new RootFolder { Id = 1, Path = "/library" };
             var author = new Author
@@ -496,6 +497,9 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
                 .Select(number => new ManualImportFile
                 {
                     Path = $"/library/Michael Connelly/Schwarzes Echo/chapter-{number}.mp3",
+                    AuthorId = selectLocalDestination ? author.Id : 0,
+                    BookId = selectLocalDestination ? book.Id : 0,
+                    EditionId = selectLocalDestination ? edition.Id : 0,
                     ForeignAuthorId = "hc:123",
                     ForeignAuthorName = author.Name,
                     ForeignBookId = "hc:1987747",
@@ -512,6 +516,7 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
                 ImportMode = ImportMode.Move
             });
 
+            Assert.That(importer.Decisions.Single().Item.HasManualImportDestination, Is.EqualTo(selectLocalDestination));
             Assert.That(importer.Decisions, Has.Count.EqualTo(1));
             Assert.That(reporter.Results, Is.EqualTo(new[] { CommandResult.Unsuccessful }),
                 "a manual import that imported no files must not finish as a success");

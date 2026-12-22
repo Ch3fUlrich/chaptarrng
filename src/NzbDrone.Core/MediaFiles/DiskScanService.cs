@@ -1115,6 +1115,31 @@ namespace NzbDrone.Core.MediaFiles
                 folders.Add(author.EbookRootFolderPath);
             }
 
+            if (_configService?.AudiobookShelfRoutingMode == AudiobookShelfRoutingMode.Enforce)
+            {
+                // Stored file paths are evidence of this author's actual scan scope, even when
+                // the naming configuration or shelf assignments have changed since import.
+                var directories = _mediaFileService.GetMappedFilePathEvidenceByAuthor(author.Id, "audiobook")
+                    .Select(file => Path.GetDirectoryName(file.Path))
+                    .Where(path => path.IsNotNullOrWhiteSpace())
+                    .Distinct(PathEqualityComparer.Instance)
+                    .OrderBy(path => path.Length);
+                foreach (var directory in directories)
+                {
+                    if (folders.Any(path => path.PathEquals(directory) || path.IsParentPath(directory)))
+                    {
+                        continue;
+                    }
+
+                    var root = _rootFolderService.GetBestRootFolder(directory);
+                    if (root != null && root.Path.IsParentPath(directory) &&
+                        !ExcludedSubFoldersRegex.IsMatch(root.Path.GetRelativePath(directory) + Path.DirectorySeparatorChar))
+                    {
+                        folders.Add(directory);
+                    }
+                }
+            }
+
             if (folders.Any())
             {
                 ProcessFolders(folders.Distinct().ToList(), CancellationToken.None);

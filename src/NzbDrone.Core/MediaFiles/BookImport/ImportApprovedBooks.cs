@@ -49,6 +49,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
     /// </summary>
     public class ImportApprovedBooks : IImportApprovedBooks
     {
+        internal const string AudiobookShelfHoldPrefix = "Audiobook shelf undecided: ";
         public const string AdditionalCopyDestinationOccupiedRejectionPrefix = "Additional physical copy cannot be imported because the managed destination is already occupied";
         public const string AlreadyImportedRejectionReason = "Already imported: this edition already has files of equal or better quality";
 
@@ -270,6 +271,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         {
             _logger.Debug("[CLEAN-IMPORT] Starting import of {0} files", decisions.Count);
             var shelfRouting = new Lazy<AudiobookShelfRouting>(() => _shelfRouter?.GetRouting());
+            var enforceShelf = _shelfRouter != null && _configService?.AudiobookShelfRoutingMode == AudiobookShelfRoutingMode.Enforce;
             var downloadForced = downloadClientItem?.DownloadForced == true;
             if (_logger.IsDebugEnabled)
             {
@@ -420,6 +422,22 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
                 // Check if any existing files would be replaced
                 var existingFiles = _mediaFileService.GetFilesByBook(book.Id);
+
+                if (enforceShelf)
+                {
+                    var holdReason = PlanAudiobookShelf(shelfRouting.Value, bookDecisions, book, author, existingFiles);
+                    if (holdReason != null)
+                    {
+                        foreach (var decision in bookDecisions)
+                        {
+                            decision.Reject(new Rejection(holdReason));
+                            importResults.Add(new ImportResult(decision, holdReason));
+                        }
+
+                        hasRejectedTrackedDownloadDecisions |= downloadClientItem != null;
+                        continue;
+                    }
+                }
 
                 // BookshelfNG rejects a candidate whose size matches an already-imported file of a
                 // compatible format. Keep that legacy guard on migrated installations, while leaving
@@ -707,24 +725,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     newBookInstance?.Id ?? book.Id,
                     newBookInstance != null ? "new book instance" : "existing book");
 
-                if (shelfRouting.Value is { } routing)
+                if (!enforceShelf && shelfRouting.Value is { } routing)
                 {
                     batchState.LogShelfRouting = (audiobook, targetBook, targetEdition) =>
-                    {
-                        var parsed = audiobook.DownloadClientBookInfo ?? audiobook.FolderTrackInfo;
-                        var releaseLanguages = ReleaseLanguageSpecification.GetDetectedReleaseLanguages(new RemoteBook
-                        {
-                            Author = author,
-                            Books = new List<Book> { targetBook },
-                            ParsedBookInfo = parsed,
-                            Release = new ReleaseInfo { Title = parsed?.ReleaseTitle }
-                        });
-                        var shelf = routing.Decide(targetBook, targetEdition, author, releaseLanguages, targetBook == book ? existingFiles : null);
-                        var root = author.AudiobookRootFolderPath;
-                        var comparison = shelf.Shelf == null ? "undecided" : shelf.Shelf.Path.PathEquals(root) ? "match" : "MISMATCH";
-                        _logger.Info("[shelf-routing] book {0} '{1}' author {2}: decided {3} ({4}, {5}, {6}); author root {7}; {8}",
-                            targetBook.Id, targetBook.Title, author.Id, shelf.Destination, shelf.Language, shelf.Audience, shelf.Source, root, comparison);
-                    };
+                        LogAudiobookShelf(DecideAudiobookShelf(routing, audiobook, targetBook, targetEdition, author,
+                            targetBook == book ? existingFiles : null), targetBook, author);
                 }
 
                 // Process each file in the book group
@@ -1179,6 +1184,77 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             }
         }
 
+        private string PlanAudiobookShelf(AudiobookShelfRouting routing, List<ImportDecision<LocalBook>> decisions, Book book, Author author, List<BookFile> existingFiles)
+        {
+            var candidates = decisions.Select(decision => decision.Item)
+                .Where(file => BookFile.DetermineMediaType(file.Quality) == "audiobook")
+                .ToList();
+
+            // In-place library scans leave the file at its tracked path. A conversion creates a new file.
+            var transfers = candidates.Where(file => !file.ExistingFile || file.IsLibraryConversion).ToList();
+            var automatic = transfers.FirstOrDefault(file => !file.HasManualImportDestination);
+            var representative = automatic ?? candidates.FirstOrDefault(file => file.HasManualImportDestination);
+            if (representative == null)
+            {
+                return null;
+            }
+
+            var edition = representative.Edition;
+            if (edition?.Id > 0 && edition.Book == null)
+            {
+                edition = _editionService.GetEdition(edition.Id) ?? edition;
+            }
+
+            var shelf = routing == null
+                ? new AudiobookShelfDecision(null, "?", "?", "unknown", "shelf routing unavailable")
+                : DecideAudiobookShelf(routing, representative, book, edition, author, existingFiles);
+            LogAudiobookShelf(shelf, book, author);
+            if (candidates.FirstOrDefault(file => file.HasManualImportDestination) is { } manual)
+            {
+                _logger.Info("[shelf-routing] book {0} author {1}: manual destination {2}", book.Id, author.Id,
+                    manual.ExistingFile && !manual.IsLibraryConversion ? manual.Path : author.AudiobookRootFolderPath);
+            }
+
+            if (automatic != null)
+            {
+                var holdReason = shelf.UndecidedReason ?? routing.GetDestinationConflict(shelf);
+                if (holdReason != null)
+                {
+                    return AudiobookShelfHoldPrefix + holdReason;
+                }
+            }
+
+            foreach (var file in transfers)
+            {
+                file.AudiobookShelfRoot = file.HasManualImportDestination ? author.AudiobookRootFolderPath : shelf.Shelf.Path;
+            }
+
+            return null;
+        }
+
+        private static AudiobookShelfDecision DecideAudiobookShelf(AudiobookShelfRouting routing, LocalBook audiobook, Book book,
+            Edition edition, Author author, List<BookFile> existingFiles)
+        {
+            var parsed = audiobook.DownloadClientBookInfo ?? audiobook.FolderTrackInfo;
+            var releaseLanguages = ReleaseLanguageSpecification.GetDetectedReleaseLanguages(new RemoteBook
+            {
+                Author = author,
+                Books = new List<Book> { book },
+                ParsedBookInfo = parsed,
+                Release = new ReleaseInfo { Title = parsed?.ReleaseTitle }
+            });
+
+            return routing.Decide(book, edition, author, releaseLanguages, existingFiles);
+        }
+
+        private void LogAudiobookShelf(AudiobookShelfDecision shelf, Book book, Author author)
+        {
+            var root = author.AudiobookRootFolderPath;
+            var comparison = shelf.Shelf == null ? "undecided" : shelf.Shelf.Path.PathEquals(root) ? "match" : "MISMATCH";
+            _logger.Info("[shelf-routing] book {0} '{1}' author {2}: decided {3} ({4}, {5}, {6}); author root {7}; {8}",
+                book.Id, book.Title, author.Id, shelf.Destination, shelf.Language, shelf.Audience, shelf.Source, root, comparison);
+        }
+
         private (ImportResult result, BookFile bookFile) ImportFile(
             ImportDecision<LocalBook> decision,
             Book book,
@@ -1333,6 +1409,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                         : null;
 
                     var filesToReplace = existingFiles
+                        .Where(f => localBook.AudiobookShelfRoot == null || localBook.AudiobookShelfRoot.IsParentPath(f.Path))
                         .Where(f =>
                         {
                             if (IsReplaceableExistingFile(f, localBook.Path, edition.Id, manualReplaceExisting, batchState, localBook.ReleasePart, incomingIsGraphicAudio))
@@ -3328,6 +3405,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     Narrator = first.Narrator,
                     IsInitialImport = first.IsInitialImport,
                     IsManualImport = first.IsManualImport,
+                    AudiobookShelfRoot = first.AudiobookShelfRoot,
                     IsLibraryConversion = first.IsLibraryConversion,
                     MatchProvenance = first.MatchProvenance,
                     CommonTags = first.CommonTags
@@ -4274,7 +4352,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                         var subfolder = string.Empty;
                         try
                         {
-                            var rootFolderPath = commit.Author?.GetRootFolderForQuality(commit.LocalBook.Quality.Quality);
+                            var rootFolderPath = commit.LocalBook.AudiobookShelfRoot ??
+                                commit.Author?.GetRootFolderForQuality(commit.LocalBook.Quality.Quality);
                             var oldFileDirectory = Path.GetDirectoryName(backupPath);
 
                             if (!string.IsNullOrWhiteSpace(rootFolderPath) && !string.IsNullOrWhiteSpace(oldFileDirectory))
@@ -4455,7 +4534,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             // Only used for new downloads. If file already resides under the configured root
             // folder for its media type, don't move it.
             var fileDirectory = System.IO.Path.GetDirectoryName(localBook.Path);
-            var rootFolder = author?.GetRootFolderForQuality(localBook.Quality.Quality);
+            var rootFolder = localBook.AudiobookShelfRoot ?? author?.GetRootFolderForQuality(localBook.Quality.Quality);
 
             if (!string.IsNullOrWhiteSpace(rootFolder))
             {

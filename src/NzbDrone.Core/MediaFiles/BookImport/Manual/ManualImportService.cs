@@ -1068,6 +1068,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Manual
                 Book book = null;
                 Edition edition = null;
                 var isExplicitLocalSelection = file.AuthorId > 0 && file.BookId > 0;
+                localTrack.HasManualImportDestination = isExplicitLocalSelection;
 
                 if (isExplicitLocalSelection)
                 {
@@ -1483,7 +1484,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Manual
 
         internal static bool AreAllTrackedDownloadItemsImported(TrackedDownload trackedDownload, IReadOnlyCollection<ImportResult> importResults, IReadOnlyCollection<ManualImportFile> previewFiles = null)
         {
-            if (importResults == null || importResults.Count == 0)
+            if (importResults == null || importResults.Count == 0 || importResults.Any(result => result.IsAudiobookShelfHold))
             {
                 return false;
             }

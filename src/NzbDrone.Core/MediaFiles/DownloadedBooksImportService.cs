@@ -423,15 +423,15 @@ namespace NzbDrone.Core.MediaFiles
             }
 
             var importResults = _importApprovedBooks.Import(decisions, replaceExisting: true, downloadClientItem: downloadClientItem, importMode: effectiveMode);
-            var hasPendingConversion = importResults.Any(result => result.Result == ImportResultType.Pending);
+            var deferCleanup = importResults.Any(result => result.Result == ImportResultType.Pending || result.IsAudiobookShelfHold);
 
             // Import extra files if configured
-            if (!hasPendingConversion && _configService.ImportExtraFiles && importResults.Any(r => r.Result == ImportResultType.Imported))
+            if (!deferCleanup && _configService.ImportExtraFiles && importResults.Any(r => r.Result == ImportResultType.Imported))
             {
                 ImportExtraFiles(importResults, directoryInfo, effectiveMode == ImportMode.Move, fileListScoped ? visibleFiles : null);
             }
 
-            if (!hasPendingConversion && effectiveMode == ImportMode.Move && importResults.Any(i => i.Result == ImportResultType.Imported) && ShouldDeleteFolder(directoryInfo))
+            if (!deferCleanup && effectiveMode == ImportMode.Move && importResults.Any(i => i.Result == ImportResultType.Imported) && ShouldDeleteFolder(directoryInfo))
             {
                 _logger.Debug("Deleting folder after importing valid files");
                 try { _diskProvider.DeleteFolder(directoryInfo.FullName, true); } catch (IOException e) { _logger.Debug(e, "Unable to delete folder after importing: {0}", e.Message); }

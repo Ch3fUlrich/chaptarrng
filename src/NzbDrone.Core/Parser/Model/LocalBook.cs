@@ -49,6 +49,10 @@ namespace NzbDrone.Core.Parser.Model
         public bool IsInitialImport { get; set; }
         public bool IsManualImport { get; set; }
 
+        // A selected local author/book supplies the manual import destination.
+        internal bool HasManualImportDestination { get; set; }
+        internal string AudiobookShelfRoot { get; set; }
+
         // Set when the file is being re-imported from the library purely so the configured
         // conversion target can be applied to a book that is already on disk. It is an explicit
         // user action, so it bypasses quality gating the same way a manual import does, but it

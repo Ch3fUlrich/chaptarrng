@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using NzbDrone.Common.EnsureThat;
@@ -11,6 +12,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
         public ImportDecision<LocalBook> ImportDecision { get; private set; }
         public List<string> Errors { get; private set; }
+        internal bool IsAudiobookShelfHold => Errors.Any(error => error.StartsWith(ImportApprovedBooks.AudiobookShelfHoldPrefix, StringComparison.Ordinal));
 
         public ImportResultType Result
         {

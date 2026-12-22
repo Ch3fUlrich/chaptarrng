@@ -163,6 +163,22 @@ namespace Chaptarr.Core.Test.Download
         }
 
         [Test]
+        public void shelf_hold_keeps_manual_batch_in_queue_after_another_book_imports()
+        {
+            var trackedDownload = CreateTrackedDownload(
+                new QualityModel(Quality.MP3),
+                new Book { Id = 10, AuthorId = 7, Title = "Expected Audiobook", MediaType = BookMediaType.Audiobook });
+
+            var result = ManualImportService.AreAllTrackedDownloadItemsImported(trackedDownload, new List<ImportResult>
+            {
+                CreateImportResult(10, BookMediaType.Audiobook),
+                CreateImportResult(11, BookMediaType.Audiobook, "Audiobook shelf undecided: language")
+            });
+
+            Assert.That(result, Is.False);
+        }
+
+        [Test]
         public void should_complete_when_preview_extras_are_not_expected_books()
         {
             var trackedDownload = CreateTrackedDownload(

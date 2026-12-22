@@ -221,11 +221,11 @@ namespace NzbDrone.Core.Download
                         bookIds,
                         totalWouldGrab,
                         runLimit,
-                        shelf?.GrabSuffix() ?? "");
+                        shelf?.GrabSuffix(report.RemoteBook) ?? "");
 
                     if (detailsLines.Count < 50)
                     {
-                        detailsLines.Add($"[would grab] {report.RemoteBook?.Release?.Title}{shelf?.GrabSuffix(report.RemoteBook.Release)}");
+                        detailsLines.Add($"[would grab] {report.RemoteBook?.Release?.Title}{shelf?.GrabSuffix(report.RemoteBook, includeRelease: true)}");
                     }
 
                     continue;
@@ -384,7 +384,7 @@ namespace NzbDrone.Core.Download
                     var detail = budget.Allowed ? "[would grab]" : $"[skipped: {budget.StopReason}]";
                     var shelf = budget.Allowed ? shelfRouting.Value?.DecideGrab(decision.RemoteBook) : null;
                     _grabBudgetService.RecordBatch(budget.Allowed ? 1 : 0, budget.Allowed ? 0 : 1, 0,
-                        budget.StopReason, startedAt, $"{detail} {decision.RemoteBook.Release?.Title}{shelf?.GrabSuffix(decision.RemoteBook.Release)}");
+                        budget.StopReason, startedAt, $"{detail} {decision.RemoteBook.Release?.Title}{shelf?.GrabSuffix(decision.RemoteBook, includeRelease: true)}");
                 }
 
                 if (!budget.Allowed || isDryRun)
@@ -532,7 +532,7 @@ namespace NzbDrone.Core.Download
                 else
                 {
                     _logger.Info("Grabbing from Indexer {0} at priority {1}. '{2}'{3}", CleanseLogMessage.Cleanse(remoteBook.Release.Indexer),
-                        remoteBook.Release.IndexerPriority, CleanseLogMessage.Cleanse(remoteBook.Release.Title), shelf.GrabSuffix());
+                        remoteBook.Release.IndexerPriority, CleanseLogMessage.Cleanse(remoteBook.Release.Title), shelf.GrabSuffix(remoteBook));
                 }
 
                 await _downloadService.DownloadReport(remoteBook, downloadClientId);

@@ -71,12 +71,13 @@ namespace NzbDrone.Core.Download
 
         // The comparison tool reads space-delimited key=value tokens. Indexer names and
         // undecided reasons are URI-escaped. The final shelf token is a JSON string.
-        public string GrabSuffix(ReleaseInfo batchRelease = null)
+        public string GrabSuffix(RemoteBook remote, bool includeRelease = false)
         {
+            var batchRelease = includeRelease ? remote.Release : null;
             var batch = batchRelease == null ? "" :
                 $" protocol={batchRelease.DownloadProtocol.ToString().ToLowerInvariant()} indexer={Uri.EscapeDataString(batchRelease.Indexer ?? "unknown")}";
             var shelf = Shelf?.Path ?? $"undecided:{Uri.EscapeDataString(UndecidedReason)}";
-            return $" lang={Language} audience={Audience} src={Source}{batch} shelf={JsonSerializer.Serialize(shelf)}";
+            return $" lang={Language} audience={Audience} src={Source}{batch} author={remote.Author?.Id ?? 0} book={string.Join(",", remote.Books.Select(book => book.Id))} shelf={JsonSerializer.Serialize(shelf)}";
         }
     }
 
@@ -126,6 +127,15 @@ namespace NzbDrone.Core.Download
                 0 => new AudiobookShelfDecision(null, language, audience, source, $"no shelf root for {language}/{audience}"),
                 _ => new AudiobookShelfDecision(null, language, audience, source, "ambiguous shelf roots")
             };
+        }
+
+        internal string GetDestinationConflict(AudiobookShelfDecision decision)
+        {
+            var path = decision.Shelf.Path;
+            return _shelves.Any(other => !ReferenceEquals(other.Shelf, decision.Shelf) &&
+                (path.PathEquals(other.Shelf.Path) || path.IsParentPath(other.Shelf.Path) || other.Shelf.Path.IsParentPath(path)))
+                ? "overlapping shelf roots"
+                : null;
         }
 
         public AudiobookShelfDecision DecideGrab(RemoteBook remote)

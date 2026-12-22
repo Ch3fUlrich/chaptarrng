@@ -107,7 +107,8 @@ namespace Chaptarr.Core.Test.Download
                 x.AudiobookShelfGermanTag == "de" && x.AudiobookShelfRootFolderIds == "2");
             var remote = new RemoteBook
             {
-                Books = new() { new Book { Title = "Starfall" } },
+                Author = new Author { Id = 17 },
+                Books = new() { new Book { Id = 43, Title = "Starfall" } },
                 Release = new ReleaseInfo { Title = "Starfall German", DownloadProtocol = DownloadProtocol.Soulseek, Indexer = "Audio Find" }
             };
             var decision = new AudiobookShelfRouter(config, roots, tags, LogManager.GetCurrentClassLogger()).GetRouting()?.DecideGrab(remote);
@@ -119,9 +120,23 @@ namespace Chaptarr.Core.Test.Download
             }
 
             var shelf = " shelf=" + System.Text.Json.JsonSerializer.Serialize(_german.Path);
-            Assert.That(decision.GrabSuffix(), Is.EqualTo(" lang=de audience=adult src=release" + shelf));
-            Assert.That(decision.GrabSuffix(remote.Release),
-                Is.EqualTo(" lang=de audience=adult src=release protocol=soulseek indexer=Audio%20Find" + shelf));
+            Assert.That(decision.GrabSuffix(remote), Is.EqualTo(" lang=de audience=adult src=release author=17 book=43" + shelf));
+            Assert.That(decision.GrabSuffix(remote, includeRelease: true),
+                Is.EqualTo(" lang=de audience=adult src=release protocol=soulseek indexer=Audio%20Find author=17 book=43" + shelf));
+        }
+
+        [Test]
+        public void grab_suffix_lists_every_book_id_for_an_undecided_bundle()
+        {
+            var remote = new RemoteBook
+            {
+                Author = new Author { Id = 17 },
+                Books = new() { new Book { Id = 43 }, new Book { Id = 89 } },
+                Release = new ReleaseInfo()
+            };
+
+            Assert.That(Routing().DecideGrab(remote).GrabSuffix(remote),
+                Is.EqualTo(" lang=? audience=adult src=unknown author=17 book=43,89 shelf=\"undecided:multiple%20books\""));
         }
 
         private AudiobookShelfRouting Routing(RootFolder[] roots = null, string titlePattern = null) =>

@@ -139,6 +139,25 @@ namespace Chaptarr.Core.Test.Download
             Assert.That(harness.FailedDownloadService.Failures, Is.Empty);
         }
 
+        [Test, Platform(Exclude = "Win", Reason = "Test uses Unix paths")]
+        public void shelf_hold_keeps_a_partially_imported_download_in_queue()
+        {
+            var harness = new Harness();
+            const string reason = "Audiobook shelf undecided: language";
+            harness.ImportResults = new List<ImportResult>
+            {
+                BuildResult(Quality.EPUB),
+                BuildResult(Quality.M4B, new Rejection(reason))
+            };
+
+            harness.Subject.Import(harness.TrackedDownload);
+
+            Assert.That(harness.TrackedDownload.State, Is.EqualTo(TrackedDownloadState.ImportBlocked));
+            Assert.That(harness.TrackedDownload.StatusMessages.SelectMany(message => message.Messages), Does.Contain(reason));
+            Assert.That(harness.FailedDownloadService.Failures, Is.Empty);
+            Assert.That(harness.EventAggregator.Events, Has.None.InstanceOf<DownloadCompletedEvent>());
+        }
+
         private sealed class Harness
         {
             public RecordingEventAggregator EventAggregator { get; } = new();

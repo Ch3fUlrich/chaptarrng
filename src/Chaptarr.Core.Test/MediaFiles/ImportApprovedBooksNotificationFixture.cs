@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
@@ -8,8 +9,10 @@ using NLog;
 using NUnit.Framework;
 using NzbDrone.Core.Blocklisting;
 using NzbDrone.Common.Messaging;
+using NzbDrone.Common.Disk;
 using NzbDrone.Core.Books;
 using NzbDrone.Core.Books.Events;
+using NzbDrone.Core.Configuration;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Download;
@@ -20,6 +23,7 @@ using NzbDrone.Core.MediaFiles.BookImport;
 using NzbDrone.Core.MediaFiles.Events;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Messaging.Events;
+using NzbDrone.Core.Organizer;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Profiles;
 using NzbDrone.Core.Profiles.Qualities;
@@ -31,6 +35,11 @@ namespace Chaptarr.Core.Test.MediaFiles
     [TestFixture]
     public class ImportApprovedBooksNotificationFixture
     {
+        private sealed class TempDirectoryCleanup(DirectoryInfo directory) : IDisposable
+        {
+            public void Dispose() => directory.Delete(recursive: true);
+        }
+
         private sealed class StubMediaFileService : IMediaFileService
         {
             public List<BookFile> GetFilesByBooksForDisplay(List<int> bookIds) => GetFilesByBooks(bookIds);
@@ -80,7 +89,18 @@ namespace Chaptarr.Core.Test.MediaFiles
             public void DeleteMany(List<BookFile> bookFiles, DeleteMediaFileReason reason) { }
             public List<System.IO.Abstractions.IFileInfo> FilterUnchangedFiles(List<System.IO.Abstractions.IFileInfo> files, FilterFilesType filter) => throw new NotImplementedException();
             public List<BookFile> GetFilesByAuthor(int authorId) => new();
-            public List<BookFile> GetFilesByBook(int bookId) => new();
+            public List<BookFile> ExistingFiles { get; } = new();
+            public List<BookFile> GetFilesByBook(int bookId) => ExistingFiles.ToList();
+
+            public void ReplaceMany(List<BookFile> bookFiles, List<BookFile> replacedFiles, DeleteMediaFileReason reason)
+            {
+                AddMany(bookFiles);
+                foreach (var file in replacedFiles)
+                {
+                    ExistingFiles.Remove(file);
+                    DeletedFiles.Add(file);
+                }
+            }
             public List<BookFile> GetFilesByBooks(List<int> bookIds) => new();
             public List<BookFile> GetFilesByEdition(int editionId) => new();
             public List<BookFile> GetUnmappedFiles() => new();
@@ -564,7 +584,14 @@ namespace Chaptarr.Core.Test.MediaFiles
         [TestCase(false, true, ImportResultType.Skipped)]
         [TestCase(true, true, ImportResultType.Imported)]
         [TestCase(true, false, ImportResultType.Imported)]
-        public void manual_grab_override_should_survive_profile_import_gates(bool downloadForced, bool hasQualityProfile, ImportResultType expectedResult)
+        [TestCase(true, true, ImportResultType.Imported, AudiobookShelfRoutingMode.Enforce)]
+        [TestCase(true, true, ImportResultType.Rejected, AudiobookShelfRoutingMode.Enforce, "fra")]
+        [TestCase(true, true, ImportResultType.Imported, AudiobookShelfRoutingMode.Enforce, "fra", true)]
+        [TestCase(true, true, ImportResultType.Imported, AudiobookShelfRoutingMode.Enforce, "eng")]
+        [TestCase(true, true, ImportResultType.Imported, AudiobookShelfRoutingMode.Enforce, "eng", false, false)]
+        [TestCase(true, true, ImportResultType.Imported, AudiobookShelfRoutingMode.Enforce, "eng", false, true)]
+        public void manual_grab_override_should_survive_profile_import_gates(bool downloadForced, bool hasQualityProfile, ImportResultType expectedResult,
+            AudiobookShelfRoutingMode mode = AudiobookShelfRoutingMode.LogOnly, string language = "deu", bool explicitDestination = false, bool? additionalFormat = null)
         {
             var format = new CustomFormat
             {
@@ -589,12 +616,13 @@ namespace Chaptarr.Core.Test.MediaFiles
                 }
             };
 
+            var ownRoot = mode == AudiobookShelfRoutingMode.Enforce ? Path.GetFullPath("/audiobooks") : "/audiobooks";
             var author = new Author
             {
                 Id = 57,
                 Name = "Jim Butcher",
-                AudiobookRootFolderPath = "/audiobooks",
-                AudiobookPath = "/audiobooks/Jim Butcher",
+                AudiobookRootFolderPath = ownRoot,
+                AudiobookPath = Path.Combine(ownRoot, "Butcher, Jim"),
                 AudiobookQualityProfileId = hasQualityProfile ? qualityProfile.Id : null,
                 AudiobookQualityProfile = hasQualityProfile ? qualityProfile : null
             };
@@ -618,7 +646,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                 Monitored = true,
                 IsEbook = false,
                 ReadingFormatId = 2,
-                Language = "deu",
+                Language = language,
                 NarratorNames = new List<string> { "James Marsters" }
             };
 
@@ -644,8 +672,52 @@ namespace Chaptarr.Core.Test.MediaFiles
             var logConfig = new NLog.Config.LoggingConfiguration();
             logConfig.AddRuleForAllLevels(logTarget);
             logFactory.Configuration = logConfig;
-            var germanShelf = new RootFolder { Path = "/german-audiobooks", DefaultTags = new() { 2 } };
-            var routing = new AudiobookShelfRouting(new[] { germanShelf }, 2, null, null, null);
+            var germanShelf = new RootFolder { Id = 2, Path = mode == AudiobookShelfRoutingMode.Enforce ? Path.GetFullPath("/german-audiobooks") : "/german-audiobooks", DefaultTags = new() { 2 } };
+            var recycle = new Mock<IRecycleBinProvider>();
+            var temp = additionalFormat.HasValue ? Directory.CreateTempSubdirectory("shelf-import-") : null;
+            using var cleanup = temp == null ? null : new TempDirectoryCleanup(temp);
+            string oldPath = null;
+            string recycledBytes = null;
+            if (temp != null)
+            {
+                germanShelf.Path = temp.FullName;
+                var oldFolder = Path.Combine(germanShelf.Path, "Butcher, Jim", "Storm Front");
+                Directory.CreateDirectory(oldFolder);
+                oldPath = Path.Combine(oldFolder, "Previous.mp3");
+                File.WriteAllText(oldPath, "old audiobook");
+                mediaFileService.ExistingFiles.Add(new BookFile
+                {
+                    Id = 12,
+                    EditionId = additionalFormat == true ? edition.Id + 1 : edition.Id,
+                    Path = oldPath,
+                    MediaType = "audiobook",
+                    Quality = new QualityModel(Quality.MP3)
+                });
+
+                recycle.Setup(x => x.DeleteFile(It.IsAny<string>(), Path.Combine("Butcher, Jim", "Storm Front")))
+                    .Callback<string, string>((path, _) =>
+                    {
+                        Assert.That(Path.GetDirectoryName(path), Is.EqualTo(oldFolder));
+                        recycledBytes = File.ReadAllText(path);
+                        File.Delete(path);
+                    });
+            }
+            var englishShelf = new RootFolder { Path = author.AudiobookRootFolderPath };
+            var routing = new AudiobookShelfRouting(new[] { germanShelf, englishShelf }, 2, null, null, null);
+            var config = Mock.Of<IConfigService>(x => x.AudiobookShelfRoutingMode == mode);
+            var transfer = new Mock<IDiskTransferService>();
+            var names = Mock.Of<IBuildFileNames>(x => x.BuildBookFileName(author, edition, It.IsAny<BookFile>(), null) == "Storm Front/Storm Front");
+            var roots = Mock.Of<IRootFolderService>();
+            var disk = Mock.Of<IDiskProvider>(x => x.FolderExists(It.IsAny<string>()) && x.FileExists(It.IsAny<string>()));
+            if (mode == AudiobookShelfRoutingMode.Enforce && (language == "deu" || additionalFormat.HasValue))
+            {
+                Mock.Get(disk).Setup(x => x.FolderExists(ownRoot)).Returns(false);
+            }
+            var realMover = new BookFileMovingService(editionService, Mock.Of<IUpdateBookFileService>(), names,
+                new AuthorPathBuilder(names, roots), null, Mock.Of<IEbookColocationPlanner>(x =>
+                    x.Plan(It.IsAny<BookFile>(), author, edition, It.IsAny<string>(), null) == new EbookColocationPlan()),
+                transfer.Object, disk, null, Mock.Of<IRootFolderWatchingService>(), Mock.Of<IMediaFileAttributeService>(),
+                eventAggregator, config, Mock.Of<IFileMutationSafetyService>(), logFactory.GetCurrentClassLogger());
 
             var service = new ImportApprovedBooks(
                 mediaFileService,
@@ -654,9 +726,9 @@ namespace Chaptarr.Core.Test.MediaFiles
                 authorService,
                 bookService,
                 editionService,
-                Proxy<IRecycleBinProvider>(),
+                recycle.Object,
                 Proxy<IExtraService>(),
-                downloadForced ? mover : Proxy<IMoveBookFiles>(),
+                mode == AudiobookShelfRoutingMode.Enforce ? realMover : downloadForced ? mover : Proxy<IMoveBookFiles>(),
                 Proxy<IHistoryService>(),
                 Proxy<NzbDrone.Core.Download.History.IDownloadHistoryService>(),
                 eventAggregator,
@@ -666,6 +738,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                 Proxy<IQualityProfileService>(),
                 Proxy<IM4bConversionService>(),
                 logFactory.GetLogger("ImportApprovedBooksNotificationFixture"),
+                configService: config,
                 customFormatCalculationService: formatCalculationService,
                 shelfRouter: Mock.Of<IAudiobookShelfRouter>(router => router.GetRouting() == routing));
 
@@ -673,6 +746,8 @@ namespace Chaptarr.Core.Test.MediaFiles
             {
                 Path = "/downloads/complete/Storm Front.m4b",
                 ExistingFile = false,
+                IsManualImport = explicitDestination,
+                HasManualImportDestination = explicitDestination,
                 Book = book,
                 Author = author,
                 Edition = edition,
@@ -690,7 +765,7 @@ namespace Chaptarr.Core.Test.MediaFiles
 
             var results = service.Import(
                 new List<ImportDecision<LocalBook>> { new(localBook) },
-                replaceExisting: true,
+                replaceExisting: additionalFormat != true,
                 downloadClientItem: new DownloadClientItem
                 {
                     DownloadId = "download-id",
@@ -699,6 +774,37 @@ namespace Chaptarr.Core.Test.MediaFiles
                 },
                 importMode: downloadForced ? ImportMode.Move : ImportMode.Copy,
                 cancellationToken: CancellationToken.None);
+
+            if (mode == AudiobookShelfRoutingMode.Enforce)
+            {
+                Assert.That(results.Single().Result, Is.EqualTo(expectedResult));
+                if (expectedResult == ImportResultType.Rejected)
+                {
+                    Assert.That(results.Single().Errors, Is.EqualTo(new[] { "Audiobook shelf undecided: language" }));
+                    Assert.That(mediaFileService.AddedFiles, Is.Empty);
+                    transfer.VerifyNoOtherCalls();
+                }
+                else
+                {
+                    var expectedRoot = language == "deu" || additionalFormat.HasValue ? germanShelf.Path : author.AudiobookRootFolderPath;
+                    var path = Path.Combine(expectedRoot, "Butcher, Jim", "Storm Front", "Storm Front.m4b");
+                    Assert.That(mediaFileService.AddedFiles.Single().Path, Is.EqualTo(path));
+                    transfer.Verify(x => x.TransferFile(localBook.Path, path, TransferMode.Move, false), Times.Once);
+                    if (explicitDestination)
+                    {
+                        Assert.That(logTarget.Logs, Has.Some.EndsWith($"manual destination {ownRoot}"));
+                    }
+
+                    if (additionalFormat.HasValue)
+                    {
+                        Assert.That(logTarget.Logs, Has.Some.Contains("existing-file"));
+                        Assert.That(File.Exists(oldPath), Is.EqualTo(additionalFormat.Value));
+                        Assert.That(recycledBytes, Is.EqualTo(additionalFormat.Value ? null : "old audiobook"));
+                    }
+                }
+
+                return;
+            }
 
             Assert.That(results, Has.Count.EqualTo(1));
             Assert.That(results[0].Result, Is.EqualTo(expectedResult));

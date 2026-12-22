@@ -19,7 +19,7 @@ history grouped from conventional commits.
 #### Added
 
 - Added an AudioBookShelf scan mode: Hourly Batch scans each affected library at most once per hour, Log Only records what would be scanned without contacting AudioBookShelf. The default stays Immediate.
-- Added optional audiobook shelf routing diagnostics in the shelf routing configuration API. Grab and import logs show the per-book language, audience and shelf decision.
+- Added optional audiobook shelf routing in the shelf routing configuration API. Enforce mode routes audiobooks per book, holds undecided imports for manual selection and preserves tracked files on alternate shelves. Grab and import logs show the per-book language, audience and shelf decision.
 
 - Manage CBZ, CBR, and CB7 files as ebooks. The book-file API can list comics, manga, and magazines under a registered root and compare a complete inventory with expected issue identifiers.
 
