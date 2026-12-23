@@ -1344,6 +1344,10 @@ namespace Chaptarr.Core.Test.Parser
         [TestCase("Dune (1965)", "Frank Herbert", "Frank Herbert - Dune (epub)")]
         [TestCase("Harry Potter (Hörbuch-Box)", "J. K. Rowling", "J. K. Rowling - Harry Potter (epub)")]
         [TestCase("Dune (Dune Chronicles)", "Frank Herbert", "Frank Herbert - Dune (epub)")]
+        [TestCase("Foundation (3-Book Box Set Edition)", "Isaac Asimov", "Isaac Asimov - Foundation (epub)")]
+        [TestCase("The Lord of the Rings (Part 2 Kindle Edition)", "J. R. R. Tolkien", "J. R. R. Tolkien - The Lord of the Rings (epub)")]
+        [TestCase("Coraline (Graphic Novel Edition)", "Neil Gaiman", "Neil Gaiman - Coraline (epub)")]
+        [TestCase("Alice in Wonderland (Kindle Edition)", "Lewis Carroll", "Lewis Carroll - Through the Looking-Glass (epub)")]
         public void should_still_require_brackets_that_belong_to_the_name_and_refuse_other_books(string catalogueTitle, string authorName, string releaseTitle)
         {
             var author = new Author { Name = authorName };
@@ -1360,6 +1364,9 @@ namespace Chaptarr.Core.Test.Parser
         [TestCase("Effi Briest [Annotated]", "Effi Briest")]
         [TestCase("Effi Briest (neuausgabe)", "Effi Briest")]
         [TestCase("Effi Briest (ILLUSTRATED EDITION)", "Effi Briest")]
+        [TestCase("Effi Briest (2nd Edition)", "Effi Briest")]
+        [TestCase("Effi Briest (Kindle Edition) [Neuausgabe]", "Effi Briest")]
+        [TestCase("It (Part 1) (Kindle Edition)", "It (Part 1)")]
         public void should_find_the_base_title_of_an_edition_note(string title, string expected)
         {
             Assert.That(ReleaseTitleMatchScorer.TryGetEditionNoteBaseTitle(title, out var baseTitle), Is.True);
@@ -1371,11 +1378,28 @@ namespace Chaptarr.Core.Test.Parser
         [TestCase("Dune (1965)")]
         [TestCase("Harry Potter (Hörbuch-Box)")]
         [TestCase("(Kindle Edition)")]
+        [TestCase("Coraline (Graphic Novel Edition)")]
         [TestCase("Effi Briest")]
         [TestCase("Effi Briest (Kindle Edition) Teil 2")]
+        [TestCase("Foundation (3-Book Box Set Edition)")]
+        [TestCase("Die Ritter (Band 2 Taschenbuch)")]
+        [TestCase("Faust (2 Taschenbuch)")]
         public void should_not_treat_other_brackets_as_edition_notes(string title)
         {
             Assert.That(ReleaseTitleMatchScorer.TryGetEditionNoteBaseTitle(title, out _), Is.False);
+        }
+
+        [TestCase("Alice in Wonderland")]
+        [TestCase("Alice in Wonderland (Kindle Edition)")]
+        public void should_judge_a_study_guide_the_same_with_and_without_the_edition_note(string catalogueTitle)
+        {
+            var author = new Author { Name = "Lewis Carroll" };
+            var target = new Book { Id = 1, Title = catalogueTitle, Author = author };
+
+            var result = ReleaseTitleMatchScorer.FindBestMatch("Lewis Carroll - Alice in Wonderland Study Guide (epub)", author.Name, new[] { target }, author.Name, new[] { target });
+
+            TestContext.Out.WriteLine($"{catalogueTitle}: {result?.IsMatch}");
+            Assert.That(result?.IsMatch == true, Is.False);
         }
 
         [Test]

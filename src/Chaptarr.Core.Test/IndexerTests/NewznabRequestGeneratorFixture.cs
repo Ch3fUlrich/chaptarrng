@@ -144,6 +144,18 @@ namespace Chaptarr.Core.Test.IndexerTests
             Assert.That(allUrls.Any(u => u.Contains("q=Dune")), Is.True);
         }
 
+        [TestCase("Effi Briest (Taschenbuch)", "Effi%20Briest")]
+        [TestCase("Effi Briest [Neuausgabe]", "Effi%20Briest")]
+        [TestCase("Effi Briest (Kindle Edition)", "Effi%20Briest")]
+        public void should_leave_an_edition_note_out_of_the_query(string title, string expected)
+        {
+            var searchCriteria = new BookSearchCriteria { Author = new Author { Name = "Theodor Fontane" }, BookTitle = title };
+
+            var urls = CreateGenerator().GetSearchRequests(searchCriteria).GetAllTiers().SelectMany(p => p).Select(r => r.Url.FullUri).ToList();
+
+            Assert.That(urls, Has.Some.EndsWith($"&q={expected}"));
+        }
+
         [Test]
         public void author_with_umlauts_and_ascii_title_should_only_duplicate_author_bearing_tiers()
         {

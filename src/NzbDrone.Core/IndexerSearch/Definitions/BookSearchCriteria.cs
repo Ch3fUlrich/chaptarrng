@@ -144,6 +144,12 @@ namespace NzbDrone.Core.IndexerSearch.Definitions
                 return titleWithoutAuthor;
             }
 
+            // An edition note ("Taschenbuch", "Kindle Edition") rarely appears in a release name.
+            if (ReleaseTitleMatchScorer.TryGetEditionNoteBaseTitle(titleWithoutAuthor, out var editionNoteBaseTitle))
+            {
+                titleWithoutAuthor = editionNoteBaseTitle;
+            }
+
             var mainTitle = titleWithoutAuthor.SplitBookTitle(author).Item1;
             var searchTitle = string.IsNullOrWhiteSpace(mainTitle) ? titleWithoutAuthor : mainTitle;
 

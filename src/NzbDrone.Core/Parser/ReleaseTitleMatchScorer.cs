@@ -136,6 +136,17 @@ namespace NzbDrone.Core.Parser
             "edition", "editions", "classics", "annotated", "illustrated", "unabridged", "ausgabe", "neuausgabe", "taschenbuch"
         };
 
+        // Any of these (or a bare number) in the bracket names another scope or another text, whatever its last word:
+        // "3-Book Box Set Edition", "Part 2 Kindle Edition", "Graphic Novel Edition".
+        private static readonly HashSet<string> EditionNoteIdentityWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "part", "parts", "volume", "volumes", "vol", "vols", "book", "books", "episode", "box", "boxed", "boxset", "set", "bundle",
+            "collection", "omnibus", "trilogy", "series", "complete", "teil", "teile", "band", "bände", "baende", "buch", "bücher",
+            "folge", "sammelband", "gesamtausgabe", "one", "two", "three", "four", "five", "i", "ii", "iii", "iv", "v",
+            "graphic", "comic", "manga", "abridged", "adapted", "adaptation", "dramatized", "dramatised", "summary", "study", "guide",
+            "workbook", "companion", "readers"
+        };
+
         private static readonly string[] OptionalSubtitleArticles = { "The", "A", "An" };
 
         private static readonly HashSet<string> OptionalProductionQualifierLabels = new HashSet<string>(
@@ -1249,23 +1260,25 @@ namespace NzbDrone.Core.Parser
                 return false;
             }
 
-            var match = TrailingBracketNoteRegex.Match(title.Trim());
-            if (!match.Success)
+            // Several notes may follow each other: "Effi Briest (Kindle Edition) [Neuausgabe]".
+            var remaining = title.Trim();
+            for (var match = TrailingBracketNoteRegex.Match(remaining); match.Success; match = TrailingBracketNoteRegex.Match(remaining))
             {
-                return false;
+                var labelTokens = Tokenize(match.Groups["label"].Value);
+                var candidate = match.Groups["base"].Value.Trim();
+                if (labelTokens.Count == 0 ||
+                    !EditionNoteClosingWords.Contains(labelTokens[labelTokens.Count - 1]) ||
+                    labelTokens.Any(token => EditionNoteIdentityWords.Contains(token) || token.All(char.IsDigit)) ||
+                    Tokenize(candidate).Count == 0)
+                {
+                    break;
+                }
+
+                remaining = candidate;
+                baseTitle = candidate;
             }
 
-            var labelTokens = Tokenize(match.Groups["label"].Value);
-            var candidate = match.Groups["base"].Value.Trim();
-            if (labelTokens.Count == 0 ||
-                !EditionNoteClosingWords.Contains(labelTokens[labelTokens.Count - 1]) ||
-                Tokenize(candidate).Count == 0)
-            {
-                return false;
-            }
-
-            baseTitle = candidate;
-            return true;
+            return baseTitle != null;
         }
 
         private static string ComposeKnownSubtitleTitle(
