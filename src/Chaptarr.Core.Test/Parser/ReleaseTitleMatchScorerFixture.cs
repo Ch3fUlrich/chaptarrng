@@ -1389,17 +1389,20 @@ namespace Chaptarr.Core.Test.Parser
             Assert.That(ReleaseTitleMatchScorer.TryGetEditionNoteBaseTitle(title, out _), Is.False);
         }
 
-        [TestCase("Alice in Wonderland")]
-        [TestCase("Alice in Wonderland (Kindle Edition)")]
-        public void should_judge_a_study_guide_the_same_with_and_without_the_edition_note(string catalogueTitle)
+        [TestCase("Lewis Carroll - Alice in Wonderland (epub)")]
+        [TestCase("Lewis Carroll - Alice in Wonderland Study Guide (epub)")]
+        [TestCase("Lewis Carroll - Through the Looking-Glass (epub)")]
+        public void should_judge_a_release_the_same_with_and_without_the_edition_note(string releaseTitle)
         {
             var author = new Author { Name = "Lewis Carroll" };
-            var target = new Book { Id = 1, Title = catalogueTitle, Author = author };
+            var plain = new Book { Id = 1, Title = "Alice in Wonderland", Author = author };
+            var withNote = new Book { Id = 1, Title = "Alice in Wonderland (Kindle Edition)", Author = author };
 
-            var result = ReleaseTitleMatchScorer.FindBestMatch("Lewis Carroll - Alice in Wonderland Study Guide (epub)", author.Name, new[] { target }, author.Name, new[] { target });
+            var results = new[] { plain, withNote }
+                .Select(book => ReleaseTitleMatchScorer.FindBestMatch(releaseTitle, author.Name, new[] { book }, author.Name, new[] { book })?.IsMatch == true)
+                .ToArray();
 
-            TestContext.Out.WriteLine($"{catalogueTitle}: {result?.IsMatch}");
-            Assert.That(result?.IsMatch == true, Is.False);
+            Assert.That(results[1], Is.EqualTo(results[0]));
         }
 
         [Test]
