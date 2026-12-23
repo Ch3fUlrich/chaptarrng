@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using NLog;
 using NUnit.Framework;
 using NzbDrone.Core.Books;
 using NzbDrone.Core.Indexers.Newznab;
@@ -14,7 +15,7 @@ namespace Chaptarr.Core.Test.IndexerTests
     {
         private class TestCapabilitiesProvider : INewznabCapabilitiesProvider
         {
-            public NewznabCapabilities GetCapabilities(NewznabSettings settings, int? proxyId)
+            public NewznabCapabilities GetCapabilities(NewznabSettings settings, int? proxyId, bool forceRefresh = false)
             {
                 return new NewznabCapabilities();
             }
@@ -22,7 +23,7 @@ namespace Chaptarr.Core.Test.IndexerTests
 
         private NewznabRequestGenerator CreateNewznabGenerator()
         {
-            return new NewznabRequestGenerator(new TestCapabilitiesProvider())
+            return new NewznabRequestGenerator(new TestCapabilitiesProvider(), LogManager.GetCurrentClassLogger(), "Test Indexer")
             {
                 Settings = new NewznabSettings
                 {
@@ -37,7 +38,7 @@ namespace Chaptarr.Core.Test.IndexerTests
 
         private TorznabRequestGenerator CreateTorznabGenerator()
         {
-            return new TorznabRequestGenerator(new TestCapabilitiesProvider())
+            return new TorznabRequestGenerator(new TestCapabilitiesProvider(), LogManager.GetCurrentClassLogger(), "Test Indexer")
             {
                 Settings = new NewznabSettings
                 {
