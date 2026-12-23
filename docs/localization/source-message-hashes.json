@@ -7114,6 +7114,7 @@
     "ui.oauth.authorizationTimedOut": "53809e350de0e787994e5f7d70feeadf7df3a7da285b03e3857490f0ad21f105",
     "ui.oauth.windowClosed": "3d598f5d0ff16ed5d7d217224ea88aba9377abe990777bd374239bb6b214c895",
     "ui.release.queueFailed": "77dcd8aa4379ed3c903aa47ffed6f3fd6e187c37bf283d52d900d7897423c018",
+    "ui.rootFolder.pathChangeHelpTextWarning": "1755a907f7e1141ec9818a13825fcf000729fbfcb66c7409151269a5d343058e",
     "ui.task.applicationUpdateCheck": "40a9ba7041bcca481fa81e7a1062d1a593682470873adb64c1d4f9daaeb2c093",
     "ui.task.checkHealth": "9435c6ccc01987c53e139a27d0bdabcc2f74b913c0dbc913b45d0d613461cfee",
     "ui.task.hardcoverLibrarySync": "1dbd69d69d0ba591cd6bb74e5e7961b69f11a27ef9245f01a4fdb2ca455784ea",

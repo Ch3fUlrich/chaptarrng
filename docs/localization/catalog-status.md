@@ -2,46 +2,46 @@
 
 # Localization catalog status
 
-Source catalog: **4173 messages** in `en.json`. Each locale below resolves source IDs through its exact catalog, configured parent catalog, and English fallback.
+Source catalog: **4174 messages** in `en.json`. Each locale below resolves source IDs through its exact catalog, configured parent catalog, and English fallback.
 
 Source-equal exact values are separately classified as invariants or native equivalents by a source-fingerprinted agent audit; this classification does not claim qualified native review. Unclassified values remain unreviewed. Strings without an exact translation inherit from the configured parent locale or English. Machine drafts and reviewed entries are explicit fingerprinted provenance records. Existing exact translations without provenance are shown as unreviewed; they are not assumed to be machine-generated.
 
 | Locale | Exact catalog | Direction | Source IDs | Direct exact | Classified source-equal | Machine drafts | Unreviewed exact | Inherited | Reviewed |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `en` | `en.json` | ltr | 4173 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `ar` | `ar.json` | rtl | 4173 | 4170 | 26 | 1204 | 2930 | 3 | 10 |
-| `az` | `az.json` | ltr | 4173 | 0 | 0 | 0 | 0 | 4173 | 0 |
-| `bg` | `bg.json` | ltr | 4173 | 699 | 0 | 0 | 699 | 3474 | 0 |
-| `bn` | `bn.json` | ltr | 4173 | 3 | 0 | 0 | 3 | 4170 | 0 |
-| `cs` | `cs.json` | ltr | 4173 | 762 | 0 | 0 | 762 | 3411 | 0 |
-| `da` | `da.json` | ltr | 4173 | 675 | 0 | 0 | 675 | 3498 | 0 |
-| `de` | `de.json` | ltr | 4173 | 4170 | 60 | 666 | 3435 | 3 | 9 |
-| `es` | `es.json` | ltr | 4173 | 4170 | 52 | 676 | 3433 | 3 | 9 |
-| `fa` | `fa.json` | rtl | 4173 | 10 | 0 | 0 | 10 | 4163 | 0 |
-| `fr` | `fr.json` | ltr | 4173 | 4170 | 77 | 559 | 3525 | 3 | 9 |
-| `he` | `he.json` | rtl | 4173 | 691 | 0 | 0 | 691 | 3482 | 0 |
-| `hi` | `hi.json` | ltr | 4173 | 4170 | 26 | 867 | 3268 | 3 | 9 |
-| `hu` | `hu.json` | ltr | 4173 | 1081 | 0 | 0 | 1081 | 3092 | 0 |
-| `id` | `id.json` | ltr | 4173 | 4170 | 48 | 714 | 3399 | 3 | 9 |
-| `it` | `it.json` | ltr | 4173 | 917 | 0 | 0 | 917 | 3256 | 0 |
-| `ja` | `ja.json` | ltr | 4173 | 4170 | 30 | 898 | 3233 | 3 | 9 |
-| `kk` | `kk.json` | ltr | 4173 | 0 | 0 | 0 | 0 | 4173 | 0 |
-| `ko` | `ko.json` | ltr | 4173 | 4170 | 31 | 1145 | 2985 | 3 | 9 |
-| `ms` | `ms.json` | ltr | 4173 | 0 | 0 | 0 | 0 | 4173 | 0 |
-| `nb` | `nb_NO.json` | ltr | 4173 | 211 | 0 | 0 | 211 | 3962 | 0 |
-| `nl` | `nl.json` | ltr | 4173 | 771 | 0 | 0 | 771 | 3402 | 0 |
-| `pl` | `pl.json` | ltr | 4173 | 722 | 0 | 0 | 722 | 3451 | 0 |
-| `pt` | `pt.json` | ltr | 4173 | 961 | 0 | 0 | 961 | 3212 | 0 |
-| `ru` | `ru.json` | ltr | 4173 | 886 | 0 | 0 | 886 | 3287 | 0 |
-| `sv` | `sv.json` | ltr | 4173 | 878 | 0 | 0 | 878 | 3295 | 0 |
-| `th` | `th.json` | ltr | 4173 | 657 | 0 | 0 | 657 | 3516 | 0 |
-| `tr` | `tr.json` | ltr | 4173 | 869 | 0 | 0 | 869 | 3304 | 0 |
-| `uk` | `uk.json` | ltr | 4173 | 855 | 0 | 0 | 855 | 3318 | 0 |
-| `uz` | `uz.json` | ltr | 4173 | 0 | 0 | 0 | 0 | 4173 | 0 |
-| `vi` | `vi.json` | ltr | 4173 | 4170 | 35 | 962 | 3163 | 3 | 10 |
-| `zh-Hans` | `zh_CN.json` | ltr | 4173 | 4170 | 29 | 722 | 3410 | 3 | 9 |
-| `es-419` | `es_419.json` ← `es.json` | ltr | 4173 | 0 | 0 | 0 | 0 | 4173 | 0 |
-| `fr-CA` | `fr_CA.json` ← `fr.json` | ltr | 4173 | 0 | 0 | 0 | 0 | 4173 | 0 |
-| `pt-BR` | `pt_BR.json` ← `pt.json` | ltr | 4173 | 4170 | 47 | 541 | 3573 | 3 | 9 |
-| `pt-PT` | `pt_PT.json` ← `pt.json` | ltr | 4173 | 0 | 0 | 0 | 0 | 4173 | 0 |
-| `zh-Hant` | `zh_TW.json` | ltr | 4173 | 4170 | 30 | 854 | 3277 | 3 | 9 |
+| `en` | `en.json` | ltr | 4174 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `ar` | `ar.json` | rtl | 4174 | 4170 | 26 | 1204 | 2930 | 4 | 10 |
+| `az` | `az.json` | ltr | 4174 | 0 | 0 | 0 | 0 | 4174 | 0 |
+| `bg` | `bg.json` | ltr | 4174 | 699 | 0 | 0 | 699 | 3475 | 0 |
+| `bn` | `bn.json` | ltr | 4174 | 3 | 0 | 0 | 3 | 4171 | 0 |
+| `cs` | `cs.json` | ltr | 4174 | 762 | 0 | 0 | 762 | 3412 | 0 |
+| `da` | `da.json` | ltr | 4174 | 675 | 0 | 0 | 675 | 3499 | 0 |
+| `de` | `de.json` | ltr | 4174 | 4170 | 60 | 666 | 3435 | 4 | 9 |
+| `es` | `es.json` | ltr | 4174 | 4170 | 52 | 676 | 3433 | 4 | 9 |
+| `fa` | `fa.json` | rtl | 4174 | 10 | 0 | 0 | 10 | 4164 | 0 |
+| `fr` | `fr.json` | ltr | 4174 | 4170 | 77 | 559 | 3525 | 4 | 9 |
+| `he` | `he.json` | rtl | 4174 | 691 | 0 | 0 | 691 | 3483 | 0 |
+| `hi` | `hi.json` | ltr | 4174 | 4170 | 26 | 867 | 3268 | 4 | 9 |
+| `hu` | `hu.json` | ltr | 4174 | 1081 | 0 | 0 | 1081 | 3093 | 0 |
+| `id` | `id.json` | ltr | 4174 | 4170 | 48 | 714 | 3399 | 4 | 9 |
+| `it` | `it.json` | ltr | 4174 | 917 | 0 | 0 | 917 | 3257 | 0 |
+| `ja` | `ja.json` | ltr | 4174 | 4170 | 30 | 898 | 3233 | 4 | 9 |
+| `kk` | `kk.json` | ltr | 4174 | 0 | 0 | 0 | 0 | 4174 | 0 |
+| `ko` | `ko.json` | ltr | 4174 | 4170 | 31 | 1145 | 2985 | 4 | 9 |
+| `ms` | `ms.json` | ltr | 4174 | 0 | 0 | 0 | 0 | 4174 | 0 |
+| `nb` | `nb_NO.json` | ltr | 4174 | 211 | 0 | 0 | 211 | 3963 | 0 |
+| `nl` | `nl.json` | ltr | 4174 | 771 | 0 | 0 | 771 | 3403 | 0 |
+| `pl` | `pl.json` | ltr | 4174 | 722 | 0 | 0 | 722 | 3452 | 0 |
+| `pt` | `pt.json` | ltr | 4174 | 961 | 0 | 0 | 961 | 3213 | 0 |
+| `ru` | `ru.json` | ltr | 4174 | 886 | 0 | 0 | 886 | 3288 | 0 |
+| `sv` | `sv.json` | ltr | 4174 | 878 | 0 | 0 | 878 | 3296 | 0 |
+| `th` | `th.json` | ltr | 4174 | 657 | 0 | 0 | 657 | 3517 | 0 |
+| `tr` | `tr.json` | ltr | 4174 | 869 | 0 | 0 | 869 | 3305 | 0 |
+| `uk` | `uk.json` | ltr | 4174 | 855 | 0 | 0 | 855 | 3319 | 0 |
+| `uz` | `uz.json` | ltr | 4174 | 0 | 0 | 0 | 0 | 4174 | 0 |
+| `vi` | `vi.json` | ltr | 4174 | 4170 | 35 | 962 | 3163 | 4 | 10 |
+| `zh-Hans` | `zh_CN.json` | ltr | 4174 | 4170 | 29 | 722 | 3410 | 4 | 9 |
+| `es-419` | `es_419.json` ← `es.json` | ltr | 4174 | 0 | 0 | 0 | 0 | 4174 | 0 |
+| `fr-CA` | `fr_CA.json` ← `fr.json` | ltr | 4174 | 0 | 0 | 0 | 0 | 4174 | 0 |
+| `pt-BR` | `pt_BR.json` ← `pt.json` | ltr | 4174 | 4170 | 47 | 541 | 3573 | 4 | 9 |
+| `pt-PT` | `pt_PT.json` ← `pt.json` | ltr | 4174 | 0 | 0 | 0 | 0 | 4174 | 0 |
+| `zh-Hant` | `zh_TW.json` | ltr | 4174 | 4170 | 30 | 854 | 3277 | 4 | 9 |

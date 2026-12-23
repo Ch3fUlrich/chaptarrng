@@ -338,7 +338,7 @@ namespace Chaptarr.Api.V1.RootFolders
         {
             if (_mediaFileService == null)
             {
-                throw new InvalidOperationException("Media file service is unavailable; root folder paths cannot be changed safely");
+                throw new BadRequestException("Cannot edit root folder path");
             }
 
             var authors = (_authorService.GetAllAuthors(bypassCache: true) ?? new List<NzbDrone.Core.Books.Author>())
