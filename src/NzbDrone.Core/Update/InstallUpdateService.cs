@@ -79,7 +79,7 @@ namespace NzbDrone.Core.Update
             _logger = logger;
         }
 
-        private bool InstallUpdate(UpdatePackage updatePackage)
+        private bool InstallUpdate(UpdatePackage updatePackage, bool skipBackup = false)
         {
             EnsureAppDataSafety();
 
@@ -142,7 +142,14 @@ namespace NzbDrone.Core.Update
 
             EnsureValidBranch(updatePackage);
 
-            _backupService.Backup(BackupType.Update);
+            if (skipBackup)
+            {
+                _logger.Warn("Installing this manually requested update without a database backup, as explicitly requested");
+            }
+            else
+            {
+                _backupService.Backup(BackupType.Update);
+            }
 
             if (_configFileProvider.UpdateMechanism == UpdateMechanism.Script)
             {
@@ -266,54 +273,64 @@ namespace NzbDrone.Core.Update
             }
         }
 
-        private UpdatePackage GetUpdatePackage(CommandTrigger updateTrigger, bool installMajorUpdate)
+        private bool ExternallyManaged =>
+            _deploymentInfoProvider.IsExternalUpdateMechanism && _configFileProvider.UpdateMechanism != UpdateMechanism.Script;
+
+        private bool DockerManagesUpdates =>
+            _deploymentInfoProvider.PackageUpdateMechanism == UpdateMechanism.Docker && ExternallyManaged;
+
+        private bool CanInstallUpdate(UpdatePackage latestAvailable, CommandTrigger updateTrigger, bool installMajorUpdate)
         {
-            _logger.ProgressDebug("Checking for updates");
-
-            var latestAvailable = _checkUpdateService.AvailableUpdate();
-
-            if (latestAvailable == null)
-            {
-                _logger.ProgressDebug("No update available");
-                return null;
-            }
-
             if (latestAvailable.Version.Major > BuildInfo.Version.Major && !installMajorUpdate)
             {
-                _logger.ProgressInfo("Unable to install major update, please update update manually from System: Updates");
-                return null;
+                _logger.ProgressInfo("Unable to install major update, please update manually from System: Updates");
+                return false;
             }
 
             if (!_configFileProvider.UpdateAutomatically && updateTrigger != CommandTrigger.Manual)
             {
                 _logger.ProgressDebug("Auto-update not enabled, not installing available update.");
-                return null;
+                return false;
             }
 
-            if (_configFileProvider.UpdateMechanism == UpdateMechanism.BuiltIn && _deploymentInfoProvider.PackageUpdateMechanism == UpdateMechanism.Docker)
-            {
-                _logger.ProgressDebug("Built-In updater disabled inside a docker container. Please update the container image.");
-                return null;
-            }
-
-            // Safety net, ConfigureUpdateMechanism should take care of invalid settings
-            if (_configFileProvider.UpdateMechanism == UpdateMechanism.BuiltIn && _deploymentInfoProvider.IsExternalUpdateMechanism)
-            {
-                _logger.ProgressDebug("Built-In updater disabled, please use {0} to install", _deploymentInfoProvider.PackageUpdateMechanism);
-                return null;
-            }
-            else if (_configFileProvider.UpdateMechanism != UpdateMechanism.Script && _deploymentInfoProvider.IsExternalUpdateMechanism)
+            if (ExternallyManaged)
             {
                 _logger.ProgressDebug("Update available, please use {0} to install", _deploymentInfoProvider.PackageUpdateMechanism);
-                return null;
+                return false;
             }
 
-            return latestAvailable;
+            return true;
         }
 
         public void Execute(ApplicationUpdateCheckCommand message)
         {
-            if (GetUpdatePackage(message.Trigger, true) != null)
+            _logger.ProgressDebug("Checking for updates");
+
+            UpdatePackage latestAvailable;
+            try
+            {
+                latestAvailable = DockerManagesUpdates ? null : _checkUpdateService.AvailableUpdate();
+
+                if (latestAvailable == null)
+                {
+                    if (_checkUpdateService.HasNewerRelease())
+                    {
+                        _logger.ProgressInfo("New update is available");
+                    }
+                    else
+                    {
+                        _logger.ProgressDebug("No update available");
+                    }
+
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                throw new CommandFailedException("Unable to check for updates. See the logs for details.", ex);
+            }
+
+            if (CanInstallUpdate(latestAvailable, message.Trigger, true))
             {
                 _commandQueueManager.Push(new ApplicationUpdateCommand(), trigger: message.Trigger);
             }
@@ -321,13 +338,26 @@ namespace NzbDrone.Core.Update
 
         public void Execute(ApplicationUpdateCommand message)
         {
-            var latestAvailable = GetUpdatePackage(message.Trigger, message.InstallMajorUpdate);
+            if (DockerManagesUpdates)
+            {
+                _logger.ProgressDebug("Built-in updater disabled inside a Docker container. Please update the container image.");
+                return;
+            }
 
-            if (latestAvailable != null)
+            _logger.ProgressDebug("Checking for updates");
+
+            var latestAvailable = _checkUpdateService.AvailableUpdate();
+            if (latestAvailable == null)
+            {
+                _logger.ProgressDebug("No update available");
+                return;
+            }
+
+            if (CanInstallUpdate(latestAvailable, message.Trigger, message.InstallMajorUpdate))
             {
                 try
                 {
-                    InstallUpdate(latestAvailable);
+                    InstallUpdate(latestAvailable, message.SkipBackup && message.Trigger == CommandTrigger.Manual);
                     _logger.ProgressDebug("Restarting Chaptarr to apply updates");
                 }
                 catch (UpdateFolderNotWritableException ex)
@@ -353,7 +383,7 @@ namespace NzbDrone.Core.Update
             // Check if we have to do an application update on startup
             try
             {
-                var updateMarker = Path.Combine(_appFolderInfo.AppDataFolder, "update_required");
+                var updateMarker = _appFolderInfo.GetUpdateRequiredFile();
                 if (!_diskProvider.FileExists(updateMarker))
                 {
                     return;

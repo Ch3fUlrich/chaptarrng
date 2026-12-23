@@ -53,6 +53,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         /// falling back to general-purpose matching.
         /// </summary>
         public List<int> TargetBookIds { get; set; }
+        public bool AlternativeCopies { get; set; }
+        public Dictionary<int, int> TargetEditionIds { get; set; }
 
         /// <summary>
         /// Optional hard local retrieval boundary. Every identifier and FTS candidate must belong
@@ -163,6 +165,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
     {
         public FileMatch[] MatchedFiles { get; set; } = new FileMatch[0];
         public UnmatchedFile[] UnmatchedFiles { get; set; } = new UnmatchedFile[0];
+        internal bool HasContradictoryEmbeddedEvidence { get; set; }
 
         // Convenience properties
         public FileMatch[] Matched => MatchedFiles;
@@ -194,6 +197,10 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         public int EditionId { get; set; }
         public string MatchedVia { get; set; }
         public MatchProvenance Provenance { get; set; }
+        internal bool IsStandaloneRecording { get; set; }
+        internal int? EditionDurationSeconds { get; set; }
+        internal Books.Edition AlternativeCopyEdition { get; set; }
+        internal Dictionary<int, int> AlternativeCopyIncompatibleEditionIds { get; set; }
 
         // Untruncated decision-time identity proof. This is intentionally internal:
         // persisted/display provenance must never become matching authority.

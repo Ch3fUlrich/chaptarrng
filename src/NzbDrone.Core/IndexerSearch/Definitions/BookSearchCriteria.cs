@@ -1,8 +1,8 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using NzbDrone.Core.Books;
+using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.Parser;
 
 namespace NzbDrone.Core.IndexerSearch.Definitions
@@ -22,6 +22,20 @@ namespace NzbDrone.Core.IndexerSearch.Definitions
         // that expect a clean title (e.g., Newznab's t=book&author=...&title=...).
         /// <summary>Main-title search query: the book title with any author prefix and parenthetical series removed, reduced to a compact query.</summary>
         public string BookQuery => GetQueryTitle(GetMainSearchTitle(BookTitle, Author?.Name));
+
+        public string NarratorQuery
+        {
+            get
+            {
+                if (Books?.Count != 1 || Books[0]?.MediaType != BookMediaType.Audiobook)
+                {
+                    return string.Empty;
+                }
+
+                var target = PreferredNarratorMatcher.BuildTarget(Books[0]);
+                return target == null ? string.Empty : GetQueryTitle(string.Join(" ", target.Names));
+            }
+        }
 
         /// <summary>Series name from the first book in the search, or null when no book has a series.</summary>
         public string SeriesName => Books?.FirstOrDefault()?.SeriesName;
