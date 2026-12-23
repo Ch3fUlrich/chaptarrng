@@ -10,6 +10,36 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
     [TestFixture]
     public class BookImportUnitGroupingFixture
     {
+        [TestCase("The Novel")]
+        [TestCase("Read")]
+        [TestCase("Performed")]
+        [TestCase("From")]
+        [TestCase("Unabridged")]
+        [TestCase("Complete")]
+        public void literal_title_words_must_remain_grouping_identity(string title)
+        {
+            var key = BookImportUnitGroupingService.BuildIdentityKey(new Dictionary<string, List<string>> { ["TITLE"] = new() { title } });
+            TestContext.WriteLine($"group title={title} identity={key ?? "<null>"}");
+            Assert.That(key, Is.Not.Null);
+        }
+
+        [TestCase("Chapter 1")]
+        [TestCase("Track 01")]
+        [TestCase("Disc 2")]
+        [TestCase("CD 2")]
+        public void numbered_packaging_must_not_split_a_book_unit(string syntax)
+        {
+            Assert.That(BookImportUnitGroupingService.BuildIdentityKey(new Dictionary<string, List<string>> { ["TITLE"] = new() { syntax } }), Is.Null);
+        }
+
+        [TestCase("Astorias𠀀Smut", "astorias𠀀smut")]
+        [TestCase("Astorias𠀁Smut", "astorias𠀁smut")]
+        [TestCase("𠀀 🌶️ high-opp 1.5", "𠀀|high-opp|1.5")]
+        public void fts_tokens_should_preserve_supplementary_letters_and_connector_rules(string title, string expected)
+        {
+            Assert.That(string.Join("|", BookImportUnitGroupingService.TokenizeText(title)), Is.EqualTo(expected));
+        }
+
         [Test]
         public void standalone_ebooks_in_one_folder_should_each_be_their_own_unit()
         {
@@ -53,16 +83,18 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
             Assert.That(units[0].RootPath, Is.EqualTo(folder));
         }
 
-        [Test]
-        public void repeated_author_name_alone_should_not_merge_direct_author_files()
+        [TestCase("ARTIST", "Author")]
+        [TestCase("iD3v2:CHAP", "[Unknown Frame]")]
+        [TestCase("ID3v2:BIN:PRIV", "[Binary Data]")]
+        public void shared_author_or_placeholder_should_not_merge_direct_author_files(string field, string value)
         {
             var files = new[]
             {
                 CreateFile(1, @"C:\library\Author\First Book.mp3".AsOsAgnostic(), "audiobook",
-                    ("ARTIST", "Author"),
+                    (field, value),
                     ("TITLE", "First Book")),
                 CreateFile(2, @"C:\library\Author\Second Book.mp3".AsOsAgnostic(), "audiobook",
-                    ("ARTIST", "Author"),
+                    (field, value),
                     ("TITLE", "Second Book"))
             };
 

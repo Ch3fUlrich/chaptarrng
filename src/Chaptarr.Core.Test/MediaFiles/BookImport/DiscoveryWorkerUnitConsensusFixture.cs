@@ -77,6 +77,7 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
         private sealed class RecordingV5MatchingService : IV5MatchingService
         {
             public List<Dictionary<string, List<string>>> Calls { get; } = new();
+            public List<string> FilePaths { get; } = new();
             public Func<string, IDictionary<string, List<string>>, string, string, List<V5MatchedAuthor>> OnSearch { get; set; }
 
 
@@ -87,6 +88,7 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
             public List<V5MatchedAuthor> SearchV5Matching(string query, IDictionary<string, List<string>> tags, string mediaType, string filePath)
             {
                 Calls.Add(CloneTags(tags));
+                FilePaths.Add(filePath);
                 return OnSearch?.Invoke(query, tags, mediaType, filePath) ?? new List<V5MatchedAuthor>();
             }
         }
@@ -154,8 +156,10 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
             });
         }
 
-        [Test]
-        public async Task known_author_missing_media_catalog_should_backfill_by_stored_provider_id_without_v5_rediscovery()
+        [TestCase("Frank Herbert", true, true)]
+        [TestCase("Other Writer", false, false)]
+        [TestCase("Other Writer", true, false)]
+        public async Task backfill_by_provider_id_requires_the_local_authors_own_credit(string credit, bool usePathFallback, bool backfill)
         {
             var worker = (DiscoveryWorker)FormatterServices.GetUninitializedObject(typeof(DiscoveryWorker));
             var method = typeof(DiscoveryWorker).GetMethod("TryResolveAuthorUnitCandidateAsync", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -166,6 +170,7 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
                 Id = 10,
                 Name = "Frank Herbert",
                 NameLastFirst = "Herbert, Frank",
+                Pseudonyms = new List<string> { "Other Writer" },
                 HardcoverAuthorId = "hc:author-10"
             };
             var matching = new RecordingFileMatchingService
@@ -230,7 +235,7 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
             var tags = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
             {
                 ["TITLE"] = new List<string> { "Dune Messiah" },
-                ["ODD_FIELD"] = new List<string> { "Frank Herbert" },
+                ["ODD_FIELD"] = new List<string> { credit },
                 ["COMMENT"] = new List<string> { "For readers of Stephen King" }
             };
             var task = (Task<bool>)method.Invoke(worker, new object[]
@@ -243,14 +248,26 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
                 "/library/Frank Herbert",
                 null,
                 "/library",
-                true,
+                usePathFallback,
                 false,
                 true
             });
 
-            Assert.That(await task, Is.True);
-            Assert.That(v5.Calls, Is.Empty, "known author identity must use its stored provider ID");
-            Assert.That(addCalled, Is.True);
+            Assert.That(await task, Is.EqualTo(backfill));
+            Assert.That(addCalled, Is.EqualTo(backfill));
+            if (backfill)
+            {
+                Assert.That(v5.Calls, Is.Empty);
+                return;
+            }
+
+            Assert.That(v5.Calls, Has.Count.EqualTo(usePathFallback ? 2 : 1));
+            Assert.That(v5.Calls[0].ContainsKey("AUTHOR"), Is.False);
+            Assert.That(v5.Calls.All(call => call["ODD_FIELD"].SequenceEqual(new[] { credit })), Is.True);
+            if (usePathFallback)
+            {
+                Assert.That(v5.Calls[1]["AUTHOR"], Is.EquivalentTo(new[] { author.Name }));
+            }
         }
 
         [Test]
@@ -398,22 +415,70 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
             Assert.That(firstEbook, Is.Not.EqualTo(secondEbook));
         }
 
-        [TestCase(false, true)]
-        [TestCase(true, false)]
-        public async Task local_discovery_should_require_the_same_exact_identity_field_and_value_across_the_unit(
-            bool changeSecondField,
-            bool expected)
+        [Test]
+        public async Task discovery_should_send_shared_text_instead_of_one_chapters_decoration()
         {
             var worker = (DiscoveryWorker)FormatterServices.GetUninitializedObject(typeof(DiscoveryWorker));
-            var method = typeof(DiscoveryWorker).GetMethod("MatchesExistingLibraryAsync", BindingFlags.Instance | BindingFlags.NonPublic);
+            var v5 = new RecordingV5MatchingService();
+            SetField(worker, "_fileMatchingService", new RecordingFileMatchingService
+            {
+                Result = new FileMatchResult { HasContradictoryEmbeddedEvidence = true }
+            });
+            SetField(worker, "_v5MatchingService", v5);
+            SetField(worker, "_logger", LogManager.GetCurrentClassLogger());
+            var files = Enumerable.Range(1, 8).Select(index => new DiscoveredFileWithMetadata
+            {
+                Path = $"/incoming/Dune Messiah/{index:00}.mp3",
+                AllTags = new() { ["FIELD1"] = new() { index % 2 == 0 ? $"Arrival {index} — Dune Messiah" : $"Dune Messiah — Departure {index}" },
+                    ["CREATOR"] = new() { "Frank Herbert" } }
+            }).ToArray();
+            var method = typeof(DiscoveryWorker).GetMethod("TryResolveAuthorUnitCandidateAsync", BindingFlags.Instance | BindingFlags.NonPublic);
+            await (Task<bool>)method.Invoke(worker, new object[]
+            {
+                QueueItem(1, files[0].Path, "{}"), files[0].AllTags, files, BookMediaType.Audiobook,
+                null, "/incoming", null, "/incoming", true, true, false
+            });
+            Assert.That(v5.Calls, Has.Count.EqualTo(1));
+            Assert.That(v5.FilePaths.Single(), Is.Null);
+            Assert.That(v5.Calls.Single()["FIELD1"], Is.EqualTo(new[] { "Dune Messiah" }));
+            Assert.That(files[0].AllTags["FIELD1"], Is.EqualTo(new[] { "Dune Messiah — Departure 1" }));
+        }
+
+        [TestCase(false, false, true)]
+        [TestCase(true, false, false)]
+        [TestCase(false, true, false)]
+        public void discovery_should_prove_full_title_in_the_same_field_despite_decoration(bool differentField, bool partialTitle, bool expected)
+        {
+            var worker = (DiscoveryWorker)FormatterServices.GetUninitializedObject(typeof(DiscoveryWorker));
+            SetField(worker, "_containmentValidator", new ContainmentValidator(new TagNormalizer(), LogManager.GetCurrentClassLogger()));
+            var files = new[]
+            {
+                new DiscoveredFileWithMetadata { AllTags = new() { ["FIELD1"] = new() { "Arrival — Dune Messiah" }, ["CREATOR"] = new() { "Frank Herbert" } } },
+                new DiscoveredFileWithMetadata { AllTags = new() { [differentField ? "OTHER" : "FIELD1"] = new() { partialTitle ? "Dune — Departure" : "Dune Messiah — Departure" }, ["CREATOR"] = new() { "Frank Herbert" } } }
+            };
+            var method = typeof(DiscoveryWorker).GetMethod("HasHomogeneousDiscoveryIdentity", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(method.Invoke(worker, new object[] { new V5MatchedAuthor { name = "Frank Herbert", edition_title = "Dune Messiah" }, files, null, false }), Is.EqualTo(expected));
+        }
+
+        [TestCase(false, true, false)]
+        [TestCase(true, false, false)]
+        [TestCase(false, true, true)]
+        [TestCase(true, false, true)]
+        public async Task local_discovery_should_require_the_same_proven_identity_fields_across_the_unit(
+            bool changeSecondField,
+            bool expected,
+            bool decoration)
+        {
+            var worker = (DiscoveryWorker)FormatterServices.GetUninitializedObject(typeof(DiscoveryWorker));
+            var method = typeof(DiscoveryWorker).GetMethod("MatchExistingLibraryAsync", BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.That(method, Is.Not.Null);
 
-            MatchIdentityProof Proof(string field)
+            MatchIdentityProof Proof(string field, string observed)
             {
                 return new MatchIdentityProof(new[]
                 {
-                    new MatchIdentityProofValue(MatchIdentityRole.Author, "embedded_tag", field, "Test Author - Alpha", "Test Author", "book", "author"),
-                    new MatchIdentityProofValue(MatchIdentityRole.Title, "embedded_tag", field, "Test Author - Alpha", "Alpha", "book", "title")
+                    new MatchIdentityProofValue(MatchIdentityRole.Author, "embedded_tag", field, observed, "Test Author", "book", "author"),
+                    new MatchIdentityProofValue(MatchIdentityRole.Title, "embedded_tag", field, observed, "Alpha", "book", "title")
                 });
             }
 
@@ -425,8 +490,8 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
                 {
                     MatchedFiles = new[]
                     {
-                        new FileMatch { File = new DiscoveredFileWithMetadata { Path = firstPath }, AuthorId = 1, BookId = 2, EditionId = 3, IdentityProof = Proof("BOOKIDENTITY") },
-                        new FileMatch { File = new DiscoveredFileWithMetadata { Path = secondPath }, AuthorId = 1, BookId = 2, EditionId = 3, IdentityProof = Proof(changeSecondField ? "OTHERIDENTITY" : "BOOKIDENTITY") }
+                        new FileMatch { File = new DiscoveredFileWithMetadata { Path = firstPath }, AuthorId = 1, BookId = 2, EditionId = 3, IdentityProof = Proof("BOOKIDENTITY", "Test Author - Alpha") },
+                        new FileMatch { File = new DiscoveredFileWithMetadata { Path = secondPath }, AuthorId = 1, BookId = 2, EditionId = 3, IdentityProof = Proof(changeSecondField ? "OTHERIDENTITY" : "BOOKIDENTITY", decoration ? "Arrival - Test Author - Alpha - Departure" : "Test Author - Alpha") }
                     }
                 }
             };
@@ -436,16 +501,16 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
             var files = new List<DiscoveredFileWithMetadata>
             {
                 new DiscoveredFileWithMetadata { Path = firstPath, AllTags = new Dictionary<string, List<string>> { ["BOOKIDENTITY"] = new() { "Test Author - Alpha" } } },
-                new DiscoveredFileWithMetadata { Path = secondPath, AllTags = new Dictionary<string, List<string>> { [changeSecondField ? "OTHERIDENTITY" : "BOOKIDENTITY"] = new() { "Test Author - Alpha" } } }
+                new DiscoveredFileWithMetadata { Path = secondPath, AllTags = new Dictionary<string, List<string>> { [changeSecondField ? "OTHERIDENTITY" : "BOOKIDENTITY"] = new() { decoration ? "Arrival - Test Author - Alpha - Departure" : "Test Author - Alpha" } } }
             };
-            var task = (Task<bool>)method.Invoke(worker, new object[]
+            var task = (Task<(bool Matched, bool ContradictoryEmbeddedEvidence)>)method.Invoke(worker, new object[]
             {
                 QueueItem(1, firstPath, "{}"),
                 files[0].AllTags,
                 files
             });
 
-            Assert.That(await task, Is.EqualTo(expected));
+            Assert.That((await task).Matched, Is.EqualTo(expected));
         }
 
         [Test]
@@ -529,6 +594,15 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
                 Assert.That(readPaths, Does.Not.Contain(otherExtension));
                 Assert.That(persisted, Is.EquivalentTo(new[] { 1, 2 }));
             });
+
+            const string legacy = "{\"iD3v2:CHAP\":[\"[Unknown Frame]\"],\"CUSTOM\":[\"Alpha\"]}";
+            foreach (var item in staged) item.TagsJson = legacy;
+            readPaths.Clear();
+            unit = method.Invoke(worker, new object[] { staged[0], staged, new RootFolder { Path = "/library" } });
+            var candidate = (Dictionary<string, List<string>>)unit.GetType().GetProperty("CandidateTags").GetValue(unit);
+            Assert.That(candidate.Keys, Is.EquivalentTo(new[] { "CUSTOM" }));
+            Assert.That(readPaths, Is.Empty);
+            Assert.That(staged.Select(item => item.TagsJson), Is.All.EqualTo(legacy));
         }
 
         [Test]

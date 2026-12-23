@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Reflection;
@@ -8,7 +9,9 @@ using NzbDrone.Common.Cache;
 using NzbDrone.Common.Http;
 using NzbDrone.Core.Books;
 using NzbDrone.Core.Configuration;
+using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.Exceptions;
+using NzbDrone.Core.Http;
 using NzbDrone.Core.MetadataSource;
 using NzbDrone.Core.MetadataSource.BookInfo;
 
@@ -29,6 +32,7 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
             public HttpResponse Get(HttpRequest request) => _handler(request);
             public HttpResponse Execute(HttpRequest request) => throw new NotImplementedException();
             public void DownloadFile(string url, string fileName, string userAgent = null) => throw new NotImplementedException();
+            public void DownloadFile(HttpRequest request, string fileName) => throw new System.NotImplementedException();
             public HttpResponse<T> Get<T>(HttpRequest request) where T : new() => throw new NotImplementedException();
             public HttpResponse Head(HttpRequest request) => throw new NotImplementedException();
             public HttpResponse Post(HttpRequest request) => throw new NotImplementedException();
@@ -60,7 +64,7 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
         private static IMetadataServerHealthGate CreateHealthGate(IConfigService configService)
         {
             var logger = LogManager.GetCurrentClassLogger();
-            return new MetadataServerHealthGate(configService, new MetadataServerHealthService(logger), logger);
+            return new MetadataServerHealthGate(configService, new HttpServiceHealth(logger), logger);
         }
 
         [Test]
@@ -80,6 +84,7 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
         {
           ""id"": ""ed1"",
           ""readingFormatId"": 2,
+          ""narratorNames"": [ ""Anna Mueller"", ""Ben Reader"" ],
           ""format"": ""audiobook"",
           ""title"": ""Test Audio"",
           ""languageCode"": ""en"",
@@ -100,12 +105,15 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
   ""series"": []
 }";
 
+            var requests = 0;
             var httpClient = new StubHttpClient(req =>
-                new HttpResponse(req, new HttpHeader { ContentType = "application/json" }, payload, HttpStatusCode.OK));
+            {
+                requests++;
+                return new HttpResponse(req, new HttpHeader { ContentType = "application/json" }, payload, HttpStatusCode.OK);
+            });
             var configService = DispatchProxy.Create<IConfigService, ConfigServiceProxy>();
 
             var proxy = new BookInfoProxy(httpClient,
-                cachedHttpClient: null,
                 goodreadsSearchProxy: null,
                 hardcoverSearchClient: null,
                 audibleCatalogProxy: null,
@@ -118,7 +126,7 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
                 cacheManager: new CacheManager(),
                 metadataServerHealthGate: CreateHealthGate(configService));
 
-            var author = proxy.GetAuthorInfo("hc:123", useCache: false);
+            var author = proxy.GetAuthorInfo("hc:123");
             var edition = author.Books
                 .SelectMany(b => b.Editions)
                 .First(e => e.Title == "Test Audio" && e.ChapterCount == 2);
@@ -130,6 +138,26 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
             Assert.That(edition.Chapters[1].StartOffsetMs, Is.EqualTo(1000));
             Assert.That(edition.ReviewCount, Is.EqualTo(42));
             Assert.That(edition.Ratings.Votes, Is.EqualTo(321));
+
+            var book = author.Books.First(candidate => candidate.Editions.Contains(edition));
+            edition.ManualAdd = true;
+            var target = PreferredNarratorMatcher.BuildTarget(book, edition);
+            var input = new CustomFormatInput
+            {
+                MediaType = BookMediaType.Audiobook,
+                Narrator = "Anna Mueller; Ben Reader"
+            };
+            PreferredNarratorMatcher.ApplyTarget(input, target);
+            Assert.Multiple(() =>
+            {
+                Assert.That(edition.Narrator, Is.EqualTo("Anna Mueller"));
+                Assert.That(edition.NarratorNames, Is.EqualTo(new[] { "Anna Mueller", "Ben Reader" }));
+                Assert.That(ReleaseNarratorEvidenceExtractor.TryGetCompleteCast(edition, out var cast), Is.True);
+                Assert.That(cast, Is.EqualTo(edition.NarratorNames));
+                Assert.That(target.HasUnresolvedNames, Is.False);
+                Assert.That(PreferredNarratorMatcher.Evaluate(input).Complete, Is.True);
+                Assert.That(requests, Is.EqualTo(1));
+            });
         }
 
         [Test]
@@ -192,7 +220,6 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
             var requestBuilder = new MetadataRequestBuilder(configService);
 
             var proxy = new BookInfoProxy(httpClient,
-                cachedHttpClient: null,
                 goodreadsSearchProxy: null,
                 hardcoverSearchClient: null,
                 audibleCatalogProxy: null,
@@ -256,7 +283,6 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
             var requestBuilder = new MetadataRequestBuilder(configService);
 
             var proxy = new BookInfoProxy(httpClient,
-                cachedHttpClient: null,
                 goodreadsSearchProxy: null,
                 hardcoverSearchClient: null,
                 audibleCatalogProxy: null,
@@ -313,7 +339,6 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
                 new HttpResponse(req, new HttpHeader { ContentType = "application/json" }, payload, HttpStatusCode.OK));
             var configService = DispatchProxy.Create<IConfigService, ConfigServiceProxy>();
             var proxy = new BookInfoProxy(httpClient,
-                cachedHttpClient: null,
                 goodreadsSearchProxy: null,
                 hardcoverSearchClient: null,
                 audibleCatalogProxy: null,
@@ -332,7 +357,7 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
         }
 
         [Test]
-        public void work_lookup_should_reject_an_edition_without_server_identity()
+        public void work_lookup_should_reject_an_edition_without_server_identity_as_invalid_metadata()
         {
             const string payload = @"{
   ""work"": {
@@ -355,7 +380,6 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
                 new HttpResponse(req, new HttpHeader { ContentType = "application/json" }, payload, HttpStatusCode.OK));
             var configService = DispatchProxy.Create<IConfigService, ConfigServiceProxy>();
             var proxy = new BookInfoProxy(httpClient,
-                cachedHttpClient: null,
                 goodreadsSearchProxy: null,
                 hardcoverSearchClient: null,
                 audibleCatalogProxy: null,
@@ -368,8 +392,10 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
                 cacheManager: new CacheManager(),
                 metadataServerHealthGate: CreateHealthGate(configService));
 
-            Assert.Throws<BookNotFoundException>(() =>
+            var error = Assert.Throws<BookInfoException>(() =>
                 proxy.GetWorkInfo("hc:383404", BookMediaType.Audiobook));
+            Assert.That(error.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+            Assert.That(error.Message, Does.Contain("Invalid V5 work response"));
         }
 
         [Test]
@@ -456,7 +482,6 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
             {
                 return new BookInfoProxy(
                     new StubHttpClient(req => new HttpResponse(req, new HttpHeader { ContentType = "application/json" }, payload, HttpStatusCode.OK)),
-                    cachedHttpClient: null,
                     goodreadsSearchProxy: null,
                     hardcoverSearchClient: null,
                     audibleCatalogProxy: null,
@@ -471,7 +496,7 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
             }
 
             var authorBook = CreateProxy(authorPayload)
-                .GetAuthorInfo("hc:63836", useCache: false)
+                .GetAuthorInfo("hc:63836")
                 .Books
                 .Single(book => book.MediaType == BookMediaType.Audiobook);
             var refreshedBook = CreateProxy(workPayload)
@@ -502,7 +527,6 @@ namespace Chaptarr.Core.Test.MetadataSource.BookInfo
             var configService = DispatchProxy.Create<IConfigService, ConfigServiceProxy>();
 
             var proxy = new BookInfoProxy(new StubHttpClient(_ => throw new NotImplementedException()),
-                cachedHttpClient: null,
                 goodreadsSearchProxy: null,
                 hardcoverSearchClient: null,
                 audibleCatalogProxy: null,

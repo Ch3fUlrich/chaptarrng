@@ -10,9 +10,6 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using LazyCache;
-using LazyCache.Providers;
-using Microsoft.Extensions.Caching.Memory;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NLog;
@@ -21,7 +18,9 @@ using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Http;
 using NzbDrone.Common.Serializer;
 using NzbDrone.Core.Books;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Books.Calibre;
+using NzbDrone.Core.Books.Extensions;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Exceptions;
@@ -33,7 +32,6 @@ using NzbDrone.Core.MetadataSource.Audible.Resources;
 using NzbDrone.Core.MetadataSource.Hardcover;
 using NzbDrone.Core.MetadataSource.Goodreads;
 using NzbDrone.Core.Parser;
-using NzbDrone.Core.Validation;
 // using JsonSerializer = System.Text.Json.JsonSerializer; // Removed - using Newtonsoft.Json instead
 
 namespace NzbDrone.Core.MetadataSource.BookInfo
@@ -53,7 +51,6 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
         private static readonly TimeSpan HardcoverSearchCacheDuration = TimeSpan.FromMinutes(5);
 
         private readonly IHttpClient _httpClient;
-        private readonly ICachedHttpResponseService _cachedHttpClient;
         private readonly IGoodreadsSearchProxy _goodreadsSearchProxy;
         private readonly IHardcoverSearchClient _hardcoverSearchClient;
         private readonly IAudibleCatalogProxy _audibleCatalogProxy;
@@ -64,13 +61,9 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
         private readonly Logger _logger;
         private readonly IMetadataRequestBuilder _requestBuilder;
         private readonly IMetadataServerHealthGate _metadataServerHealthGate;
-        private readonly ICached<HashSet<string>> _cache;
         private readonly ICached<List<object>> _hardcoverSearchCache;
-        private readonly CachingService _authorCache;
-        // private readonly IGoodreadsAutocompleteFallback _autocompleteFallback; // Removed - not used
 
         public BookInfoProxy(IHttpClient httpClient,
-                             ICachedHttpResponseService cachedHttpClient,
                              IGoodreadsSearchProxy goodreadsSearchProxy,
                              IHardcoverSearchClient hardcoverSearchClient,
                              IAudibleCatalogProxy audibleCatalogProxy,
@@ -84,7 +77,6 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                              IMetadataServerHealthGate metadataServerHealthGate)
         {
             _httpClient = httpClient;
-            _cachedHttpClient = cachedHttpClient;
             _goodreadsSearchProxy = goodreadsSearchProxy;
             _hardcoverSearchClient = hardcoverSearchClient;
             _audibleCatalogProxy = audibleCatalogProxy;
@@ -93,16 +85,9 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             _editionService = editionService;
             _configService = configService;
             _requestBuilder = requestBuilder;
-            _cache = cacheManager.GetCache<HashSet<string>>(GetType());
             _hardcoverSearchCache = cacheManager.GetCache<List<object>>(GetType(), "hardcoverSearch");
             _logger = logger;
             _metadataServerHealthGate = metadataServerHealthGate ?? throw new ArgumentNullException(nameof(metadataServerHealthGate));
-
-            _authorCache = new CachingService(new MemoryCacheProvider(new MemoryCache(new MemoryCacheOptions { SizeLimit = 150 })));
-            _authorCache.DefaultCachePolicy = new CacheDefaults
-            {
-                DefaultCacheDurationSeconds = 60
-            };
         }
 
         public V5.V5AuthorChangesResponse GetBulkAuthorChanges(List<V5.V5AuthorETag> authorsWithETags)
@@ -159,78 +144,12 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             }
         }
 
-        public Author GetAuthorInfo(string foreignAuthorId, bool useCache = true)
+        public Author GetAuthorInfo(string authorId)
         {
-            _logger.Debug("Getting Author details for ID: {0}", foreignAuthorId);
+            authorId = NormalizeProviderId(authorId);
 
-            if (LooksLikeV5WorkKey(foreignAuthorId))
-            {
-                throw new InvalidProviderIdException(foreignAuthorId, $"Invalid author id '{foreignAuthorId}' (looks like a legacy V5 work key).");
-            }
-
-            // Check if this is a V5 ID with provider prefix (hc:123, gr:456, etc.)
-            if (foreignAuthorId.Contains(":"))
-            {
-                _logger.Debug("Detected provider-prefixed V5 ID: {0}", foreignAuthorId);
-                return GetAuthorInfoFromV5(foreignAuthorId, useCache, importAllWorks: false);
-            }
-
-            // A bare number carries no provider. Every provider numbers its authors from the same
-            // small integers, so guessing one (this used to assume Hardcover) resolves to an
-            // unrelated author or to nothing at all. Callers know which catalog they searched;
-            // they supply the prefix.
-            if (foreignAuthorId.All(char.IsDigit))
-            {
-                throw new InvalidProviderIdException(foreignAuthorId,
-                    $"Author id '{foreignAuthorId}' has no provider prefix. Expected one of {ProviderIdValidator.ValidPrefixesDisplay} (for example gr:{foreignAuthorId}).");
-            }
-
-            // Legacy Goodreads ID - still use old method for backward compatibility
-            _logger.Debug("Using legacy Goodreads fetch for ID: {0}", foreignAuthorId);
             try
             {
-                if (useCache)
-                {
-                    return PollAuthor(foreignAuthorId);
-                }
-
-                return PollAuthorUncached(foreignAuthorId);
-            }
-            catch (BookInfoException e)
-            {
-                _logger.Warn(e, "Unexpected error getting author info");
-                throw new AuthorNotFoundException(foreignAuthorId);
-            }
-        }
-
-        public async Task<Author> GetAuthorInfoAsync(string foreignAuthorId, bool useCache = true)
-        {
-            _logger.Debug("Getting Author details (async) for ID: {0}", foreignAuthorId);
-
-            if (foreignAuthorId.Contains(":"))
-            {
-                _logger.Debug("Detected provider-prefixed V5 ID: {0}", foreignAuthorId);
-                return await GetAuthorInfoFromV5Async(foreignAuthorId, useCache, importAllWorks: false);
-            }
-
-            // Same contract as the sync path: a bare number has no provider meaning, so it is
-            // rejected rather than guessed at.
-            if (foreignAuthorId.All(char.IsDigit))
-            {
-                throw new InvalidProviderIdException(foreignAuthorId,
-                    $"Author id '{foreignAuthorId}' has no provider prefix. Expected one of {ProviderIdValidator.ValidPrefixesDisplay} (for example gr:{foreignAuthorId}).");
-            }
-
-            // Legacy Goodreads path - keep sync semantics (rare in Chaptarr/V5 flows)
-            return GetAuthorInfo(foreignAuthorId, useCache);
-        }
-
-        private Author GetAuthorInfoFromV5(string authorId, bool useCache = true, bool importAllWorks = true)
-        {
-            try
-            {
-                _logger.Debug("GetAuthorInfoFromV5 called with ID: {0}, importAllWorks: {1}", authorId, importAllWorks);
-
                 var v5Response = FetchAuthorInfoFromV5Paged(authorId);
                 return ConvertV5AuthorToDomain(v5Response, authorId);
             }
@@ -254,12 +173,12 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             }
         }
 
-        private async Task<Author> GetAuthorInfoFromV5Async(string authorId, bool useCache = true, bool importAllWorks = true)
+        public async Task<Author> GetAuthorInfoAsync(string authorId)
         {
+            authorId = NormalizeProviderId(authorId);
+
             try
             {
-                _logger.Debug("GetAuthorInfoFromV5Async called with ID: {0}, importAllWorks: {1}", authorId, importAllWorks);
-
                 var v5Response = await FetchAuthorInfoFromV5PagedAsync(authorId);
                 return ConvertV5AuthorToDomain(v5Response, authorId);
             }
@@ -319,11 +238,10 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
 
                 if (httpResponse.HasHttpError)
                 {
-                    _logger.Error("V5 author API error for author {0} (page {1}): Status {2}, Content: {3}",
+                    _logger.Error("V5 author API error for author {0} (page {1}): Status {2}",
                         authorId,
                         page,
-                        httpResponse.StatusCode,
-                        httpResponse.Content?.Substring(0, Math.Min(500, httpResponse.Content?.Length ?? 0)));
+                        httpResponse.StatusCode);
                     var typedTerminal = ParseTypedAuthorTerminal(httpResponse, authorId);
                     if (typedTerminal != null)
                     {
@@ -443,11 +361,10 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
 
                 if (httpResponse.HasHttpError)
                 {
-                    _logger.Error("V5 author API error for author {0} (page {1}): Status {2}, Content: {3}",
+                    _logger.Error("V5 author API error for author {0} (page {1}): Status {2}",
                         authorId,
                         page,
-                        httpResponse.StatusCode,
-                        httpResponse.Content?.Substring(0, Math.Min(500, httpResponse.Content?.Length ?? 0)));
+                        httpResponse.StatusCode);
                     var typedTerminal = ParseTypedAuthorTerminal(httpResponse, authorId);
                     if (typedTerminal != null)
                     {
@@ -536,6 +453,7 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             _logger.Debug("RefreshAuthorInfo called for author {0}, ETag: {1}, ForceRefresh: {2}, ExpectedPublishedETag: {3}, BypassETag: {4}",
                 authorId, etag ?? "none", forceRefresh, expectedPublishedETag ?? "none", bypassEtag);
 
+            HttpStatusCode? responseStatus = null;
             try
             {
                 var metadataServerUrl = _configService.MetadataServerUrl;
@@ -571,6 +489,7 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                 var httpRequest = httpRequestBuilder.Build();
                 var httpResponse = ExecuteV5Request(httpRequest, _httpClient.Get, $"author refresh {authorId}");
 
+                responseStatus = httpResponse.StatusCode;
                 _logger.Debug("Refresh API response status: {0}", httpResponse.StatusCode);
 
                 // Handle 304 Not Modified - no changes since last ETag
@@ -591,7 +510,11 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                     {
                         _logger.Warn("Author {0} refresh declared {1}; preserving the existing local snapshot. {2}",
                             authorId, typedTerminal.Code, typedTerminal.Message);
-                        return RefreshResult.NoChanges(etag);
+                        var refused = RefreshResult.NoChanges(etag);
+                        refused.Terminal = typedTerminal;
+                        refused.Message = typedTerminal.Message;
+                        refused.HttpStatus = httpResponse.StatusCode;
+                        return refused;
                     }
 
                     if (httpResponse.StatusCode == HttpStatusCode.NotFound)
@@ -616,8 +539,7 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                 if (httpResponse.HasHttpError)
                 {
                     var errorMsg = $"Refresh API error for author {authorId}: {httpResponse.StatusCode}";
-                    _logger.Error(errorMsg + ", Content: {0}", 
-                        httpResponse.Content?.Substring(0, Math.Min(500, httpResponse.Content?.Length ?? 0)));
+                    _logger.Error(errorMsg);
                     return RefreshResult.Error(errorMsg, httpResponse.StatusCode);
                 }
 
@@ -627,7 +549,7 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                 if (v5Response?.Author == null)
                 {
                     _logger.Error("Refresh API returned empty author data for {0}", authorId);
-                    return RefreshResult.Error("Empty author data received");
+                    return RefreshResult.Error("Empty author data received", responseStatus);
                 }
 
                 // Extract new ETag from response headers
@@ -643,7 +565,7 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             catch (Exception ex)
             {
                 _logger.Error(ex, "Error refreshing author info for {0}", authorId);
-                return RefreshResult.Error($"Refresh failed: {ex.Message}");
+                return RefreshResult.Error($"Refresh failed: {ex.Message}", (ex as HttpException)?.Response?.StatusCode ?? responseStatus);
             }
         }
 
@@ -733,7 +655,7 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             {
                 throw new BookInfoException("Metadata server is temporarily unavailable for {0}; retrying in {1}",
                     operation,
-                    MetadataServerHealthGate.FormatRetryAfter(retryAfter));
+                    HttpServiceHealth.FormatRetryAfter(retryAfter));
             }
 
             try
@@ -756,7 +678,7 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             {
                 throw new BookInfoException("Metadata server is temporarily unavailable for {0}; retrying in {1}",
                     operation,
-                    MetadataServerHealthGate.FormatRetryAfter(retryAfter));
+                    HttpServiceHealth.FormatRetryAfter(retryAfter));
             }
 
             try
@@ -778,7 +700,7 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             {
                 throw new BookInfoException("Metadata server is temporarily unavailable for {0}; retrying in {1}",
                     operation,
-                    MetadataServerHealthGate.FormatRetryAfter(retryAfter));
+                    HttpServiceHealth.FormatRetryAfter(retryAfter));
             }
 
             try
@@ -881,22 +803,6 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                 foreach (var id in EnumerateProviderAliases(authorData.ProviderIds))
                 {
                     AddRemoteProviderId(id);
-                }
-
-                if (authorData.ProviderIdsAll != null)
-                {
-                    foreach (var kvp in authorData.ProviderIdsAll)
-                    {
-                        if (kvp.Value == null)
-                        {
-                            continue;
-                        }
-
-                        foreach (var id in kvp.Value)
-                        {
-                            AddRemoteProviderId(id);
-                        }
-                    }
                 }
 
                 if (remoteProviderIds?.Count > 0)
@@ -1101,7 +1007,7 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                     return ProviderIdHelper.Normalize(providerId, prefix);
                 }
 
-                var bookByMediaAndProviderId = new Dictionary<BookMediaType, Dictionary<string, Book>>();
+                var bookByMediaAndProviderId = new Dictionary<BookMediaType, Dictionary<string, List<Book>>>();
                 foreach (var book in author.Books)
                 {
                     if (book == null)
@@ -1111,7 +1017,7 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
 
                     if (!bookByMediaAndProviderId.TryGetValue(book.MediaType, out var map))
                     {
-                        map = new Dictionary<string, Book>(StringComparer.OrdinalIgnoreCase);
+                        map = new Dictionary<string, List<Book>>(StringComparer.OrdinalIgnoreCase);
                         bookByMediaAndProviderId[book.MediaType] = map;
                     }
 
@@ -1123,10 +1029,13 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                             return;
                         }
 
-                        if (!map.ContainsKey(normalized))
+                        if (!map.TryGetValue(normalized, out var books))
                         {
-                            map[normalized] = book;
+                            books = new List<Book>();
+                            map[normalized] = books;
                         }
+
+                        books.Add(book);
                     }
 
                     AddKey(book.HardcoverBookId);
@@ -1154,32 +1063,64 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                             continue;
                         }
 
-                        if (!map.TryGetValue(normalizedBookId, out var matchingBook))
+                        if (!map.TryGetValue(normalizedBookId, out var matchingBooks))
                         {
                             _logger.Trace("[SERIES-LINKS] No local {0} book match for series '{1}' member '{2}' ({3})",
                                 series.MediaType, series.Title, seriesBook?.Title, normalizedBookId);
                             continue;
                         }
 
-                        matchingBook.SeriesLinks ??= new List<SeriesBookLink>();
-
-                        if (matchingBook.SeriesLinks.Any(l => l?.Series?.IsLoaded == true && ReferenceEquals(l.Series.Value, series)))
+                        foreach (var matchingBook in matchingBooks)
                         {
-                            continue;
+                            matchingBook.SeriesLinks ??= new List<SeriesBookLink>();
+
+                            if (matchingBook.SeriesLinks.Any(l => l?.Series?.IsLoaded == true && ReferenceEquals(l.Series.Value, series)))
+                            {
+                                continue;
+                            }
+
+                            matchingBook.SeriesLinks.Add(new SeriesBookLink
+                            {
+                                Series = new LazyLoaded<Series>(series),
+                                Position = seriesBook.Position,
+                                SeriesPosition = int.TryParse(seriesBook.Position, out var pos) ? pos : 0,
+                                IsPrimary = seriesBook.IsPrimary
+                            });
                         }
-
-                        matchingBook.SeriesLinks.Add(new SeriesBookLink
-                        {
-                            Series = new LazyLoaded<Series>(series),
-                            Position = seriesBook.Position,
-                            SeriesPosition = int.TryParse(seriesBook.Position, out var pos) ? pos : 0,
-                            IsPrimary = seriesBook.IsPrimary ?? true
-                        });
                     }
                 }
             }
 
             author.Series = allSeries;
+            var missingPrimary = 0;
+            var unmatchedPrimary = 0;
+            var withoutMembership = 0;
+            var withMembership = 0;
+            foreach (var book in author.Books)
+            {
+                var links = BookSeries.GetLinks(book).ToList();
+                if (links.Count == 0)
+                {
+                    withoutMembership++;
+                    continue;
+                }
+
+                withMembership++;
+                if (!book.SeriesId.HasValue)
+                {
+                    missingPrimary++;
+                }
+                else if (BookSeries.GetHeaderLink(book, links) == null)
+                {
+                    unmatchedPrimary++;
+                }
+            }
+
+            if (unmatchedPrimary > 0)
+                _logger.Warn("[SERIES-V5] Author {0}: {1} book instances have a header series ID without a matching same-media Goodreads membership; retaining the existing series selection",
+                    author.Name, unmatchedPrimary);
+            _logger.Debug("[SERIES-V5] Author {0}: {1} book instances with Goodreads memberships, {2} without primary series ID, {3} with an unmatched primary ID, {4} without a Goodreads membership; no text-only memberships created",
+                author.Name, withMembership, missingPrimary, unmatchedPrimary, withoutMembership);
             _logger.Trace("[SERIES-TOTAL] Created {0} total series instances ({1} audiobook, {2} ebook) from V5 API data",
                 allSeries.Count,
                 allSeries.Count(s => s.MediaType == BookMediaType.Audiobook),
@@ -1411,20 +1352,14 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             AddProviderId(ids, book?.Asin, "az");
             AddProviderId(ids, book?.AudibleAsin, "az");
 
-            if (book?.LegacyProviderIds != null)
+            foreach (var providerId in EnumerateV5ProviderIds(book?.LegacyProviderIds?.ToDictionary(kvp => kvp.Key, kvp => (object)kvp.Value)))
             {
-                foreach (var providerId in book.LegacyProviderIds.Values)
-                {
-                    AddProviderId(ids, providerId, null);
-                }
+                AddProviderId(ids, providerId, null);
             }
 
-            if (book?.ProviderIds != null)
+            foreach (var providerId in EnumerateProviderAliases(book?.ProviderIds))
             {
-                foreach (var providerId in book.ProviderIds.SelectMany(kvp => kvp.Value ?? new List<string>()))
-                {
-                    AddProviderId(ids, providerId, null);
-                }
+                AddProviderId(ids, providerId, null);
             }
 
             return ids;
@@ -1494,31 +1429,8 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                 remoteProviderIds.Add(id.Trim());
             }
 
-            void AddRemoteWorkProviderId(string id, string providerKey = null)
+            void AddRemoteWorkProviderId(string normalized)
             {
-                if (string.IsNullOrWhiteSpace(id))
-                {
-                    return;
-                }
-
-                string normalized = null;
-                try
-                {
-                    var trimmed = id.Trim();
-                    if (trimmed.Contains(":"))
-                    {
-                        normalized = ProviderIdHelper.Normalize(trimmed, defaultPrefix: null);
-                    }
-                    else if (TryGetStableWorkPrefix(providerKey, out var expectedPrefix))
-                    {
-                        normalized = ProviderIdHelper.Canonicalize(trimmed, expectedPrefix);
-                    }
-                }
-                catch
-                {
-                    normalized = null;
-                }
-
                 if (string.IsNullOrWhiteSpace(normalized))
                 {
                     return;
@@ -1543,23 +1455,14 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                 AddRemoteProviderId(normalized);
             }
 
-            if (v5Book.LegacyProviderIds != null)
+            foreach (var id in EnumerateV5ProviderIds(v5Book.LegacyProviderIds?.ToDictionary(kvp => kvp.Key, kvp => (object)kvp.Value)))
             {
-                foreach (var kvp in v5Book.LegacyProviderIds)
-                {
-                    AddRemoteWorkProviderId(kvp.Value, kvp.Key);
-                }
+                AddRemoteWorkProviderId(id);
             }
 
-            if (v5Book.ProviderIds != null)
+            foreach (var id in EnumerateProviderAliases(v5Book.ProviderIds))
             {
-                foreach (var kvp in v5Book.ProviderIds)
-                {
-                    foreach (var id in kvp.Value ?? new List<string>())
-                    {
-                        AddRemoteWorkProviderId(id, kvp.Key);
-                    }
-                }
+                AddRemoteWorkProviderId(id);
             }
 
             var inferredAsinFromId = v5Book.Id?.StartsWith("az:", StringComparison.OrdinalIgnoreCase) == true
@@ -1610,7 +1513,7 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                 Title = v5Book.Title,
                 Subtitle = v5Book.Subtitle,
                 // CleanTitle is used for matching and must use the same normalization as Parser/BookRepository lookups.
-                CleanTitle = (v5Book.Title ?? string.Empty).CleanBookTitle().CleanAuthorName(),
+                CleanTitle = StringSuperNormalizer.ComputeBookComparisonKey(v5Book.Title),
                 TitleSlug = v5Book.Slug, // CRITICAL: Fixes undefined URLs
                 Overview = v5Book.Description, // CRITICAL: Adds book descriptions
                 ForeignEditionId = v5Book.Id, // Use V5 book ID as foreign edition ID
@@ -1705,7 +1608,7 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             {
                 book.SeriesName = v5Book.SeriesName;
                 book.SeriesPosition = v5Book.SeriesPosition;
-                book.SeriesId = v5Book.SeriesId.HasValue ? (int?)v5Book.SeriesId.Value : null;
+                book.SeriesId = checked((int?)v5Book.SeriesId);
             }
 
             // Create editions. Keep the full remote candidate set here; metadata-profile
@@ -1730,9 +1633,7 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             // Prefer matching the instance media type (audiobook/ebook) to avoid mixing physical dates into audiobook instances.
             if (!book.ReleaseDate.HasValue)
             {
-                var targetReadingFormatId = mediaType == BookMediaType.Audiobook ? 2 :
-                                            mediaType == BookMediaType.Ebook ? 3 :
-                                            (int?)null;
+                var targetReadingFormatId = EditionReadingFormat.NativeFor(mediaType);
 
                 var editionCandidates = v5Book.Editions ?? new List<V5.V5Edition>();
                 if (targetReadingFormatId.HasValue)
@@ -1756,7 +1657,7 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                     _logger.Trace("[BOOK-DATE] Inferred ReleaseDate for '{0}' as {1:yyyy-MM-dd} from editions (mediaType={2})",
                         book.Title, book.ReleaseDate.Value, mediaType?.ToString() ?? "null");
                 }
-                else if (v5Book.PublicationYear.HasValue)
+                else if (v5Book.PublicationYear is >= 1 and <= 9999)
                 {
                     book.ReleaseDate = new DateTime(v5Book.PublicationYear.Value, 1, 1);
                 }
@@ -1863,6 +1764,7 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                 // New provider IDs
                 AudibleASIN = v5Edition.Asin, // Same as ASIN for audiobooks
                 GoogleBooksEditionId = v5Edition.GoogleBooksEditionId,
+                RemoteProviderIds = V5Resource.ProviderIdMapCoercion.ToAliasSet(v5Edition.ProviderIds),
                 GoodreadsEditionId = long.TryParse(v5Edition.GoodreadsEditionId, out var grId) ? grId : (long?)null,
                 HardcoverEditionId = ResolveHardcoverEditionId(v5Edition),
                 OpenLibraryEditionId = v5Edition.OpenLibraryEditionId,
@@ -2133,118 +2035,63 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             return series;
         }
 
-        public HashSet<string> GetChangedBooks(DateTime startTime)
-        {
-            return _cache.Get("ChangedBooks", () => GetChangedBooksUncached(startTime), TimeSpan.FromMinutes(30));
-        }
-
-        private HashSet<string> GetChangedBooksUncached(DateTime startTime)
-        {
-            return null;
-        }
-
         public Tuple<string, Book, List<Author>> GetBookInfo(string foreignBookId, BookMediaType mediaType = BookMediaType.Audiobook, string authorHintProviderId = null)
         {
-            var normalizedForeignBookId = NormalizeGoodreadsProviderId(foreignBookId);
-
-            try
-            {
-                _logger.Debug("Getting book info for foreignBookId: {0}", normalizedForeignBookId);
-
-                return PollBook(normalizedForeignBookId, mediaType, authorHintProviderId);
-            }
-            catch (WebException e)
-            {
-                _logger.Warn(e, "Request failure getting book info for {0}", normalizedForeignBookId);
-                throw new BookNotFoundException(normalizedForeignBookId);
-            }
-            catch (HttpException e)
-            {
-                _logger.Warn(e, "Request failure getting book info for {0}", normalizedForeignBookId);
-                throw new BookNotFoundException(normalizedForeignBookId);
-            }
-            catch (BadRequestException e)
-            {
-                _logger.Debug(e, "Bad request getting book info for {0}", normalizedForeignBookId);
-                throw new BookNotFoundException(normalizedForeignBookId);
-            }
-            catch (BookInfoException e)
-            {
-                _logger.Warn(e, "Unexpected error getting book info for {0}", normalizedForeignBookId);
-                throw new BookNotFoundException(normalizedForeignBookId);
-            }
+            return GetWorkInfo(foreignBookId, mediaType, authorHintProviderId);
         }
 
         public Tuple<string, Book, List<Author>> GetWorkInfo(string foreignWorkId, BookMediaType mediaType = BookMediaType.Audiobook, string authorHintProviderId = null)
         {
-            var normalizedForeignWorkId = NormalizeGoodreadsProviderId(foreignWorkId);
+            var normalizedForeignWorkId = NormalizeProviderId(foreignWorkId);
 
             try
             {
                 _logger.Debug("Getting work info for foreignWorkId: {0}", normalizedForeignWorkId);
                 return PollBook(normalizedForeignWorkId, mediaType, authorHintProviderId);
             }
-            catch (WebException e)
+            catch (Exception ex) when (ex is WebException || ex is HttpException || ex is HttpRequestException)
             {
-                _logger.Warn(e, "Request failure getting work info for {0}", normalizedForeignWorkId);
-                throw new BookNotFoundException(normalizedForeignWorkId);
-            }
-            catch (HttpException e)
-            {
-                _logger.Warn(e, "Request failure getting work info for {0}", normalizedForeignWorkId);
-                throw new BookNotFoundException(normalizedForeignWorkId);
-            }
-            catch (BadRequestException e)
-            {
-                _logger.Debug(e, "Bad request getting work info for {0}", normalizedForeignWorkId);
-                throw new BookNotFoundException(normalizedForeignWorkId);
-            }
-            catch (BookInfoException e)
-            {
-                _logger.Warn(e, "Unexpected error getting work info for {0}", normalizedForeignWorkId);
-                throw new BookNotFoundException(normalizedForeignWorkId);
+                _logger.Warn(ex, "Request failure getting work info for {0}", normalizedForeignWorkId);
+                throw new BookInfoException("Failed to get work info for {0}", ex, normalizedForeignWorkId);
             }
         }
 
         public Tuple<string, Book, List<Author>> GetEditionInfo(string foreignEditionId, BookMediaType mediaType = BookMediaType.Audiobook)
         {
-            var normalizedForeignEditionId = NormalizeGoodreadsProviderId(foreignEditionId);
+            var normalizedForeignEditionId = NormalizeEditionProviderId(foreignEditionId);
 
             try
             {
                 _logger.Debug("Getting edition info for foreignEditionId: {0}", normalizedForeignEditionId);
                 return PollEditionBook(normalizedForeignEditionId, mediaType);
             }
-            catch (WebException e)
+            catch (Exception ex) when (ex is WebException || ex is HttpException || ex is HttpRequestException)
             {
-                _logger.Warn(e, "Request failure getting edition info for {0}", normalizedForeignEditionId);
-                throw new BookNotFoundException(normalizedForeignEditionId);
-            }
-            catch (HttpException e)
-            {
-                _logger.Warn(e, "Request failure getting edition info for {0}", normalizedForeignEditionId);
-                throw new BookNotFoundException(normalizedForeignEditionId);
-            }
-            catch (BadRequestException e)
-            {
-                _logger.Debug(e, "Bad request getting edition info for {0}", normalizedForeignEditionId);
-                throw new BookNotFoundException(normalizedForeignEditionId);
-            }
-            catch (BookInfoException e)
-            {
-                _logger.Warn(e, "Unexpected error getting edition info for {0}", normalizedForeignEditionId);
-                throw new BookNotFoundException(normalizedForeignEditionId);
+                _logger.Warn(ex, "Request failure getting edition info for {0}", normalizedForeignEditionId);
+                throw new BookInfoException("Failed to get edition info for {0}", ex, normalizedForeignEditionId);
             }
         }
 
-        private static string NormalizeGoodreadsProviderId(string foreignBookId)
+        private static string NormalizeEditionProviderId(string foreignEditionId)
         {
-            if (foreignBookId.IsNullOrWhiteSpace())
+            return NormalizeProviderId(BookEditionIdentity.NormalizeEditionLookupId(foreignEditionId));
+        }
+
+        private static string NormalizeProviderId(string providerId)
+        {
+            if (providerId.IsNullOrWhiteSpace())
             {
-                return foreignBookId;
+                throw new InvalidProviderIdException(providerId, "A provider identifier is required for metadata lookup.");
             }
 
-            return ProviderIdHelper.Normalize(foreignBookId.Trim(), defaultPrefix: null);
+            try
+            {
+                return ProviderIdHelper.Normalize(providerId, defaultPrefix: null);
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw new InvalidProviderIdException(providerId, ex.Message);
+            }
         }
 
         public List<object> SearchForNewEntity(string title)
@@ -2434,51 +2281,33 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                 .ToList();
         }
 
-            public List<Book> SearchForNewBook(string title, string author, bool getAllEditions = true)
+        public List<Book> SearchForNewBook(string title, string author, bool getAllEditions = true, BookMediaType? mediaType = null)
+        {
+            var term = title.Trim();
+            var q = term.ToLowerInvariant();
+            if (author != null)
             {
-                var q = title.ToLower().Trim();
-                if (author != null)
+                q += " " + author;
+            }
+
+            try
+            {
+                if (BookEditionIdentity.IsExplicitEditionProviderId(term))
                 {
-                    q += " " + author;
+                    var editionId = NormalizeEditionProviderId(term);
+                    return SearchByV5EditionId(editionId, getAllEditions, mediaType);
                 }
 
-                try
+                var split = term.Split(':');
+                var prefix = split[0].ToLowerInvariant();
+                if (split.Length == 2 && ProviderIdHelper.IsCanonicalPrefix(prefix))
                 {
-                    // Canonical provider-prefixed lookup (hc:/gr:/ol:/gb:/az:) should route to the V5 work endpoint,
-                    // not to Goodreads text search.
-                    var trimmed = title?.Trim();
-                    if (!trimmed.IsNullOrWhiteSpace())
-                    {
-                        var firstColon = trimmed.IndexOf(':');
-                        if (firstColon > 0 &&
-                            firstColon < trimmed.Length - 1 &&
-                            trimmed.IndexOf(':', firstColon + 1) == -1)
-                        {
-                            var canonicalPrefix = trimmed.Substring(0, firstColon).Trim().ToLowerInvariant();
-                            if (ProviderIdHelper.IsCanonicalPrefix(canonicalPrefix))
-                            {
-                                try
-                                {
-                                    var normalized = ProviderIdHelper.Normalize(trimmed, defaultPrefix: null);
-                                    return SearchByV5WorkId(normalized);
-                                }
-                                catch (BookNotFoundException)
-                                {
-                                    return new List<Book>();
-                                }
-                            }
-                        }
-                    }
-
-                    var lowerTitle = title.ToLowerInvariant();
-
-                    var split = lowerTitle.Split(':');
-                    var prefix = split[0];
+                    return SearchByV5WorkId(ProviderIdHelper.Normalize(term, defaultPrefix: null));
+                }
 
                 if (split.Length == 2 && new[] { "author", "work", "edition", "isbn", "asin" }.Contains(prefix))
                 {
                     var slug = split[1].Trim();
-
                     if (slug.IsNullOrWhiteSpace() || slug.Any(char.IsWhiteSpace))
                     {
                         return new List<Book>();
@@ -2486,33 +2315,30 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
 
                     if (prefix == "author" || prefix == "work" || prefix == "edition")
                     {
-                        var isValid = int.TryParse(slug, out var searchId);
-                        if (!isValid)
+                        if (!int.TryParse(slug, out var searchId))
                         {
                             return new List<Book>();
                         }
 
+                        var providerId = ProviderIdHelper.WithPrefix("gr", searchId.ToString());
                         if (prefix == "author")
                         {
                             return SearchByGoodreadsAuthorId(searchId);
                         }
 
-                        if (prefix == "work")
-                        {
-                            return SearchByGoodreadsWorkId(searchId);
-                        }
-
-                        if (prefix == "edition")
-                        {
-                            return SearchByGoodreadsBookId(searchId, getAllEditions);
-                        }
+                        return prefix == "work"
+                            ? SearchByV5WorkId(providerId)
+                            : SearchByV5EditionId(providerId, getAllEditions, mediaType);
                     }
 
-                    // to handle isbn / asin
                     q = slug;
                 }
 
-                return Search(q, getAllEditions);
+                return Search(q, mediaType);
+            }
+            catch (BookNotFoundException)
+            {
+                return new List<Book>();
             }
             catch (HttpException ex)
             {
@@ -2528,28 +2354,22 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
 
         public List<Book> SearchByIsbn(string isbn)
         {
-            return Search(isbn, true);
+            return Search(isbn);
         }
 
         private List<Book> SearchByV5WorkId(string foreignWorkId)
         {
             var lookup = PollV5WorkLookup(foreignWorkId);
 
-            if (lookup.RedirectAuthor != null)
-            {
-                var author = lookup.RedirectAuthor;
-                return author?.Books?.Where(b => GetBookKey(b) == foreignWorkId).ToList() ?? new List<Book>();
-            }
-
-            return MapV5WorkResponseToBookInstances(lookup.WorkResponse, foreignWorkId);
+            return MapV5WorkResponseToBookInstances(lookup, foreignWorkId);
         }
 
         public List<Book> SearchByAsin(string asin)
         {
-            return Search(asin, true);
+            return Search(asin);
         }
 
-        private List<Book> Search(string query, bool getAllEditions)
+        private List<Book> Search(string query, BookMediaType? mediaType = null)
         {
             List<SearchJsonResource> result;
             try
@@ -2564,14 +2384,12 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
 
             var books = new List<Book>();
 
-            // IMPORTANT: According to the comprehensive flow MD file, we should NOT fetch full book data during search
-            // The search should return basic Book objects created from autocomplete data
-            // Full author data (with ALL books) is only fetched in Step 3 when discovering a new author
+            // Search previews do not require a full author catalog download.
             _logger.Debug("Creating Book objects from {0} search results without fetching additional data", result.Count);
 
             foreach (var searchResult in result)
             {
-                var book = CreateBookFromSearchResult(searchResult);
+                var book = CreateBookFromSearchResult(searchResult, mediaType);
                 if (book != null)
                 {
                     books.Add(book);
@@ -2616,229 +2434,46 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             }
         }
 
-            public List<Book> SearchByGoodreadsWorkId(int id)
-            {
-                try
-                {
-                    var tuple = GetBookInfo(ProviderIdHelper.WithPrefix("gr", id.ToString()));
-                    // Create dictionary with V5 ID as key for backward compatibility
-                    var authorDict = new Dictionary<string, Author>();
-                    foreach (var author in tuple.Item3)
-                    {
-                        // Add entries for all possible ID formats
-                    if (!string.IsNullOrEmpty(author.HardcoverAuthorId))
-                    {
-                        authorDict[ProviderIdHelper.Normalize(author.HardcoverAuthorId, "hc")] = author;
-                    }
-                    if (!string.IsNullOrEmpty(author.GoodreadsAuthorId))
-                    {
-                        authorDict[ProviderIdHelper.Normalize(author.GoodreadsAuthorId, "gr")] = author;
-                    }
-                    // Also add the raw V5 ID if available (for backward compatibility)
-                    var v5Id = tuple.Item1; // The author ID from the tuple
-                    if (!authorDict.ContainsKey(v5Id))
-                    {
-                        authorDict[v5Id] = author;
-                    }
-                }
-                AddDbIds(tuple.Item1, tuple.Item2, authorDict);
-                return new List<Book> { tuple.Item2 };
-            }
-            catch (BookNotFoundException)
-            {
-                return new List<Book>();
-            }
-            catch (BookInfoException e)
-            {
-                _logger.Warn(e, "Error searching by work id");
-                return new List<Book>();
-            }
-        }
-
-        public List<Book> SearchByGoodreadsBookId(int id, bool getAllEditions)
+        private List<Book> SearchByV5EditionId(string editionId, bool getAllEditions, BookMediaType? mediaType)
         {
             try
             {
-                var book = GetEditionInfo(id, getAllEditions);
+                var lookup = PollV5BookLookup(editionId);
+                var books = MapV5WorkResponseToBookInstances(lookup, editionId);
+                var matches = books.Where(book => book.MediaType == (mediaType ?? BookMediaType.Audiobook) &&
+                    book.Editions?.Any(edition => BookEditionIdentity.EditionMatchesProviderId(edition, editionId)) == true);
 
-                return new List<Book> { book };
+                if (getAllEditions)
+                {
+                    return matches.ToList();
+                }
+
+                // Keep the full lookup result separate from a single-edition selection.
+                return matches.Select(book =>
+                {
+                    var trimmed = RefreshEntityCopy.CloneBook(book, includeEditions: false);
+                    trimmed.Author = book.Author;
+                    trimmed.Editions = book.Editions
+                        .Where(edition => BookEditionIdentity.EditionMatchesProviderId(edition, editionId))
+                        .Select(RefreshEntityCopy.CloneEdition).ToList();
+                    foreach (var edition in trimmed.Editions)
+                    {
+                        edition.Monitored = true;
+                        edition.Book = trimmed;
+                    }
+
+                    return trimmed;
+                }).ToList();
             }
             catch (AuthorTerminalException)
             {
                 throw;
             }
-
-            catch (AuthorNotFoundException)
+            catch (BookInfoException ex)
             {
+                _logger.Warn(ex, "Error searching by edition id");
                 return new List<Book>();
             }
-            catch (BookNotFoundException)
-            {
-                return new List<Book>();
-            }
-            catch (EditionNotFoundException)
-            {
-                return new List<Book>();
-            }
-            catch (BookInfoException e)
-            {
-                _logger.Warn(e, "Error searching by book id");
-                return new List<Book>();
-            }
-        }
-
-        private Book GetEditionInfo(int id, bool getAllEditions)
-        {
-            HttpRequest httpRequest;
-            HttpResponse httpResponse;
-
-            while (true)
-            {
-                httpRequest = _requestBuilder.GetRequestBuilder().Create()
-                    .SetSegment("route", $"book/{id}")
-                    .Build();
-
-                httpRequest.SuppressHttpError = true;
-
-                // we expect a redirect
-                httpResponse = ExecuteV5Request(httpRequest, _httpClient.Get, $"book redirect {id}");
-
-                if (httpResponse.StatusCode == HttpStatusCode.TooManyRequests)
-                {
-                    WaitUntilRetry(httpResponse);
-                }
-                else
-                {
-                    break;
-                }
-            }
-
-            if (httpResponse.StatusCode == HttpStatusCode.NotFound)
-            {
-                throw new EditionNotFoundException(id.ToString());
-            }
-
-            if (!httpResponse.HasHttpRedirect)
-            {
-                throw new BookInfoException($"Unexpected response from {httpRequest.Url}");
-            }
-
-            var location = httpResponse.Headers.GetSingleValue("Location");
-            var split = location.Split('/').Reverse().ToList();
-            var newId = split[0];
-            var type = split[1];
-
-            var requestedEditionId = EnsureCanonicalProviderId(id.ToString(), "gr");
-            Book book;
-            List<Author> authors;
-
-            if (type == "author")
-            {
-                var author = PollAuthor(newId);
-
-                book = author.Books.Where(b => b.Editions.Any(e => BookEditionIdentity.EditionMatchesProviderId(e, requestedEditionId))).FirstOrDefault();
-                authors = new List<Author> { author };
-            }
-            else if (type == "work")
-            {
-                var tuple = PollBook(newId, BookMediaType.Audiobook);
-
-                book = tuple.Item2;
-                authors = tuple.Item3;
-            }
-            else
-            {
-                throw new NotImplementedException($"Unexpected response from {httpResponse.Request.Url}");
-            }
-
-            if (book == null || book.Editions.All(e => !BookEditionIdentity.EditionMatchesProviderId(e, requestedEditionId)))
-            {
-                throw new EditionNotFoundException(id.ToString());
-            }
-
-            if (!getAllEditions)
-            {
-                var trimmed = new Book();
-                trimmed.UseMetadataFrom(book);
-                trimmed.SeriesLinks = book.SeriesLinks;
-                var edition = book.Editions.SingleOrDefault(e => BookEditionIdentity.EditionMatchesProviderId(e, requestedEditionId));
-                if (edition != null)
-                {
-                    edition.Monitored = true;
-                }
-
-                trimmed.Editions = new List<Edition> { edition };
-                book = trimmed;
-            }
-
-            var authorDict = authors.ToDictionary(x => GetAuthorMetadataKey(x));
-            var authorKey = GetAuthorMetadataKey(book.Author);
-            AddDbIds(authorKey, book, authorDict);
-
-            return book;
-        }
-
-        private List<Book> MapSearchResult(List<int> ids)
-        {
-            HttpResponse<BulkBookResource> httpResponse;
-
-            while (true)
-            {
-                var httpRequest = _requestBuilder.GetRequestBuilder().Create()
-                    .SetSegment("route", "book/bulk")
-                    .SetHeader("Content-Type", "application/json")
-                    .Build();
-
-                httpRequest.SetContent(ids.ToJson());
-                httpRequest.ContentSummary = ids.ToJson(Formatting.None);
-
-                httpRequest.AllowAutoRedirect = true;
-                httpRequest.SuppressHttpErrorStatusCodes = new[] { HttpStatusCode.TooManyRequests };
-
-                httpResponse = ExecuteV5Request(httpRequest, _httpClient.Post<BulkBookResource>, "bulk book lookup");
-
-                if (httpResponse.StatusCode == HttpStatusCode.TooManyRequests)
-                {
-                    WaitUntilRetry(httpResponse);
-                }
-                else
-                {
-                    break;
-                }
-            }
-
-            var mapped = MapBulkBook(httpResponse.Resource);
-
-            var idStr = ids.Select(x => x.ToString()).ToList();
-
-            return mapped.OrderBy(b => idStr.IndexOf(b.Editions.First().ForeignEditionId)).ToList();
-        }
-
-        private List<Book> MapBulkBook(BulkBookResource resource)
-        {
-            var books = new List<Book>();
-
-            if (resource == null)
-            {
-                return books;
-            }
-
-            var authors = resource.Authors.Select(MapAuthor).ToDictionary(x => GetAuthorMetadataKey(x), x => x);
-            var series = resource.Series.Select(MapSeries).ToList();
-
-            foreach (var work in resource.Works)
-            {
-                var book = MapBook(work, _logger);
-                var authorId = work.Books.OrderByDescending(b => b.AverageRating * b.RatingCount).First().Contributors.First().ForeignId.ToString();
-
-                AddDbIds(authorId, book, authors);
-
-                books.Add(book);
-            }
-
-            MapSeriesLinks(series, books, resource.Series);
-
-            return books;
         }
 
         private void AddDbIds(string authorId, Book book, Dictionary<string, Author> authors)
@@ -2941,151 +2576,47 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             book.AuthorId = author.Id;
         }
 
-        private Author PollAuthor(string foreignAuthorId)
+        private static Exception ParseTypedLookupTerminal(HttpResponse response, string providerId, string route)
         {
-            // Check if already in cache
-            var cachedAuthor = _authorCache.Get<Author>(foreignAuthorId);
-            if (cachedAuthor != null)
+            if ((response.StatusCode != HttpStatusCode.BadRequest && response.StatusCode != HttpStatusCode.Conflict) ||
+                !string.Equals(response.Headers?.ContentType?.Split(';')[0].Trim(), "application/json", StringComparison.OrdinalIgnoreCase) ||
+                string.IsNullOrWhiteSpace(response.Content))
             {
-                _logger.Trace("Using cached author data for {0}", foreignAuthorId);
-                return cachedAuthor;
+                return null;
             }
 
-            return _authorCache.GetOrAdd(foreignAuthorId,
-                () =>
-                {
-                    _logger.Trace("Fetching fresh author data for {0}", foreignAuthorId);
-                    return PollAuthorUncached(foreignAuthorId);
-                },
-                new LazyCacheEntryOptions
-                {
-                    AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10),
-                    ImmediateAbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10),
-                    Size = 1,
-                    SlidingExpiration = TimeSpan.FromMinutes(1),
-
-                    // ExpirationMode = ExpirationMode.ImmediateEviction // REMOVED: This was defeating the purpose of caching!
-                }.RegisterPostEvictionCallback((key, value, reason, state) => _logger.Debug($"Clearing cache for {key} due to {reason}")));
-        }
-
-        private Author PollAuthorUncached(string foreignAuthorId)
-        {
-            var overallStopwatch = Stopwatch.StartNew();
-            AuthorResource resource = null;
-
-            var useCache = true;
-
-            for (var i = 0; i < 3; i++)
+            JObject terminal;
+            try
             {
-                var httpRequest = _requestBuilder.GetRequestBuilder().Create()
-                    .SetSegment("route", $"author/{foreignAuthorId}")
-                    .Build();
-
-                httpRequest.AllowAutoRedirect = true;
-                httpRequest.SuppressHttpError = true;
-                httpRequest.RequestTimeout = TimeSpan.FromSeconds(30);
-
-                _logger.Trace("[PERF] Starting author HTTP request for foreignAuthorId: {0}", foreignAuthorId);
-                var httpStopwatch = Stopwatch.StartNew();
-
-                HttpResponse httpResponse = null;
-                var responseSize = 0;
-                try
-                {
-                    httpResponse = ExecuteV5Request(
-                        httpRequest,
-                        request => _cachedHttpClient.Get(
-                            request,
-                            useCache,
-                            TimeSpan.FromMinutes(30),
-                            candidate =>
-                            {
-                                var author = JsonConvert.DeserializeObject<AuthorResource>(candidate.Content, SerializerSettings);
-                                return author != null && author.ForeignId > 0;
-                            }),
-                        $"author lookup {foreignAuthorId}");
-
-                    httpStopwatch.Stop();
-                    responseSize = httpResponse.Content?.Length ?? 0;
-                    var cacheStatus = httpResponse.Headers.GetSingleValue("X-Cache-Status") ?? "unknown";
-                    _logger.Trace("[PERF] HTTP request completed in {0}ms, response size: {1} bytes, cache: {2}, useCache: {3}", httpStopwatch.ElapsedMilliseconds, responseSize, cacheStatus, useCache);
-                }
-                catch (Exception ex) when (ex is WebException || ex is HttpException)
-                {
-                    httpStopwatch.Stop();
-                    _logger.Warn("HTTP request failed after {0}ms: {1}", httpStopwatch.ElapsedMilliseconds, ex.Message);
-
-                    throw;
-                }
-
-                if (httpResponse.HasHttpError)
-                {
-                    if (httpResponse.StatusCode == HttpStatusCode.TooManyRequests)
-                    {
-                        WaitUntilRetry(httpResponse);
-                        continue;
-                    }
-                    else if (httpResponse.StatusCode == HttpStatusCode.NotFound)
-                    {
-                        throw new AuthorNotFoundException(foreignAuthorId);
-                    }
-                    else if (httpResponse.StatusCode == HttpStatusCode.BadRequest)
-                    {
-                        throw new BadRequestException(foreignAuthorId);
-                    }
-                    else
-                    {
-                        throw new BookInfoException("Unexpected error fetching author data");
-                    }
-                }
-
-                _logger.Trace("[PERF] Starting JSON deserialization of {0:F1}MB response", responseSize / 1024.0 / 1024.0);
-                var deserializeStopwatch = Stopwatch.StartNew();
-
-                resource = JsonConvert.DeserializeObject<AuthorResource>(httpResponse.Content, SerializerSettings);
-
-                deserializeStopwatch.Stop();
-                var worksCount = resource?.Works?.Count ?? 0;
-                var seriesCount = resource?.Series?.Count ?? 0;
-                var totalBooks = resource?.Works?.Sum(w => w.Books?.Count ?? 0) ?? 0;
-                _logger.Trace("[PERF] JSON deserialization completed in {0}ms - Works: {1}, Series: {2}, Total Books: {3}", deserializeStopwatch.ElapsedMilliseconds, worksCount, seriesCount, totalBooks);
-
-                if (resource.Works != null)
-                {
-                    resource.Works ??= new List<WorkResource>();
-                    resource.Series ??= new List<SeriesResource>();
-                    break;
-                }
-
-                useCache = false;
-                Thread.Sleep(2000);
+                terminal = JObject.Parse(response.Content);
+            }
+            catch (JsonException)
+            {
+                return null;
             }
 
-            if (resource?.Works == null)
+            if (terminal["code"]?.Type != JTokenType.String || terminal["providerId"]?.Type != JTokenType.String ||
+                !string.Equals((string)terminal["providerId"], providerId, StringComparison.Ordinal) ||
+                terminal["retryable"]?.Type != JTokenType.Boolean || (bool)terminal["retryable"])
             {
-                throw new BookInfoException($"Failed to get works for {foreignAuthorId}");
+                return null;
             }
 
-            _logger.Trace("[PERF] Starting MapAuthor for {0} with {1} works", resource.Name, resource.Works.Count);
-            var mapStopwatch = Stopwatch.StartNew();
+            var code = (string)terminal["code"];
+            var invalidId = response.StatusCode == HttpStatusCode.BadRequest && code == "invalid_provider_id";
+            var refusedWork = response.StatusCode == HttpStatusCode.Conflict && route == "work" && code == "work_rescue_terminal";
+            if (!invalidId && !refusedWork)
+            {
+                return null;
+            }
 
-            var result = MapAuthor(resource);
-
-            mapStopwatch.Stop();
-            overallStopwatch.Stop();
-            _logger.Trace("[PERF] MapAuthor completed in {0}ms", mapStopwatch.ElapsedMilliseconds);
-            _logger.Trace("[PERF] Total PollAuthorUncached time: {0}ms for author {1}", overallStopwatch.ElapsedMilliseconds, foreignAuthorId);
-
-            return result;
+            var message = terminal["message"]?.Type == JTokenType.String ? ((string)terminal["message"]).Trim() : code;
+            // Declared diagnostics are bounded before callers persist them as queue failure reasons.
+            message = (string.IsNullOrWhiteSpace(message) ? code : message).Truncate(512);
+            return invalidId ? new InvalidProviderIdException(providerId, message) : new WorkRescueTerminalException(providerId, message);
         }
 
-        private sealed class V5WorkLookupResult
-        {
-            public V5Resource.V5WorkResponse WorkResponse { get; init; }
-            public Author RedirectAuthor { get; init; }
-        }
-
-        private V5WorkLookupResult PollV5Lookup(string foreignBookId, string route, string authorHintProviderId = null)
+        private V5Resource.V5WorkResponse PollV5Lookup(string foreignBookId, string route, string authorHintProviderId = null)
         {
             var normalizedAuthorHint = string.Equals(route, "work", StringComparison.OrdinalIgnoreCase)
                 ? AuthorIdentity.NormalizeWorkLookupAuthorHint(foreignBookId, authorHintProviderId)
@@ -3106,16 +2637,7 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                 httpRequest.SuppressHttpError = true;
                 httpRequest.RequestTimeout = TimeSpan.FromSeconds(30);
 
-                HttpResponse httpResponse = null;
-                try
-                {
-                    // this may redirect to an author
-                    httpResponse = ExecuteV5Request(httpRequest, _httpClient.Get, $"{route} lookup {foreignBookId}");
-                }
-                catch (Exception ex) when (ex is WebException || ex is HttpException)
-                {
-                    throw;
-                }
+                var httpResponse = ExecuteV5Request(httpRequest, _httpClient.Get, $"{route} lookup {foreignBookId}");
 
                 if (httpResponse.StatusCode == HttpStatusCode.TooManyRequests)
                 {
@@ -3130,52 +2652,26 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
 
                 if (httpResponse.StatusCode == HttpStatusCode.Accepted)
                 {
-                    // Work not ready (typically because the upstream metadata server queued the author/work for import).
-                    // Treat as "not found" so callers can retry later without surfacing an exception.
-                    throw new BookNotFoundException(foreignBookId);
+                    throw new BookInfoException("Metadata for {0} is not ready", foreignBookId);
                 }
 
-                if (httpResponse.StatusCode == HttpStatusCode.Conflict &&
-                    string.Equals(route, "work", StringComparison.OrdinalIgnoreCase))
+                var terminal = ParseTypedLookupTerminal(httpResponse, foreignBookId, route);
+                if (terminal != null)
                 {
-                    var declaredReason = httpResponse.Content?.Trim();
-                    if (string.IsNullOrWhiteSpace(declaredReason))
-                    {
-                        declaredReason = $"Work rescue for {foreignBookId} reached a terminal state.";
-                    }
-
-                    throw new WorkRescueTerminalException(foreignBookId, declaredReason);
+                    throw terminal;
                 }
 
                 if (httpResponse.HasHttpRedirect)
                 {
-                    var location = httpResponse.Headers.GetSingleValue("Location");
-                    var split = location.Split('/').Reverse().ToList();
-                    var newId = split[0];
-                    var type = split[1];
-
-                    if (type == "author")
-                    {
-                        var author = PollAuthor(newId);
-                        return new V5WorkLookupResult { RedirectAuthor = author };
-                    }
-                    else
-                    {
-                        throw new NotImplementedException($"Unexpected response from {httpResponse.Request.Url}");
-                    }
+                    throw new BookInfoException("Unexpected redirect fetching {0} lookup data for {1} (HTTP {2})",
+                        new HttpException(httpRequest, httpResponse), route, foreignBookId, (int)httpResponse.StatusCode);
                 }
 
-                    if (httpResponse.HasHttpError)
-                    {
-                        if (httpResponse.StatusCode == HttpStatusCode.BadRequest)
-                        {
-                            throw new BadRequestException(foreignBookId);
-                        }
-                        else
-                        {
-                            throw new BookInfoException("Unexpected response fetching book data");
-                        }
-                    }
+                if (httpResponse.HasHttpError)
+                {
+                    throw new BookInfoException("Unexpected response fetching {0} lookup data for {1} (HTTP {2})",
+                        new HttpException(httpRequest, httpResponse), route, foreignBookId, (int)httpResponse.StatusCode);
+                }
 
                 // Parse V5 response format only
                 V5Resource.V5WorkResponse v5Response;
@@ -3202,7 +2698,7 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                 if (hasWork && editionsCount > 0 && authorsCount > 0)
                 {
                     _logger.Debug("Successfully parsed V5 work response for {0}", foreignBookId);
-                    return new V5WorkLookupResult { WorkResponse = v5Response };
+                    return v5Response;
                 }
 
                 throw new BookInfoException(
@@ -3221,12 +2717,12 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             throw new BookInfoException($"Failed to get book data for {foreignBookId} after 3 attempts");
         }
 
-        private V5WorkLookupResult PollV5WorkLookup(string foreignBookId, string authorHintProviderId = null)
+        private V5Resource.V5WorkResponse PollV5WorkLookup(string foreignBookId, string authorHintProviderId = null)
         {
             return PollV5Lookup(foreignBookId, "work", authorHintProviderId);
         }
 
-        private V5WorkLookupResult PollV5BookLookup(string foreignBookId)
+        private V5Resource.V5WorkResponse PollV5BookLookup(string foreignBookId)
         {
             return PollV5Lookup(foreignBookId, "book");
         }
@@ -3234,55 +2730,21 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
         private Tuple<string, Book, List<Author>> PollBook(string foreignBookId, BookMediaType mediaType, string authorHintProviderId = null)
         {
             var lookup = PollV5WorkLookup(foreignBookId, authorHintProviderId);
-            return MapLookupToBookTuple(lookup, foreignBookId, mediaType);
+            return MapV5WorkResponse(lookup, foreignBookId, mediaType);
         }
 
         private Tuple<string, Book, List<Author>> PollEditionBook(string foreignBookId, BookMediaType mediaType)
         {
             var lookup = PollV5BookLookup(foreignBookId);
-            return MapLookupToBookTuple(lookup, foreignBookId, mediaType);
-        }
-
-        private Tuple<string, Book, List<Author>> MapLookupToBookTuple(V5WorkLookupResult lookup, string foreignBookId, BookMediaType mediaType)
-        {
-            if (lookup.RedirectAuthor != null)
-            {
-                var author = lookup.RedirectAuthor;
-
-                // Find the book by matching provider ID
-                var (searchProvider, searchId) = ParseProviderId(foreignBookId);
-                var matches = new List<Book>();
-
-                foreach (var searchBook in author.Books)
-                {
-                    var bookKey = GetBookKey(searchBook);
-                    if (bookKey == foreignBookId ||
-                        (searchProvider != null && bookKey == $"{searchProvider}:{searchId}"))
-                    {
-                        matches.Add(searchBook);
-                    }
-                }
-
-                var authorBook = matches.FirstOrDefault(b => b.MediaType == mediaType) ?? matches.FirstOrDefault();
-                if (authorBook == null)
-                {
-                    throw new BookNotFoundException(foreignBookId);
-                }
-
-                var authorMetadata = new List<Author> { author };
-                var authorKey = GetAuthorMetadataKey(author);
-                return Tuple.Create(authorKey, authorBook, authorMetadata);
-            }
-
-            return MapV5WorkResponse(lookup.WorkResponse, foreignBookId, mediaType);
+            return MapV5WorkResponse(lookup, foreignBookId, mediaType);
         }
 
         private void WaitUntilRetry(HttpResponse response)
         {
-            var retryAfter = MetadataServerHealthGate.GetRetryAfter(response) ??
-                             MetadataServerHealthService.DefaultRateLimitRetryAfter;
+            var retryAfter = HttpServiceHealth.GetRetryAfter(response) ??
+                             HttpServiceHealth.DefaultRateLimitRetryAfter;
 
-            _logger.Info("BookInfo returned 429, backing off for {0}", MetadataServerHealthGate.FormatRetryAfter(retryAfter));
+            _logger.Info("BookInfo returned 429, backing off for {0}", HttpServiceHealth.FormatRetryAfter(retryAfter));
 
             Thread.Sleep(retryAfter);
         }
@@ -3311,424 +2773,7 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             return enhancedUrl;
         }
 
-
-        private Author MapAuthor(AuthorResource resource)
-        {
-            var mapStopwatch = Stopwatch.StartNew();
-            var logger = _logger;
-
-            logger.Info("[PERF] MapAuthor started for {0} - Works: {1}, Series: {2}", resource.Name, resource.Works?.Count ?? 0, resource.Series?.Count ?? 0);
-
-            // Create Author with metadata fields directly
-            var author = new Author
-            {
-                TitleSlug = resource.ForeignId.ToString(),
-                Name = resource.Name.CleanSpaces(),
-                Overview = resource.Description,
-                Ratings = new Ratings { Votes = resource.RatingCount, Value = (decimal)resource.AverageRating },
-                Status = AuthorStatusType.Continuing
-            };
-
-                // Goodreads API resources use numeric IDs; canonicalize to gr:{id}.
-                SetAuthorProviderId(author, "goodreads", resource.ForeignId.ToString());
-
-            author.SortName = author.Name.ToLower();
-            author.NameLastFirst = author.Name.ToLastFirst();
-            author.SortNameLastFirst = author.NameLastFirst.ToLower();
-
-            if (resource.ImageUrl.IsNotNullOrWhiteSpace())
-            {
-                var enhancedImageUrl = EnhanceGoodreadsImageUrl(resource.ImageUrl);
-                if (enhancedImageUrl.IsValidHttpUrl() &&
-                    !MediaCoverRendition.IsKnownPlaceholderImageUrl(enhancedImageUrl))
-                {
-                    author.Images.Add(new MediaCover.MediaCover
-                    {
-                        Url = enhancedImageUrl,
-                        CoverType = MediaCoverTypes.Poster
-                    });
-                }
-            }
-
-            if (resource.Url.IsNotNullOrWhiteSpace())
-            {
-                author.Links.Add(new Links { Url = resource.Url, Name = "Goodreads" });
-            }
-
-            // DEBUG: Log full Goodreads response for this author
-            logger.Debug("=== GOODREADS API RESPONSE FOR AUTHOR: {0} (ID: {1}) ===", resource.Name, resource.ForeignId);
-            logger.Debug("Total works returned: {0}", resource.Works?.Count ?? 0);
-
-            if (resource.Works != null)
-            {
-                logger.Debug("All books from Goodreads for {0}:", resource.Name);
-                foreach (var work in resource.Works.OrderBy(w => w.Title))
-                {
-                    logger.Debug("  - Work ID: {0}, Title: '{1}', ReleaseDate: {2}",
-                        work.ForeignId,
-                        work.Title ?? "[NO TITLE]",
-                        work.ReleaseDate?.ToString("yyyy-MM-dd") ?? "[NO DATE]");
-
-                    if (work.Books != null && work.Books.Any())
-                    {
-                        foreach (var book in work.Books)
-                        {
-                            logger.Debug("    - Edition: '{0}' (ID: {1}, ISBN: {2})",
-                                book.Title ?? "[NO TITLE]",
-                                book.ForeignId,
-                                book.Isbn13 ?? "[NO ISBN]");
-                        }
-                    }
-                }
-            }
-
-            // Check specifically for "Zealot's Eleventh Crusade" or similar
-            var zealotVariations = new[] { "zealot", "eleventh", "crusade", "11th" };
-            var potentialMatches = resource.Works?.Where(w =>
-                w.Title != null &&
-                zealotVariations.Any(v => w.Title.ToLowerInvariant().Contains(v)))
-                .ToList();
-
-            if (potentialMatches?.Any() == true)
-            {
-                logger.Debug("Found potential matches for 'Zealot's Eleventh Crusade':");
-                foreach (var match in potentialMatches)
-                {
-                    logger.Debug("  - Work ID: {0}, Title: '{1}'", match.ForeignId, match.Title);
-                }
-            }
-            else
-            {
-                logger.Debug("NO matches found for 'Zealot's Eleventh Crusade' variations in Goodreads response");
-            }
-
-            logger.Debug("=== END GOODREADS RESPONSE ===");
-
-            var worksStopwatch = Stopwatch.StartNew();
-
-            // DEBUG: Log author filtering
-            logger.Debug("=== AUTHOR BOOK FILTERING DEBUG ===");
-            logger.Debug("Processing works for author: {0} (ForeignId: {1})", resource.Name, resource.ForeignId);
-            logger.Debug("Total works from API: {0}", resource.Works?.Count ?? 0);
-
-            var filteredWorks = new List<WorkResource>();
-            var excludedWorks = new List<WorkResource>();
-
-            foreach (var work in resource.Works.Where(x => x.ForeignId > 0))
-            {
-                var primaryAuthorId = GetAuthorId(work);
-                var isContributor = IsAuthorContributor(work, resource.ForeignId);
-
-                if (primaryAuthorId == resource.ForeignId || isContributor)
-                {
-                    filteredWorks.Add(work);
-                    logger.Debug("  INCLUDING work '{0}' - Primary author: {1}, Is contributor: {2}", work.Title ?? "[NO TITLE]", primaryAuthorId, isContributor);
-                }
-                else
-                {
-                    excludedWorks.Add(work);
-                    logger.Debug("  EXCLUDING work '{0}' - Primary author: {1}, Is contributor: {2}", work.Title ?? "[NO TITLE]", primaryAuthorId, isContributor);
-                }
-            }
-
-            logger.Debug("Filtering complete: {0} included, {1} excluded", filteredWorks.Count, excludedWorks.Count);
-            logger.Debug("=== END AUTHOR BOOK FILTERING DEBUG ===");
-
-            // Apply quality filtering for authors with suspiciously large catalogs
-            if (filteredWorks.Count > 300)
-            {
-                logger.Info("Author {0} has {1} works - applying automatic quality filtering", resource.Name, filteredWorks.Count);
-
-                var beforeCount = filteredWorks.Count;
-
-                filteredWorks = filteredWorks.Where(work =>
-                {
-                    // Must have a release date
-                    if (!work.ReleaseDate.HasValue)
-                    {
-                        logger.Debug("  AUTO-EXCLUDING work '{0}' - No release date", work.Title ?? "[NO TITLE]");
-                        return false;
-                    }
-
-                    // Must have at least one edition with an ISBN
-                    var hasIsbn = work.Books?.Any(b => !string.IsNullOrWhiteSpace(b.Isbn13)) ?? false;
-                    if (!hasIsbn)
-                    {
-                        logger.Debug("  AUTO-EXCLUDING work '{0}' - No ISBN in any edition", work.Title ?? "[NO TITLE]");
-                        return false;
-                    }
-
-                    return true;
-                }).ToList();
-
-                logger.Info("Automatic quality filtering removed {0} works, {1} remain", beforeCount - filteredWorks.Count, filteredWorks.Count);
-            }
-
-            var books = filteredWorks
-                .Select(work => MapBook(work, _logger))
-                .ToList();
-
-
-            // DEBUG: Log links for all books
-            logger.Debug("=== BOOK LINKS DEBUG ===");
-            foreach (var book in books)
-            {
-                logger.Debug("Book '{0}' has {1} links:", book.Title, book.Links?.Count ?? 0);
-                if (book.Links != null)
-                {
-                    foreach (var link in book.Links)
-                    {
-                        logger.Debug("  - {0}: {1}", link.Name, link.Url);
-                    }
-                }
-            }
-
-            logger.Debug("=== END BOOK LINKS DEBUG ===");
-
-            worksStopwatch.Stop();
-            logger.Info("[PERF] Processed {0} works into {1} books in {2}ms", resource.Works?.Count ?? 0, books.Count, worksStopwatch.ElapsedMilliseconds);
-
-            var seriesStopwatch = Stopwatch.StartNew();
-            var series = resource.Series.Select(MapSeries).ToList();
-            seriesStopwatch.Stop();
-            logger.Info("[PERF] Processed {0} series in {1}ms", series.Count, seriesStopwatch.ElapsedMilliseconds);
-
-            var seriesLinksStopwatch = Stopwatch.StartNew();
-            MapSeriesLinks(series, books, resource.Series);
-            seriesLinksStopwatch.Stop();
-            logger.Info("[PERF] Mapped series relationships in {0}ms", seriesLinksStopwatch.ElapsedMilliseconds);
-
-            // Add books and series to the author we created earlier
-            author.CleanName = Parser.Parser.CleanAuthorName(author.Name);
-            author.Books = books;
-            author.Series = series;
-
-            mapStopwatch.Stop();
-            logger.Info("[PERF] Total MapAuthor time: {0}ms for {1}", mapStopwatch.ElapsedMilliseconds, resource.Name);
-
-            return author;
-        }
-
-        private void MapSeriesLinks(List<Series> series, List<Book> books, List<SeriesResource> resource)
-        {
-            var bookDict = books.ToDictionary(x => GetBookKey(x));
-            var seriesDict = series.ToDictionary(x => GetSeriesKey(x));
-
-            foreach (var book in books)
-            {
-                book.SeriesLinks = new List<SeriesBookLink>();
-            }
-
-            // only take series where there are some works
-                foreach (var s in resource.Where(x => x.LinkItems.Any()))
-                {
-                    // Goodreads API resources use numeric IDs; canonicalize to gr:{id}.
-                    var seriesKey = ProviderIdHelper.WithPrefix("gr", s.ForeignId.ToString());
-
-                if (seriesDict.TryGetValue(seriesKey, out var curr))
-                {
-                        curr.LinkItems = s.LinkItems.Where(x => x.ForeignWorkId != 0).Select(l =>
-                        {
-                            // Goodreads API resources use numeric IDs; canonicalize to gr:{id}.
-                            var bookKey = ProviderIdHelper.WithPrefix("gr", l.ForeignWorkId.ToString());
-
-                        if (bookDict.TryGetValue(bookKey, out var book))
-                        {
-                            return new SeriesBookLink
-                            {
-                                Book = book,
-                                Series = curr,
-                                IsPrimary = l.Primary,
-                                Position = l.PositionInSeries,
-                                SeriesPosition = l.SeriesPosition
-                            };
-                        }
-                        return null;
-                    }).Where(x => x != null).ToList();
-
-                    foreach (var l in curr.LinkItems)
-                    {
-                        l.Book.Value.SeriesLinks.Add(l);
-                    }
-                }
-            }
-        }
-
-        private Series MapSeries(SeriesResource resource)
-        {
-            var series = new Series
-            {
-                Title = resource.Title,
-                TitleSlug = resource.ForeignId.ToString(),
-                Description = resource.Description
-            };
-
-                // Goodreads API resources use numeric IDs; canonicalize to gr:{id}.
-                SetSeriesProviderId(series, "goodreads", resource.ForeignId.ToString());
-
-            return series;
-        }
-
-        private Book MapBook(WorkResource resource, Logger logger)
-        {
-            var title = resource.Title;
-
-            // Remove series information from title if present
-            // Pattern: "Book Title (Series Name, #N)" or "Book Title (Series Name #N)"
-            var cleanTitle = string.IsNullOrWhiteSpace(title)
-                ? string.Empty
-                : Regex.Replace(title, @"\s*\([^)]+[,\s]+#\d+\)$", "").Trim();
-
-            var book = new Book
-            {
-                Title = cleanTitle,  // Use cleaned title
-                TitleSlug = resource.ForeignId.ToString(),
-                CleanTitle = Parser.Parser.CleanAuthorName(cleanTitle),
-                ReleaseDate = resource.ReleaseDate,
-                Genres = resource.Genres,
-                RelatedBooks = resource.RelatedWorks
-            };
-
-            book.Links.Add(new Links { Url = resource.Url, Name = "Goodreads Editions" });
-
-                // Goodreads API resources use numeric IDs; canonicalize to gr:{id}.
-                SetBookProviderId(book, "goodreads", resource.ForeignId.ToString());
-
-            if (resource.Books != null)
-            {
-                book.Editions = resource.Books.Select(x => MapEdition(x)).ToList();
-
-                // Don't select monitored edition here - wait until after metadata profile is applied
-                // This ensures we only monitor editions that pass language/content filters
-
-                // fix work title if missing by using most popular edition
-                if (book.Title.IsNullOrWhiteSpace() && book.Editions.Any())
-                {
-                    var mostPopular = book.Editions.MaxBy(x => x.Ratings.Popularity);
-                    if (mostPopular != null)
-                    {
-                        // Clean series information from edition title too
-                        var editionTitle = Regex.Replace(mostPopular.Title, @"\s*\([^)]+[,\s]+#\d+\)$", "").Trim();
-                        book.Title = editionTitle;
-                        book.CleanTitle = Parser.Parser.CleanAuthorName(editionTitle);
-                    }
-                }
-            }
-            else
-            {
-                book.Editions = new List<Edition>();
-            }
-
-            // If we are missing the book release date, set as the earliest edition release date
-            if (!book.ReleaseDate.HasValue)
-            {
-                var editionReleases = book.Editions
-                    .Where(x => x.ReleaseDate.HasValue && x.ReleaseDate.Value.Month != 1 && x.ReleaseDate.Value.Day != 1)
-                    .ToList();
-
-                if (editionReleases.Any())
-                {
-                    book.ReleaseDate = editionReleases.Min(x => x.ReleaseDate.Value);
-                }
-                else
-                {
-                    editionReleases = book.Editions.Where(x => x.ReleaseDate.HasValue).ToList();
-                    if (editionReleases.Any())
-                    {
-                        book.ReleaseDate = editionReleases.Min(x => x.ReleaseDate.Value);
-                    }
-                }
-            }
-
-            // Monitored edition will be selected after metadata profile is applied
-            book.AnyEditionOk = true;
-
-            var ratingCount = book.Editions.Sum(x => x.Ratings.Votes);
-
-            if (ratingCount > 0)
-            {
-                book.Ratings = new Ratings
-                {
-                    Votes = ratingCount,
-                    Value = book.Editions.Sum(x => x.Ratings.Votes * x.Ratings.Value) / ratingCount
-                };
-            }
-            else
-            {
-                book.Ratings = new Ratings { Votes = 0, Value = 0 };
-            }
-
-            return book;
-        }
-
-        // Both live callers consume Goodreads-shaped author/work payloads, so this numeric edition ID is Goodreads identity.
-        private static Edition MapEdition(BookResource resource)
-        {
-            var edition = new Edition
-            {
-                ForeignEditionId = EnsureCanonicalProviderId(resource.ForeignId.ToString(), "gr"),
-                GoodreadsEditionId = resource.ForeignId,
-                TitleSlug = resource.ForeignId.ToString(),
-                Isbn13 = resource.Isbn13,
-                Asin = resource.Asin,
-                Title = resource.Title.CleanSpaces(),
-                Language = resource.Language,
-                Overview = resource.Description,
-                Format = resource.Format,
-                IsEbook = resource.IsEbook,
-                Disambiguation = resource.EditionInformation,
-                Publisher = resource.Publisher,
-                PageCount = resource.NumPages ?? 0,
-                ReleaseDate = resource.ReleaseDate,
-                Ratings = new Ratings { Votes = resource.RatingCount, Value = (decimal)resource.AverageRating }
-            };
-
-            if (resource.ImageUrl.IsNotNullOrWhiteSpace())
-            {
-                var enhancedImageUrl = EnhanceGoodreadsImageUrl(resource.ImageUrl);
-                if (enhancedImageUrl.IsValidHttpUrl())
-                {
-                    edition.Images.Add(new MediaCover.MediaCover
-                    {
-                        Url = enhancedImageUrl,
-                        CoverType = MediaCoverTypes.Cover
-                    });
-                }
-            }
-
-            edition.Links.Add(new Links { Url = resource.Url, Name = "Goodreads Book" });
-
-            return edition;
-        }
-
-        // Language comes directly from the metadata server — no client-side detection/correction.
-        // If language data is wrong, fix it in the golden pipeline on the server.
-
-        private static int GetAuthorId(WorkResource b)
-        {
-            return b.Books.OrderByDescending(x => x.RatingCount * x.AverageRating).FirstOrDefault(x => x.Contributors.Any())?.Contributors.First().ForeignId ?? 0;
-        }
-
-        private static bool IsAuthorContributor(WorkResource work, int authorForeignId)
-        {
-            if (work.Books == null || !work.Books.Any())
-            {
-                return false;
-            }
-
-            // Check if the author appears as a contributor in ANY edition of this work
-            foreach (var book in work.Books)
-            {
-                if (book.Contributors != null && book.Contributors.Any(c => c.ForeignId == authorForeignId))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private Book CreateBookFromSearchResult(SearchJsonResource searchResult)
+        private Book CreateBookFromSearchResult(SearchJsonResource searchResult, BookMediaType? mediaType = null)
         {
             if (searchResult == null || searchResult.Author == null)
             {
@@ -3749,10 +2794,11 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
 
             var book = new Book
             {
+                MediaType = mediaType ?? BookMediaType.Audiobook,
                 GoodreadsWorkId = EnsureCanonicalProviderId(searchResult.WorkId.ToString(), "gr"),
                 Title = searchResult.Title,
                 TitleSlug = searchResult.WorkId.ToString(),
-                CleanTitle = Parser.Parser.CleanAuthorName(searchResult.Title),
+                CleanTitle = StringSuperNormalizer.ComputeBookComparisonKey(searchResult.Title),
                 ReleaseDate = null, // Will be populated when actually adding to DB
                 AudiobookMonitored = false,
                 EbookMonitored = false,
@@ -4538,7 +3584,7 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                 Subtitle = b?.Subtitle,
                 Overview = b?.Description ?? string.Empty,
                 TitleSlug = $"hc:{b?.Id}", // stable unique slug
-                CleanTitle = Parser.Parser.CleanAuthorName(b?.Title ?? string.Empty),
+                CleanTitle = StringSuperNormalizer.ComputeBookComparisonKey(b?.Title),
                 AudiobookMonitored = false,
                 EbookMonitored = false,
                 AnyEditionOk = true,
@@ -4766,7 +3812,7 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             var book = new Book
             {
                 Title = resource.FullTitle,
-                CleanTitle = Parser.Parser.CleanAuthorName(resource.Title ?? string.Empty),
+                CleanTitle = StringSuperNormalizer.ComputeBookComparisonKey(resource.FullTitle),
                 ReleaseDate = resource.ReleaseDate,
                 Overview = resource.Summary ?? resource.Description,
                 MediaType = BookMediaType.Audiobook, // CRITICAL: Audible catalog only returns audiobooks
@@ -4910,11 +3956,10 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                     .ToList();
             }
 
-            // Apply GraphicAudio normalization
-            if (resource.IsGraphicAudio)
-            {
-                edition.NarratorNames = new List<string> { "GraphicAudio" };
-            }
+            // Preserve provider credits. Cast size and performance style never establish a publisher.
+            edition.IsGraphicAudio = resource.IsGraphicAudio;
+            edition.AudioProductionType = resource.IsGraphicAudio ? "GraphicAudio"
+                : AudioProductionDetector.GetProductionType(edition.NarratorNames.Concat(new[] { resource.Title, resource.Subtitle }));
 
             book.Editions.Add(edition);
             EditionPinPolicy.MarkSelectionAsAutomatic(book, book.Editions);
@@ -4948,85 +3993,72 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             return results;
             }
 
-            private void ApplyAuthorSearchSummaries(IEnumerable<Author> authors, string searchProvider)
-            {
-            var candidates = authors?.ToList() ?? new List<Author>();
+        private void ApplyAuthorSearchSummaries(IEnumerable<Author> authors, string searchProvider)
+        {
             var stopwatch = Stopwatch.StartNew();
+            var requested = 0;
+            var received = 0;
+            var stopped = "complete";
 
-            foreach (var author in candidates)
+            foreach (var author in authors)
             {
+                var authorId = GetAuthorMetadataKey(author);
+                if (string.IsNullOrWhiteSpace(authorId) || !authorId.Contains(':'))
+                {
+                    continue;
+                }
+
                 if (stopwatch.Elapsed >= V5AuthorSearchSummaryRequestTimeout)
                 {
-                    _logger.Debug("V5 author summary enrichment reached its time budget for {0}", searchProvider);
+                    stopped = "time budget";
                     break;
                 }
 
+                // Optional search cards must neither take the recovery probe nor open the circuit.
                 if (!_metadataServerHealthGate.CanAttemptWithoutProbe(out _))
                 {
-                    _logger.Debug("Skipping optional V5 author summary enrichment while the metadata server circuit is open");
+                    stopped = "circuit open";
                     break;
                 }
 
-                var authorId = GetAuthorMetadataKey(author);
-                ApplyAuthorSearchSummary(author, TryGetAuthorSummaryFromV5ForSearch(authorId), searchProvider);
-            }
-            }
-
-            private V5.V5AuthorSearchSummary TryGetAuthorSummaryFromV5ForSearch(string prefixedAuthorId)
-            {
-            if (string.IsNullOrWhiteSpace(prefixedAuthorId) || !prefixedAuthorId.Contains(":"))
-            {
-                return null;
+                requested++;
+                var summary = TryGetAuthorSummaryFromV5ForSearch(authorId);
+                if (summary != null)
+                {
+                    ApplyAuthorSearchSummary(author, summary, searchProvider);
+                    received++;
+                }
             }
 
-            var cacheKey = $"v5-search-author-summary:{prefixedAuthorId}";
+            _logger.Debug("V5 author summaries for {0}: requested={1}, received={2}, elapsed={3}ms, status={4}",
+                searchProvider, requested, received, stopwatch.ElapsedMilliseconds, stopped);
+        }
 
+        private V5.V5AuthorSearchSummary TryGetAuthorSummaryFromV5ForSearch(string authorId)
+        {
             try
             {
-                return _authorCache.GetOrAdd(cacheKey,
-                    () =>
-                    {
-                        var metadataServerUrl = _configService.MetadataServerUrl;
-                        var url = $"{metadataServerUrl}/api/v5/author/summary/{Uri.EscapeDataString(prefixedAuthorId)}";
-                        var request = new HttpRequestBuilder(url)
-                            .SetHeader("User-Agent", "Chaptarr/2.0")
-                            .Accept(HttpAccept.Json)
-                            .Build();
-                        request.RequestTimeout = V5AuthorSearchSummaryRequestTimeout;
+                var url = $"{_configService.MetadataServerUrl}/api/v5/author/summary/{Uri.EscapeDataString(authorId)}";
+                var request = new HttpRequestBuilder(url)
+                {
+                    SuppressHttpErrorStatusCodes = new[] { HttpStatusCode.NotFound }
+                }.SetHeader("User-Agent", "Chaptarr/2.0").Accept(HttpAccept.Json).Build();
+                request.RequestTimeout = V5AuthorSearchSummaryRequestTimeout;
 
-                        // Search-card enrichment is optional. It observes the shared circuit
-                        // before starting, but must not open it and block author refreshes,
-                        // book lookups, or import-list sync when this cosmetic request fails.
-                        var response = _httpClient.Get(request);
-                        if (response.StatusCode != HttpStatusCode.OK || response.HasHttpError)
-                        {
-                            throw new AuthorNotFoundException(prefixedAuthorId);
-                        }
-
-                        return JsonConvert.DeserializeObject<V5.V5AuthorSearchSummary>(response.Content, SerializerSettings)
-                            ?? throw new AuthorNotFoundException(prefixedAuthorId);
-                    },
-                    new LazyCacheEntryOptions
-                    {
-                        AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10),
-                        ImmediateAbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10),
-                        Size = 1,
-                        SlidingExpiration = TimeSpan.FromMinutes(2)
-                    });
+                var response = _httpClient.Get(request);
+                return response.StatusCode == HttpStatusCode.OK && !response.HasHttpError
+                    ? JsonConvert.DeserializeObject<V5.V5AuthorSearchSummary>(response.Content, SerializerSettings)
+                    : null;
             }
             catch (Exception ex)
             {
-                _logger.Debug(ex, "V5 author cache lookup failed for {0}", prefixedAuthorId);
+                _logger.Debug(ex, "V5 author summary lookup failed for {0}", authorId);
                 return null;
             }
-            }
+        }
 
-            private static void ApplyAuthorSearchSummary(Author author, V5.V5AuthorSearchSummary summary, string searchProvider)
-            {
-            if (author == null || summary == null)
-            {
-                return;
-            }
+        private static void ApplyAuthorSearchSummary(Author author, V5.V5AuthorSearchSummary summary, string searchProvider)
+        {
 
             if (!string.IsNullOrWhiteSpace(summary.Name))
             {
@@ -5095,7 +4127,7 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             }
 
             author.RemoteProviderIds = remoteProviderIds.Count > 0 ? remoteProviderIds : null;
-            }
+        }
 
             private static bool IsPhotoFromSearchProvider(string photoProvider, string searchProvider)
             {
@@ -5227,73 +4259,6 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
 
             // Fallback to name-based key
             return author.Name ?? author.TitleSlug ?? "unknown";
-        }
-
-        // Helper method to get a unique key for Book
-        private string GetBookKey(Book book)
-        {
-            var providerId = BookIdentity.GetStableWorkProviderIdentityTokens(book).FirstOrDefault()
-                             ?? book.RemoteProviderIds?.FirstOrDefault(id => id.IsNotNullOrWhiteSpace())
-                             ?? BookIdentity.GetEditionProviderIdentityTokens(book).FirstOrDefault();
-            if (!string.IsNullOrEmpty(providerId))
-            {
-                return providerId;
-            }
-            // Fallback to title-based key
-            return book.Title ?? book.TitleSlug ?? "unknown";
-        }
-
-        private static bool TryGetStableWorkPrefix(string providerKey, out string prefix)
-        {
-            prefix = null;
-
-            if (string.IsNullOrWhiteSpace(providerKey))
-            {
-                return false;
-            }
-
-            switch (providerKey.Trim().ToLowerInvariant())
-            {
-                case "hc":
-                case "hardcover":
-                    prefix = "hc";
-                    return true;
-                case "gr":
-                case "goodreads":
-                    prefix = "gr";
-                    return true;
-                case "ol":
-                case "openlibrary":
-                    prefix = "ol";
-                    return true;
-                default:
-                    return false;
-            }
-        }
-
-        // Helper method to get a unique key for Series
-        private string GetSeriesKey(Series series)
-        {
-            // IDs are already stored with prefixes, just return them
-            if (!string.IsNullOrEmpty(series.HardcoverSeriesId))
-            {
-                return series.HardcoverSeriesId;
-            }
-            if (!string.IsNullOrEmpty(series.GoodreadsSeriesId))
-            {
-                return series.GoodreadsSeriesId;
-            }
-            if (!string.IsNullOrEmpty(series.AmazonSeriesAsin))
-            {
-                return series.AmazonSeriesAsin;
-            }
-            if (!string.IsNullOrEmpty(series.OpenLibrarySeriesId))
-            {
-                return series.OpenLibrarySeriesId;
-            }
-
-            // Fallback to title-based key
-            return series.Title ?? series.TitleSlug ?? "unknown";
         }
 
         private Tuple<string, Book, List<Author>> MapV5WorkResponse(V5Resource.V5WorkResponse v5Response, string foreignBookId, BookMediaType mediaType)
@@ -5437,14 +4402,14 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             {
                 edition.RatingCount = edition.LegacyRatingsCount.Value;
             }
-            if (edition.ReadingFormatId == 0)
+            if (edition.ReadingFormatId == EditionReadingFormat.Unknown)
             {
                 edition.ReadingFormatId = edition.Format?.Trim().ToLowerInvariant() switch
                 {
-                    "audiobook" => 2,
-                    "ebook" => 3,
-                    "physical" => 1,
-                    _ => 0
+                    "audiobook" => EditionReadingFormat.Audiobook,
+                    "ebook" => EditionReadingFormat.Ebook,
+                    "physical" => EditionReadingFormat.Print,
+                    _ => EditionReadingFormat.Unknown
                 };
             }
 
@@ -5469,7 +4434,6 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             }
 
             edition.HardcoverEditionId ??= rawHcEditionId;
-            edition.GoodreadsEditionId ??= ProviderIdHelper.StripPrefix(grEditionId);
             edition.Asin ??= ProviderIdHelper.StripPrefix(azEditionId);
             edition.OpenLibraryEditionId ??= ProviderIdHelper.StripPrefix(olEditionId);
             edition.GoogleBooksEditionId ??= ProviderIdHelper.StripPrefix(gbEditionId);
@@ -5516,29 +4480,8 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
                 .ToList();
         }
 
-        private static IEnumerable<string> EnumerateProviderAliases(Dictionary<string, List<string>> providerIds)
-        {
-            if (providerIds == null)
-            {
-                yield break;
-            }
-
-            foreach (var values in providerIds.Values)
-            {
-                if (values == null)
-                {
-                    continue;
-                }
-
-                foreach (var value in values)
-                {
-                    if (!string.IsNullOrWhiteSpace(value))
-                    {
-                        yield return value.Trim();
-                    }
-                }
-            }
-        }
+        private static IEnumerable<string> EnumerateProviderAliases(Dictionary<string, List<string>> providerIds) =>
+            V5Resource.ProviderIdMapCoercion.ToAliasSet(providerIds) ?? Enumerable.Empty<string>();
 
         private static bool TryGetProviderAlias(Dictionary<string, List<string>> providerIds, out string value, params string[] keys)
         {
@@ -5598,21 +4541,8 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             return false;
         }
 
-        private static IEnumerable<string> EnumerateV5ProviderIds(Dictionary<string, object> providerIds)
-        {
-            if (providerIds == null)
-            {
-                yield break;
-            }
-
-            foreach (var raw in providerIds.Values)
-            {
-                foreach (var value in EnumerateProviderValues(raw))
-                {
-                    yield return value;
-                }
-            }
-        }
+        private static IEnumerable<string> EnumerateV5ProviderIds(Dictionary<string, object> providerIds) =>
+            EnumerateProviderAliases(V5Resource.ProviderIdMapCoercion.ToListMap(null, providerIds));
 
         private static IEnumerable<string> EnumerateProviderValues(object raw)
         {
@@ -5742,35 +4672,6 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             }
 
             return author;
-        }
-
-        private static bool LooksLikeV5WorkKey(string key)
-        {
-            if (string.IsNullOrWhiteSpace(key))
-            {
-                return false;
-            }
-
-            key = key.Trim();
-            if (key.Length < 2)
-            {
-                return false;
-            }
-
-            if (key[0] != 'W' && key[0] != 'w')
-            {
-                return false;
-            }
-
-            for (var i = 1; i < key.Length; i++)
-            {
-                if (!char.IsDigit(key[i]))
-                {
-                    return false;
-                }
-            }
-
-            return true;
         }
 
         private void SetAuthorProviderIdFromKey(Author author, string key, string value)

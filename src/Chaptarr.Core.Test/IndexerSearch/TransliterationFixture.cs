@@ -47,7 +47,7 @@ namespace Chaptarr.Core.Test.IndexerSearch
         [Test]
         public void author_query_transliterated_should_return_transliterated_author_name_when_umlauts_exist()
         {
-            var criteria = new AuthorSearchCriteria
+            var criteria = new BookSearchCriteria
             {
                 Author = new Author { Name = "Bäst" }
             };
@@ -59,7 +59,7 @@ namespace Chaptarr.Core.Test.IndexerSearch
         [Test]
         public void author_query_transliterated_should_return_null_for_ascii_author_name()
         {
-            var criteria = new AuthorSearchCriteria
+            var criteria = new BookSearchCriteria
             {
                 Author = new Author { Name = "Jorg Ubermann" }
             };
@@ -71,7 +71,7 @@ namespace Chaptarr.Core.Test.IndexerSearch
         [Test]
         public void author_query_transliterated_should_return_null_when_author_is_null()
         {
-            var criteria = new AuthorSearchCriteria
+            var criteria = new BookSearchCriteria
             {
                 Author = null
             };

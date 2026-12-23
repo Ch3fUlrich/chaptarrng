@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using NzbDrone.Common.EnsureThat;
-using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Books;
+using NzbDrone.Core.Utilities;
 
 namespace NzbDrone.Core.IndexerSearch.Definitions
 {
@@ -19,6 +19,7 @@ namespace NzbDrone.Core.IndexerSearch.Definitions
         public Author Author { get; set; }
         public List<Book> Books { get; set; }
         public List<Book> AuthorCatalog { get; set; }
+        public IndexerSearchStatistics IndexerStatistics { get; } = new();
 
         public string AuthorQuery => GetQueryTitle(Author.Name);
         /// <summary>Author query with German umlauts transliterated (ae/oe/ue/ss); null when the author name has none.</summary>
@@ -71,7 +72,7 @@ namespace NzbDrone.Core.IndexerSearch.Definitions
                                        .Replace("ß", "ss");
             }
 
-            cleanTitle = cleanTitle.RemoveAccent();
+            cleanTitle = UnicodeComparisonNormalizer.NormalizeText(cleanTitle, preserveCase: true);
             cleanTitle = cleanTitle.Trim('+', ' ');
 
             return cleanTitle.Length == 0 ? title : cleanTitle;

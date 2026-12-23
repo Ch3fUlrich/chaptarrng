@@ -218,54 +218,6 @@ namespace Chaptarr.Core.Test.IndexerTests
         }
 
         [Test]
-        public void author_search_criteria_should_generate_extra_variant_when_author_has_umlauts()
-        {
-            var generator = CreateGenerator(maxPages: 1);
-
-            var searchCriteria = new AuthorSearchCriteria
-            {
-                Author = new Author { Name = "Bäst" }
-            };
-
-            var chain = generator.GetSearchRequests(searchCriteria);
-
-            Assert.That(chain.Tiers, Is.EqualTo(2));
-
-            var tier0 = chain.GetTier(0).ToList();
-            Assert.That(tier0, Has.Count.EqualTo(2));
-            Assert.That(tier0[0].First().Url.FullUri, Does.Contain("author=Bast"));
-            Assert.That(tier0[1].First().Url.FullUri, Does.Contain("author=Baest"));
-
-            var tier1 = chain.GetTier(1).ToList();
-            Assert.That(tier1, Has.Count.EqualTo(2));
-            Assert.That(tier1[0].First().Url.FullUri, Does.Contain("q=Bast"));
-            Assert.That(tier1[1].First().Url.FullUri, Does.Contain("q=Baest"));
-        }
-
-        [Test]
-        public void author_search_criteria_should_not_generate_extra_variant_when_author_is_ascii()
-        {
-            var generator = CreateGenerator(maxPages: 1);
-
-            var searchCriteria = new AuthorSearchCriteria
-            {
-                Author = new Author { Name = "Jorg Ubermann" }
-            };
-
-            var chain = generator.GetSearchRequests(searchCriteria);
-
-            Assert.That(chain.Tiers, Is.EqualTo(2));
-
-            var tier0 = chain.GetTier(0).ToList();
-            Assert.That(tier0, Has.Count.EqualTo(1));
-            Assert.That(tier0[0].First().Url.FullUri, Does.Contain("author=Jorg%20Ubermann"));
-
-            var tier1 = chain.GetTier(1).ToList();
-            Assert.That(tier1, Has.Count.EqualTo(1));
-            Assert.That(tier1[0].First().Url.FullUri, Does.Contain("q=Jorg%20Ubermann"));
-        }
-
-        [Test]
         public void torznab_request_generator_should_also_support_umlaut_transliteration()
         {
             var generator = new TorznabRequestGenerator(new TestCapabilitiesProvider())
