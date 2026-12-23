@@ -200,8 +200,8 @@ namespace Chaptarr.Api.V1.RootFolders
         private static bool AnyAuthorAssignedToPath(string path, IEnumerable<NzbDrone.Core.Books.Author> authors)
         {
             return authors.Any(author =>
-                author.AudiobookRootFolderPath.PathEquals(path) ||
-                author.EbookRootFolderPath.PathEquals(path) ||
+                PathsEqual(author.AudiobookRootFolderPath, path) ||
+                PathsEqual(author.EbookRootFolderPath, path) ||
                 IsPathWithinRoot(author.Path, path) ||
                 IsPathWithinRoot(author.AudiobookPath, path) ||
                 IsPathWithinRoot(author.EbookPath, path));
@@ -280,12 +280,12 @@ namespace Chaptarr.Api.V1.RootFolders
             {
                 ApplyRootFolderPathChange(pathChange);
 
-                if (_configService.DefaultAudiobookRootFolderPath.PathEquals(existingRootFolder.Path))
+                if (PathsEqual(_configService.DefaultAudiobookRootFolderPath, existingRootFolder.Path))
                 {
                     _configService.DefaultAudiobookRootFolderPath = model.Path;
                 }
 
-                if (_configService.DefaultEbookRootFolderPath.PathEquals(existingRootFolder.Path))
+                if (PathsEqual(_configService.DefaultEbookRootFolderPath, existingRootFolder.Path))
                 {
                     _configService.DefaultEbookRootFolderPath = model.Path;
                 }
@@ -323,12 +323,12 @@ namespace Chaptarr.Api.V1.RootFolders
 
             _rootFolderService.Remove(id);
 
-            if (_configService.DefaultAudiobookRootFolderPath.PathEquals(rootFolder.Path))
+            if (PathsEqual(_configService.DefaultAudiobookRootFolderPath, rootFolder.Path))
             {
                 _configService.DefaultAudiobookRootFolderPath = string.Empty;
             }
 
-            if (_configService.DefaultEbookRootFolderPath.PathEquals(rootFolder.Path))
+            if (PathsEqual(_configService.DefaultEbookRootFolderPath, rootFolder.Path))
             {
                 _configService.DefaultEbookRootFolderPath = string.Empty;
             }
@@ -343,8 +343,8 @@ namespace Chaptarr.Api.V1.RootFolders
 
             var authors = (_authorService.GetAllAuthors(bypassCache: true) ?? new List<NzbDrone.Core.Books.Author>())
                 .Where(author =>
-                    author.AudiobookRootFolderPath.PathEquals(oldRootPath) ||
-                    author.EbookRootFolderPath.PathEquals(oldRootPath) ||
+                    PathsEqual(author.AudiobookRootFolderPath, oldRootPath) ||
+                    PathsEqual(author.EbookRootFolderPath, oldRootPath) ||
                     IsPathWithinRoot(author.Path, oldRootPath) ||
                     IsPathWithinRoot(author.AudiobookPath, oldRootPath) ||
                     IsPathWithinRoot(author.EbookPath, oldRootPath))
@@ -352,12 +352,12 @@ namespace Chaptarr.Api.V1.RootFolders
 
             foreach (var author in authors)
             {
-                if (author.AudiobookRootFolderPath.PathEquals(oldRootPath))
+                if (PathsEqual(author.AudiobookRootFolderPath, oldRootPath))
                 {
                     author.AudiobookRootFolderPath = newRootPath;
                 }
 
-                if (author.EbookRootFolderPath.PathEquals(oldRootPath))
+                if (PathsEqual(author.EbookRootFolderPath, oldRootPath))
                 {
                     author.EbookRootFolderPath = newRootPath;
                 }
@@ -454,6 +454,13 @@ namespace Chaptarr.Api.V1.RootFolders
             return relativePath.IsNullOrWhiteSpace()
                 ? newRootPath
                 : Path.Combine(newRootPath, relativePath);
+        }
+
+        private static bool PathsEqual(string firstPath, string secondPath)
+        {
+            return !string.IsNullOrWhiteSpace(firstPath) &&
+                   !string.IsNullOrWhiteSpace(secondPath) &&
+                   firstPath.PathEquals(secondPath);
         }
 
         private static bool IsPathWithinRoot(string path, string rootPath)
