@@ -37,6 +37,30 @@ namespace Chaptarr.Core.Test.DecisionEngine
             Assert.That(spec.IsSatisfiedBy(remoteBook, criteria).Accepted, Is.False);
         }
 
+        [TestCase("Effi Briest (Kindle Edition)", "Theodor Fontane", "Theodor Fontane - Effi Briest (2014) (other) (epub)", true)]
+        [TestCase("METAMORPHOSIS (Wisehouse Classics Edition)", "Franz Kafka", "Franz Kafka [Kafka, Franz] - Metamorphosis (2005) (epub)", true)]
+        [TestCase("Effi Briest (Kindle Edition)", "Theodor Fontane", "Theodor Fontane - Der Stechlin (2014) (epub)", false)]
+        [TestCase("It (Part 1)", "Stephen King", "Stephen King - It (epub)", false)]
+        public void should_accept_release_without_the_trailing_edition_note_of_the_catalogue_title(string catalogueTitle, string authorName, string releaseTitle, bool accepted)
+        {
+            var author = new Author { Name = authorName };
+            var book = new Book { Id = 1, Title = catalogueTitle, Author = author };
+            var criteria = new BookSearchCriteria
+            {
+                Author = author,
+                Books = new List<Book> { book },
+                InteractiveSearch = true
+            };
+            var remoteBook = new RemoteBook
+            {
+                Release = new ReleaseInfo { Title = releaseTitle, Author = authorName }
+            };
+
+            var spec = new ReleaseTitleMatchSpecification(LogManager.GetCurrentClassLogger());
+
+            Assert.That(spec.IsSatisfiedBy(remoteBook, criteria).Accepted, Is.EqualTo(accepted));
+        }
+
         [Test]
         public void should_accept_interactive_search_result_when_release_title_omits_author_but_release_author_hint_matches()
         {

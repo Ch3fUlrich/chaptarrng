@@ -83,6 +83,7 @@ namespace NzbDrone.Core.Parser
         private static readonly Regex SubtitleLeadingArticleRegex = new Regex(@"(?<prefix>[:;\-\u2013\u2014]\s+)(?<article>a|an|the)\s+", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex SubtitleArticleInsertionPointRegex = new Regex(@"(?<prefix>[:;\-\u2013\u2014]\s+)(?<head>[\p{L}\p{Nd}])", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex LeadingOptionalArticleRegex = new Regex(@"^(?:a|an|the)\s+", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex TrailingBracketNoteRegex = new Regex(@"^(?<base>.*?\S)\s*[\(\[](?<label>[^\(\)\[\]]+)[\)\]]\s*$", RegexOptions.Compiled);
         private static readonly Regex WhitespaceRegex = new Regex(@"\s+", RegexOptions.Compiled);
         private static readonly Regex SeriesSetTitleRegex = new Regex(@"^(?<series>.+\s+series)\s+\d+[\s-]+books?\s+(?:box(?:ed)?\s+)?set$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex SpaceBeforePunctuationRegex = new Regex(@"\s+([:;,])", RegexOptions.Compiled);
@@ -126,6 +127,13 @@ namespace NzbDrone.Core.Parser
         private static readonly HashSet<string> NumericMetadataTailTokens = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "kbps", "bitrate", "vbr", "cbr", "k", "mb", "gb", "hours", "hour", "hrs", "hr", "minutes", "minute", "mins", "min"
+        };
+
+        // Last word of a trailing bracket that only describes the edition ("Kindle Edition",
+        // "Wisehouse Classics Edition", "Timeless Classics", "Neuausgabe"). The single list for the match variant.
+        private static readonly HashSet<string> EditionNoteClosingWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "edition", "editions", "classics", "annotated", "illustrated", "unabridged", "ausgabe", "neuausgabe", "taschenbuch"
         };
 
         private static readonly string[] OptionalSubtitleArticles = { "The", "A", "An" };
@@ -945,6 +953,13 @@ namespace NzbDrone.Core.Parser
                 AddTitleVariants(context.PrimaryVariants, genericNovelBaseTitle);
             }
 
+            // A catalogue title such as "Effi Briest (Kindle Edition)" only adds an edition note.
+            // Releases name the work without it. Brackets that belong to the name stay required.
+            if (TryGetEditionNoteBaseTitle(primaryTitle, out var editionNoteBaseTitle))
+            {
+                AddTitleVariants(context.PrimaryVariants, editionNoteBaseTitle);
+            }
+
             // AnyEditionOk changes which edition can be accepted after a download; it
             // must not broaden release identity during search. Otherwise, known sibling
             // editions can make a result appear to match the monitored edition.
@@ -1218,6 +1233,33 @@ namespace NzbDrone.Core.Parser
 
             var candidate = title.TrimEnd().Substring(0, title.TrimEnd().Length - suffix.Length).Trim();
             if (string.IsNullOrWhiteSpace(candidate))
+            {
+                return false;
+            }
+
+            baseTitle = candidate;
+            return true;
+        }
+
+        internal static bool TryGetEditionNoteBaseTitle(string title, out string baseTitle)
+        {
+            baseTitle = null;
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                return false;
+            }
+
+            var match = TrailingBracketNoteRegex.Match(title.Trim());
+            if (!match.Success)
+            {
+                return false;
+            }
+
+            var labelTokens = Tokenize(match.Groups["label"].Value);
+            var candidate = match.Groups["base"].Value.Trim();
+            if (labelTokens.Count == 0 ||
+                !EditionNoteClosingWords.Contains(labelTokens[labelTokens.Count - 1]) ||
+                Tokenize(candidate).Count == 0)
             {
                 return false;
             }

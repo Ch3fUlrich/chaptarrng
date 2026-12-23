@@ -1319,6 +1319,65 @@ namespace Chaptarr.Core.Test.Parser
             Assert.That(result.IsMatch, Is.True);
         }
 
+        [TestCase("Effi Briest (Kindle Edition)", "Theodor Fontane", "Theodor Fontane - Effi Briest (2014) (other) (epub)")]
+        [TestCase("Effi Briest (Kindle Edition)", "Theodor Fontane", "Fontane, Theodor - Effi Briest")]
+        [TestCase("METAMORPHOSIS (Wisehouse Classics Edition)", "Franz Kafka", "Franz Kafka - The Metamorphosis (2014) (other) (epub)")]
+        [TestCase("METAMORPHOSIS (Wisehouse Classics Edition)", "Franz Kafka", "Franz Kafka [Kafka, Franz] - Metamorphosis (2005) (epub)")]
+        [TestCase("Hound of the Baskervilles (Timeless Classics)", "Arthur Conan Doyle", "Arthur Conan Doyle - Hound of the Baskervilles (2010) (epub)")]
+        [TestCase("Effi Briest [Neuausgabe]", "Theodor Fontane", "Theodor Fontane - Effi Briest (epub)")]
+        [TestCase("Effi Briest (Taschenbuch)", "Theodor Fontane", "Theodor Fontane - Effi Briest (epub)")]
+        public void should_match_release_naming_the_title_without_a_trailing_edition_note(string catalogueTitle, string authorName, string releaseTitle)
+        {
+            var author = new Author { Name = authorName };
+            var target = new Book { Id = 1, Title = catalogueTitle, Author = author };
+
+            var result = ReleaseTitleMatchScorer.FindBestMatch(releaseTitle, authorName, new[] { target }, authorName, new[] { target });
+
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result.IsMatch, Is.True);
+        }
+
+        [TestCase("Effi Briest (Kindle Edition)", "Theodor Fontane", "Theodor Fontane - Der Stechlin (2014) (epub)")]
+        [TestCase("Effi Briest (Kindle Edition)", "Theodor Fontane", "Theodor Fontane - Frau Jenny Treibel (epub)")]
+        [TestCase("It (Part 1)", "Stephen King", "Stephen King - It (epub)")]
+        [TestCase("Emma (Volume 2)", "Jane Austen", "Jane Austen - Emma (epub)")]
+        [TestCase("Dune (1965)", "Frank Herbert", "Frank Herbert - Dune (epub)")]
+        [TestCase("Harry Potter (Hörbuch-Box)", "J. K. Rowling", "J. K. Rowling - Harry Potter (epub)")]
+        [TestCase("Dune (Dune Chronicles)", "Frank Herbert", "Frank Herbert - Dune (epub)")]
+        public void should_still_require_brackets_that_belong_to_the_name_and_refuse_other_books(string catalogueTitle, string authorName, string releaseTitle)
+        {
+            var author = new Author { Name = authorName };
+            var target = new Book { Id = 1, Title = catalogueTitle, Author = author };
+
+            var result = ReleaseTitleMatchScorer.FindBestMatch(releaseTitle, authorName, new[] { target }, authorName, new[] { target });
+
+            Assert.That(result?.IsMatch == true, Is.False);
+        }
+
+        [TestCase("Effi Briest (Kindle Edition)", "Effi Briest")]
+        [TestCase("METAMORPHOSIS (Wisehouse Classics Edition)", "METAMORPHOSIS")]
+        [TestCase("Hound of the Baskervilles (Timeless Classics)", "Hound of the Baskervilles")]
+        [TestCase("Effi Briest [Annotated]", "Effi Briest")]
+        [TestCase("Effi Briest (neuausgabe)", "Effi Briest")]
+        [TestCase("Effi Briest (ILLUSTRATED EDITION)", "Effi Briest")]
+        public void should_find_the_base_title_of_an_edition_note(string title, string expected)
+        {
+            Assert.That(ReleaseTitleMatchScorer.TryGetEditionNoteBaseTitle(title, out var baseTitle), Is.True);
+            Assert.That(baseTitle, Is.EqualTo(expected));
+        }
+
+        [TestCase("It (Part 1)")]
+        [TestCase("Emma (Volume 2)")]
+        [TestCase("Dune (1965)")]
+        [TestCase("Harry Potter (Hörbuch-Box)")]
+        [TestCase("(Kindle Edition)")]
+        [TestCase("Effi Briest")]
+        [TestCase("Effi Briest (Kindle Edition) Teil 2")]
+        public void should_not_treat_other_brackets_as_edition_notes(string title)
+        {
+            Assert.That(ReleaseTitleMatchScorer.TryGetEditionNoteBaseTitle(title, out _), Is.False);
+        }
+
         [Test]
         public void should_match_germanic_title_transliteration()
         {
