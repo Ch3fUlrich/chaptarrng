@@ -84,6 +84,8 @@ namespace NzbDrone.Core.Parser
         private static readonly Regex SubtitleArticleInsertionPointRegex = new Regex(@"(?<prefix>[:;\-\u2013\u2014]\s+)(?<head>[\p{L}\p{Nd}])", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex LeadingOptionalArticleRegex = new Regex(@"^(?:a|an|the)\s+", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex TrailingBracketNoteRegex = new Regex(@"^(?<base>.*?\S)\s*[\(\[](?<label>[^\(\)\[\]]+)[\)\]]\s*$", RegexOptions.Compiled);
+        private static readonly Regex EbookWordRegex = new Regex(@"\be[\s-]book\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex BareNumberRegex = new Regex(@"^(?:\d+|[ivxlc]+)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex WhitespaceRegex = new Regex(@"\s+", RegexOptions.Compiled);
         private static readonly Regex SeriesSetTitleRegex = new Regex(@"^(?<series>.+\s+series)\s+\d+[\s-]+books?\s+(?:box(?:ed)?\s+)?set$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex SpaceBeforePunctuationRegex = new Regex(@"\s+([:;,])", RegexOptions.Compiled);
@@ -136,13 +138,14 @@ namespace NzbDrone.Core.Parser
             "edition", "editions", "classics", "annotated", "illustrated", "unabridged", "ausgabe", "neuausgabe", "taschenbuch"
         };
 
-        // Any of these (or a bare number) in the bracket names another scope or another text, whatever its last word:
+        // Any of these (or a bare number, also a Roman one) in the bracket names another scope or another text, whatever its last word:
         // "3-Book Box Set Edition", "Part 2 Kindle Edition", "Graphic Novel Edition".
         private static readonly HashSet<string> EditionNoteIdentityWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "part", "parts", "volume", "volumes", "vol", "vols", "book", "books", "episode", "box", "boxed", "boxset", "set", "bundle",
             "collection", "omnibus", "trilogy", "series", "complete", "teil", "teile", "band", "bände", "baende", "buch", "bücher",
-            "folge", "sammelband", "gesamtausgabe", "one", "two", "three", "four", "five", "i", "ii", "iii", "iv", "v",
+            "folge", "sammelband", "gesamtausgabe", "one", "two", "three", "four", "five",
+            "bk", "bks", "bd", "tl", "pt", "nr", "no", "chapter", "kapitel",
             "graphic", "comic", "manga", "abridged", "adapted", "adaptation", "dramatized", "dramatised", "summary", "study", "guide",
             "workbook", "companion", "readers"
         };
@@ -1264,11 +1267,11 @@ namespace NzbDrone.Core.Parser
             var remaining = title.Trim();
             for (var match = TrailingBracketNoteRegex.Match(remaining); match.Success; match = TrailingBracketNoteRegex.Match(remaining))
             {
-                var labelTokens = Tokenize(match.Groups["label"].Value);
+                var labelTokens = Tokenize(EbookWordRegex.Replace(match.Groups["label"].Value, "ebook"));
                 var candidate = match.Groups["base"].Value.Trim();
                 if (labelTokens.Count == 0 ||
                     !EditionNoteClosingWords.Contains(labelTokens[labelTokens.Count - 1]) ||
-                    labelTokens.Any(token => EditionNoteIdentityWords.Contains(token) || token.All(char.IsDigit)) ||
+                    labelTokens.Any(token => EditionNoteIdentityWords.Contains(token) || BareNumberRegex.IsMatch(token)) ||
                     Tokenize(candidate).Count == 0)
                 {
                     break;

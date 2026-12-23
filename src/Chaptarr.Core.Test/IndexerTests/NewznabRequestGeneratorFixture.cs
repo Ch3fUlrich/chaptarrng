@@ -157,6 +157,12 @@ namespace Chaptarr.Core.Test.IndexerTests
         }
 
         [Test]
+        public void should_keep_the_edition_note_in_the_main_title_that_soulseek_compares()
+        {
+            Assert.That(BookSearchCriteria.GetMainSearchTitle("Dune [Kindle Edition]", "Frank Herbert"), Is.EqualTo("Dune [Kindle Edition]"));
+        }
+
+        [Test]
         public void author_with_umlauts_and_ascii_title_should_only_duplicate_author_bearing_tiers()
         {
             var generator = CreateGenerator(maxPages: 1);

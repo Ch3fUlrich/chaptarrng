@@ -28,9 +28,9 @@ namespace NzbDrone.Core.IndexerSearch.Definitions
         // Including the author here can double-apply author terms (hurting recall) and breaks book-search endpoints
         // that expect a clean title (e.g., Newznab's t=book&author=...&title=...).
         /// <summary>Main-title search query: the book title with any author prefix and parenthetical series removed, reduced to a compact query.</summary>
-        public string BookQuery => GetQueryTitle(GetMainSearchTitle(EffectiveSearchTitle, Author?.Name));
+        public string BookQuery => GetQueryTitle(GetMainSearchTitle(WithoutEditionNote(EffectiveSearchTitle), Author?.Name));
         /// <summary>Title query with German umlauts transliterated (ae/oe/ue/ss); null when the title has none.</summary>
-        public string BookQueryTransliterated => GetTransliteratedQueryTitle(GetMainSearchTitle(EffectiveSearchTitle, Author?.Name));
+        public string BookQueryTransliterated => GetTransliteratedQueryTitle(GetMainSearchTitle(WithoutEditionNote(EffectiveSearchTitle), Author?.Name));
 
         // Audible-style titles end in a series position ("..., Book 4") that release names almost never
         // carry. Null when the title has no such suffix, so callers can skip the extra search tier.
@@ -136,18 +136,19 @@ namespace NzbDrone.Core.IndexerSearch.Definitions
             return trimmed;
         }
 
+        // An edition note ("Taschenbuch", "Kindle Edition") rarely appears in a release name. Only the two
+        // queries leave it out: Soulseek compares files with the main title and must keep every word of it.
+        private static string WithoutEditionNote(string title)
+        {
+            return ReleaseTitleMatchScorer.TryGetEditionNoteBaseTitle(title, out var baseTitle) ? baseTitle : title;
+        }
+
         internal static string GetMainSearchTitle(string title, string author)
         {
             var titleWithoutAuthor = RemoveLeadingAuthorPrefix(title, author);
             if (string.IsNullOrWhiteSpace(titleWithoutAuthor))
             {
                 return titleWithoutAuthor;
-            }
-
-            // An edition note ("Taschenbuch", "Kindle Edition") rarely appears in a release name.
-            if (ReleaseTitleMatchScorer.TryGetEditionNoteBaseTitle(titleWithoutAuthor, out var editionNoteBaseTitle))
-            {
-                titleWithoutAuthor = editionNoteBaseTitle;
             }
 
             var mainTitle = titleWithoutAuthor.SplitBookTitle(author).Item1;

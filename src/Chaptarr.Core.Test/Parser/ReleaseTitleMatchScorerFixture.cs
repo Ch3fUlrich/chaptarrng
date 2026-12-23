@@ -1365,6 +1365,8 @@ namespace Chaptarr.Core.Test.Parser
         [TestCase("Effi Briest (neuausgabe)", "Effi Briest")]
         [TestCase("Effi Briest (ILLUSTRATED EDITION)", "Effi Briest")]
         [TestCase("Effi Briest (2nd Edition)", "Effi Briest")]
+        [TestCase("Effi Briest [E-Book Edition]", "Effi Briest")]
+        [TestCase("The Lord of the Rings (Bk VI Kindle Edition) [Annotated]", "The Lord of the Rings (Bk VI Kindle Edition)")]
         [TestCase("Effi Briest (Kindle Edition) [Neuausgabe]", "Effi Briest")]
         [TestCase("It (Part 1) (Kindle Edition)", "It (Part 1)")]
         public void should_find_the_base_title_of_an_edition_note(string title, string expected)
@@ -1384,6 +1386,7 @@ namespace Chaptarr.Core.Test.Parser
         [TestCase("Foundation (3-Book Box Set Edition)")]
         [TestCase("Die Ritter (Band 2 Taschenbuch)")]
         [TestCase("Faust (2 Taschenbuch)")]
+        [TestCase("Faust (II Taschenbuch)")]
         public void should_not_treat_other_brackets_as_edition_notes(string title)
         {
             Assert.That(ReleaseTitleMatchScorer.TryGetEditionNoteBaseTitle(title, out _), Is.False);
