@@ -127,7 +127,12 @@ namespace NzbDrone.Core.Indexers.Newznab
                 // Reversed word order is only useful when the primary query returned no releases.
                 // Keep it in its own tier so order-independent Torznab backends do not receive a
                 // duplicate request after a successful title-plus-author search.
-                pageableRequests.AddTier();
+                // Two spellings (ö and oe) stay together: an unrelated hit for one of them must not
+                // end the search before the other word order was asked.
+                if (transliteratedAuthor == authorQuery && transliteratedBook == bookQuery)
+                {
+                    pageableRequests.AddTier();
+                }
 
                 AddVariant(pageableRequests,
                     searchCategories,
