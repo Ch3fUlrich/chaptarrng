@@ -82,9 +82,9 @@
     <Copyright>Copyright 2017-$([System.DateTime]::Now.ToString('yyyy')) chaptarr.com (GNU General Public v3)</Copyright>
 
     <!-- Chaptarr Development Version -->
-    <AssemblyVersion>0.9.1082.0</AssemblyVersion>
-    <AssemblyFileVersion>0.9.1082.0</AssemblyFileVersion>
-    <AssemblyInformationalVersion>0.9.1082</AssemblyInformationalVersion>
+    <AssemblyVersion>0.9.1088.0</AssemblyVersion>
+    <AssemblyFileVersion>0.9.1088.0</AssemblyFileVersion>
+    <AssemblyInformationalVersion>0.9.1088</AssemblyInformationalVersion>
     <AssemblyConfiguration>$(Configuration)-chaptarr-dev</AssemblyConfiguration>
     <NeutralLanguage>en</NeutralLanguage>
 

@@ -87,6 +87,16 @@ RUN --mount=type=bind,source=packaging/scripts/update-ubuntu-index.sh,target=/tm
 
 # Copy Node + Yarn from the official Node image (avoids curl|bash installers).
 COPY --from=node /usr/local /usr/local
+# npm is only used in the node/browser stages. Keep its bundled dependencies out
+# of build images while retaining the Node.js and Yarn tools used below.
+RUN rm -rf /usr/local/lib/node_modules/npm \
+    && rm -f /usr/local/bin/npm /usr/local/bin/npx \
+    && test -x /usr/local/bin/node \
+    && test -x /usr/local/bin/yarn \
+    && ! command -v npm \
+    && ! command -v npx \
+    && node --version \
+    && yarn --version
 ENV PATH="/usr/local/go/bin:${PATH}"
 
 # Copy only dependency manifests so cache is preserved when code changes

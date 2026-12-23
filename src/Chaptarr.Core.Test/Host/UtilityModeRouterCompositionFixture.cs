@@ -1,10 +1,14 @@
+using System.Collections.Generic;
 using DryIoc;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using Moq;
 using NLog;
 using NUnit.Framework;
 using NzbDrone.Common;
 using NzbDrone.Common.Composition.Extensions;
 using NzbDrone.Common.EnvironmentInfo;
+using NzbDrone.Common.Options;
 using NzbDrone.Common.Processes;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Datastore;
@@ -16,6 +20,31 @@ namespace Chaptarr.Core.Test.Host
     [TestFixture]
     public class UtilityModeRouterCompositionFixture
     {
+        [Test]
+        public void should_register_rollback_utility_dependencies_explicitly()
+        {
+            using var container = new Container(rules => rules.WithNzbDroneRules());
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string>
+                {
+                    ["Chaptarr:Postgres:Host"] = "rollback-db"
+                })
+                .Build();
+
+            Bootstrap.RegisterUtilityOptions(container, configuration);
+            Bootstrap.RegisterRemoteAccessAdapter(container);
+            Bootstrap.RegisterConfigFileProvider(container);
+
+            Assert.That(container.Resolve<IOptions<PostgresOptions>>().Value.Host, Is.EqualTo("rollback-db"));
+            Assert.That(container.IsRegistered<IOptions<AppOptions>>(), Is.True);
+            Assert.That(container.IsRegistered<IOptions<AuthOptions>>(), Is.True);
+            Assert.That(container.IsRegistered<IOptions<ServerOptions>>(), Is.True);
+            Assert.That(container.IsRegistered<IOptions<LogOptions>>(), Is.True);
+            Assert.That(container.IsRegistered<IOptions<UpdateOptions>>(), Is.True);
+            Assert.That(container.IsRegistered<IRemoteAccessAdapter>(), Is.True);
+            Assert.That(container.IsRegistered<IConfigFileProvider>(), Is.True);
+        }
+
         [Test]
         public void should_not_resolve_config_service_while_composing_migration_utility_router()
         {

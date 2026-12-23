@@ -288,6 +288,13 @@ class EditRootFolderModalContent extends Component {
                   </FormGroup>
 
                   {
+                    rootFolderId && path?.previousValue && path?.value !== path.previousValue &&
+                      <Alert kind={kinds.WARNING}>
+                        {translate('ui.rootFolder.pathChangeHelpTextWarning')}
+                      </Alert>
+                  }
+
+                  {
                     !isFolderTypeFixed &&
                       <FormGroup>
                         <FormLabel>

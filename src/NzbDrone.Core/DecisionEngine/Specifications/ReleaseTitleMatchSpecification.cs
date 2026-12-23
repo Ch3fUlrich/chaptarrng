@@ -63,6 +63,11 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
 
             if (best == null)
             {
+                if (GetExactParsedBookIdentity(subject, context) != null)
+                {
+                    return Decision.Accept();
+                }
+
                 _logger.Trace("[TITLE-MATCH] Soft-filter mismatch (no match candidate). Release='{0}' ReleaseAuthor='{1}' SearchAuthor='{2}' Books={3}",
                     subject.Release.Title,
                     authorHint ?? "<null>",
@@ -71,14 +76,20 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
                 return Decision.RejectSoftFilter("Title/Author mismatch", "Matching");
             }
 
-            var identity = ReleaseIdentityEvidence.Analyze(subject.Release, context.Author, best.Book, best);
+            var identity = ReleaseIdentityEvidence.Analyze(
+                subject.Release,
+                context.Author,
+                best.Book,
+                best,
+                subject.ParsedBookInfo?.AuthorName);
             if (identity.HasStructuredAuthorMismatch)
             {
                 return Decision.RejectSoftFilter("Title/Author mismatch", "Matching");
             }
 
             if (searchCriteria is BookSearchCriteria { InteractiveSearch: true } &&
-                MatchesOnlyBaseOfMonitoredEditionSubtitle(best))
+                MatchesOnlyBaseOfMonitoredEditionSubtitle(best) &&
+                !IsSameBook(GetExactParsedBookIdentity(subject, context), best.Book))
             {
                 return Decision.RejectSoftFilter("Title/Author mismatch", "Matching");
             }
@@ -105,6 +116,84 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
             }
 
             return Decision.Accept();
+        }
+
+        private static Book GetExactParsedBookIdentity(RemoteBook subject, TitleMatchContext context)
+        {
+            var parsedBookTitle = subject?.ParsedBookInfo?.BookTitle?.Trim();
+            if (string.IsNullOrWhiteSpace(parsedBookTitle) ||
+                string.IsNullOrWhiteSpace(subject?.Release?.Title) ||
+                context?.Author == null)
+            {
+                return null;
+            }
+
+            if (!string.IsNullOrWhiteSpace(subject.Release.Author))
+            {
+                if (!ReleaseIdentityEvidence.MatchesExpectedAuthor(context.Author, subject.Release.Author))
+                {
+                    return null;
+                }
+            }
+            else if (!ReleaseIdentityEvidence.MatchesExpectedAuthor(context.Author, subject.ParsedBookInfo.AuthorName))
+            {
+                return null;
+            }
+
+            var parsedTitleTokens = ReleaseTitleMatchScorer.Tokenize(parsedBookTitle);
+            var releaseTokens = ReleaseTitleMatchScorer.Tokenize(
+                NzbDrone.Core.Parser.Parser.CleanReleaseTitleForParsing(subject.Release.Title));
+            if (parsedTitleTokens.Count == 0 ||
+                !ReleaseTitleMatchScorer.FindExactTitleSpans(releaseTokens, parsedTitleTokens).Any())
+            {
+                return null;
+            }
+
+            var matchingBooks = context.Books
+                .Where(book => MatchesExactBookOrMonitoredEditionBaseTitle(book, parsedTitleTokens))
+                .ToList();
+
+            return matchingBooks.Count == 1 ? matchingBooks[0] : null;
+        }
+
+        private static bool IsSameBook(Book left, Book right)
+        {
+            return ReferenceEquals(left, right) ||
+                   (left?.Id > 0 && right?.Id > 0 && left.Id == right.Id);
+        }
+
+        private static bool MatchesExactBookOrMonitoredEditionBaseTitle(Book book, IReadOnlyList<string> parsedTitleTokens)
+        {
+            if (book == null || parsedTitleTokens == null || parsedTitleTokens.Count == 0)
+            {
+                return false;
+            }
+
+            if (TokenSequencesMatch(parsedTitleTokens, ReleaseTitleMatchScorer.Tokenize(book.Title)))
+            {
+                return true;
+            }
+
+            var edition = ReleaseTitleMatchScorer.GetSelectedEdition(book);
+            var subtitle = edition?.Subtitle;
+            if (string.IsNullOrWhiteSpace(subtitle))
+            {
+                subtitle = book.Subtitle;
+            }
+
+            return edition != null &&
+                   !string.IsNullOrWhiteSpace(edition.Title) &&
+                   !string.IsNullOrWhiteSpace(subtitle) &&
+                   ReleaseTitleMatchScorer.TryGetKnownSubtitleBaseTitle(edition.Title, subtitle, out var baseTitle) &&
+                   TokenSequencesMatch(parsedTitleTokens, ReleaseTitleMatchScorer.Tokenize(baseTitle));
+        }
+
+        private static bool TokenSequencesMatch(IReadOnlyList<string> left, IReadOnlyList<string> right)
+        {
+            return left?.Count > 0 &&
+                   right != null &&
+                   left.Count == right.Count &&
+                   left.SequenceEqual(right, StringComparer.OrdinalIgnoreCase);
         }
 
         private static bool MatchesOnlyBaseOfMonitoredEditionSubtitle(TitleMatchResult match)

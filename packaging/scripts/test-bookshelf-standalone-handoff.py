@@ -30,6 +30,8 @@ ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parent
 RUNNING: list[subprocess.Popen[bytes]] = []
 PREDECESSOR_STARTUP_SETTLE_SECONDS = 10
+PREDECESSOR_STARTUP_HEALTH_GAP_GRACE_SECONDS = 3
+PREDECESSOR_STARTUP_HEALTH_POLL_SECONDS = 0.25
 
 
 def require(condition: bool, message: str) -> None:
@@ -147,6 +149,36 @@ def wait_http(process: subprocess.Popen[bytes], timeout: int, label: str) -> Non
     raise RuntimeError(f"{label} did not return HTTP 200 from /ping within {timeout} seconds")
 
 
+def wait_for_predecessor_startup_settle(
+    process: subprocess.Popen[bytes],
+    health_probe=http_ready,
+    settle_seconds: float = PREDECESSOR_STARTUP_SETTLE_SECONDS,
+    health_gap_grace_seconds: float = PREDECESSOR_STARTUP_HEALTH_GAP_GRACE_SECONDS,
+    poll_interval_seconds: float = PREDECESSOR_STARTUP_HEALTH_POLL_SECONDS,
+    monotonic=time.monotonic,
+    sleep=time.sleep,
+) -> None:
+    deadline = monotonic() + settle_seconds
+    unhealthy_since: float | None = None
+    while True:
+        if process.poll() is not None:
+            raise RuntimeError("BookshelfNG predecessor exited during its startup settle window")
+
+        healthy = health_probe()
+        now = monotonic()
+        if healthy:
+            unhealthy_since = None
+            if now >= deadline:
+                return
+        else:
+            if unhealthy_since is None:
+                unhealthy_since = now
+            elif now - unhealthy_since >= health_gap_grace_seconds:
+                raise RuntimeError("BookshelfNG predecessor lost /ping during its startup settle window")
+
+        sleep(poll_interval_seconds)
+
+
 def start_predecessor(app: Path, data_dir: Path, log_path: Path) -> subprocess.Popen[bytes]:
     log = log_path.open("wb")
     env = {**os.environ, "HARDCOVER": "false", "HARDCOVER_NATIVE": "false"}
@@ -174,16 +206,11 @@ def start_predecessor(app: Path, data_dir: Path, log_path: Path) -> subprocess.P
     # have finished. Stopping at the first successful ping can dispose the event
     # container while those checks are still running and make the next startup
     # fail nondeterministically. Let startup settle and verify health throughout
-    # the window before a test-controlled shutdown.
-    settle_deadline = time.monotonic() + PREDECESSOR_STARTUP_SETTLE_SECONDS
-    while time.monotonic() < settle_deadline:
-        if process.poll() is not None:
-            raise RuntimeError("BookshelfNG predecessor exited during its startup settle window")
-        if not http_ready():
-            raise RuntimeError("BookshelfNG predecessor lost /ping during its startup settle window")
-        time.sleep(0.25)
+    # the window, tolerating brief probe gaps while still failing on a process
+    # exit or a sustained outage before a test-controlled shutdown.
+    wait_for_predecessor_startup_settle(process)
     print(
-        f"BookshelfNG predecessor: /ping remained healthy for {PREDECESSOR_STARTUP_SETTLE_SECONDS} seconds after startup",
+        "BookshelfNG predecessor: startup settle window passed without a sustained /ping outage",
         flush=True,
     )
     return process

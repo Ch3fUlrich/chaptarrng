@@ -135,6 +135,9 @@ jobs:
       checks: write
       contents: read
       pull-requests: read
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     with:
       action: publish
       runner_pool: public
@@ -777,11 +780,18 @@ jobs:
           if [[ "$FLAVOR" == x86 ]]; then
             image="local/chaptarrng-release-x86-handoff-fixture:$GITHUB_RUN_ID"
             fixture_options=(--preinitialized-source-auxiliary-databases --exclude-legacy-x86-mam-indexer)
+            # The pinned BookshelfNG .76 x86 predecessor performs a startup
+            # time-service request. Its bundled .NET 10 x86 runtime can exit
+            # with AccessViolationException when the offline fixture forces
+            # that request to throw, so let this synthetic, secret-free case
+            # complete its startup check.
+            network=bridge
           else
             image="chaptarrng-release-handoff-${RID}:$GITHUB_RUN_ID"
             docker build -t "$image" -f "integration/standalone-handoff/Dockerfile.$FLAVOR" integration/standalone-handoff
+            network=none
           fi
-          docker run --rm --network none --user "$(id -u):$(id -g)" \
+          docker run --rm --network "$network" --user "$(id -u):$(id -g)" \
             --cap-drop ALL --security-opt no-new-privileges --pids-limit 512 --memory 6g --cpus 2 \
             -e TMPDIR=/work/work -v "$PWD:/repo:ro" \
             -v "$RUNNER_TEMP/standalone-predecessor:/predecessor:ro" \
@@ -825,8 +835,8 @@ jobs:
             extension: tar.gz
             predecessor_sha256: 4f660a1367e28c01660c2e082c4f1778f652cca34affc0dba55d3f47ef67f747
           - rid: osx-arm64
-            # Explicit native ARM64 route; macos-14 was retired on 2026-11-02.
-            runner: macos-26
+            # Explicit native ARM64 hosted route; macos-14 was retired on 2026-11-02.
+            runner: macos-15
             extension: tar.gz
             predecessor_sha256: d964bb1146b6c9e313758a967815f53f8d9aa45314bc30cfa55e96bb299433ce
           - rid: win-x64

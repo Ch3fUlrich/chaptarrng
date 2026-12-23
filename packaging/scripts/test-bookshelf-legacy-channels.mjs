@@ -685,6 +685,18 @@ test('release builds and verifies desktop migration candidates only behind all r
   assert.match(publishJob, /ChaptarrNG-\$\{VERSION\}-bookshelfng\.flatpak/);
 });
 
+test('Linux x86 installed handoff lets the pinned predecessor complete its startup check', () => {
+  const workflow = read('.github/workflows/release.yml');
+  const job = readWorkflowJob(workflow, 'installed-release-linux');
+  const handoff = job.match(/- name: Exercise installed migration and forced rollback[\s\S]*?(?=\n    - name: Record runner kernel)/)?.[0];
+
+  assert.ok(handoff, 'the installed migration and rollback step exists');
+  assert.match(handoff, /if \[\[ "\$FLAVOR" == x86 \]\]; then[\s\S]*?network=bridge[\s\S]*?else[\s\S]*?network=none[\s\S]*?fi[\s\S]*?docker run --rm --network "\$network"/,
+    'only the pinned x86 predecessor gets network access for its startup time check');
+  assert.match(handoff, /preinitialized-source-auxiliary-databases/,
+    'the x86 source fixture retains its initialized auxiliary databases');
+});
+
 test('release pins Cloudron and Compose candidates to the built standard image digest', () => {
   const workflow = read('.github/workflows/release.yml');
   const builder = read('packaging/scripts/build-bookshelf-container-platform-candidates.sh');

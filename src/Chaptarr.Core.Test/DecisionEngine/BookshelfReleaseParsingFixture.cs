@@ -110,8 +110,8 @@ namespace Chaptarr.Core.Test.DecisionEngine
         }
 
         [TestCase(true, true)]
-        [TestCase(false, false)]
-        public void migrated_identified_releases_should_keep_source_matching_instead_of_the_native_subtitle_filter(bool compatibility, bool accepted)
+        [TestCase(false, true)]
+        public void identified_releases_should_accept_exact_book_and_author_when_the_monitored_edition_has_a_subtitle(bool compatibility, bool accepted)
         {
             var config = new Mock<IConfigService>();
             config.SetupGet(c => c.BookshelfMatchCompatibility).Returns(compatibility);

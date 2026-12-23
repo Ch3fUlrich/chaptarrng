@@ -30,6 +30,11 @@ on:
         required: false
         type: string
         default: macos-15-intel
+    secrets:
+      DOCKERHUB_USERNAME:
+        required: true
+      DOCKERHUB_TOKEN:
+        required: true
   workflow_dispatch:
     inputs:
       action:
@@ -257,6 +262,10 @@ jobs:
       env:
         TMPDIR: ${{ runner.temp }}
       run: python3 packaging/scripts/test-desktop-supervisor-signals.py
+
+    - name: Test standalone handoff predecessor health settling
+      if: matrix.platform == 'linux-x64'
+      run: python3 packaging/scripts/test-standalone-handoff-health.py
 
     - name: Test workflow runner policy
       if: matrix.platform == 'linux-x64'
@@ -850,10 +859,13 @@ jobs:
       )
     runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-postgres-migrations"]}}', github.run_id)) }}
     env:
-      CHAPTARRNG_POSTGRES_IMAGE: public.ecr.aws/docker/library/postgres:16-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
+      CHAPTARRNG_POSTGRES_IMAGE: docker.io/library/postgres:16-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
     services:
       postgres:
-        image: public.ecr.aws/docker/library/postgres:16-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
+        image: docker.io/library/postgres:16-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
+        credentials:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
         env:
           POSTGRES_USER: chaptarr
           POSTGRES_PASSWORD: chaptarr
@@ -871,6 +883,19 @@ jobs:
         ref: ${{ inputs.action == 'publish' && inputs.release_tag != '' && inputs.release_sha || github.sha }}
         persist-credentials: false
 
+    - name: Check out current PostgreSQL validation helpers
+      if: inputs.action == 'publish' && inputs.release_tag != ''
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        ref: ${{ github.sha }}
+        path: workflow-tools
+        sparse-checkout: |
+          scripts/setup-acceptance-python.sh
+          scripts/setup-postgres-test-tools.sh
+          scripts/requirements.txt
+        sparse-checkout-cone-mode: false
+        persist-credentials: false
+
     - name: Configure user-writable .NET install directory
       shell: bash
       run: |
@@ -885,7 +910,9 @@ jobs:
         dotnet-version: 11.0.101
 
     - name: Use the service image for PostgreSQL clients
-      run: bash scripts/setup-postgres-test-tools.sh
+      env:
+        POSTGRES_VALIDATION_ROOT: ${{ inputs.action == 'publish' && inputs.release_tag != '' && 'workflow-tools' || '.' }}
+      run: bash "$POSTGRES_VALIDATION_ROOT/scripts/setup-postgres-test-tools.sh"
 
     - name: Create databases
       shell: bash

@@ -2,8 +2,8 @@
   "version": 1,
   "scope": "Bounded 2026-10-31 UI/task-label source follow-up; 18 new IDs and ten reused IDs. Task/protocol identifiers and raw values stay unchanged.",
   "counts": {
-    "messages": 28,
-    "sourceCallsites": 62,
+    "messages": 29,
+    "sourceCallsites": 63,
     "excludedCallsites": 0
   },
   "records": [
@@ -124,6 +124,21 @@
           "line": 416,
           "sourceLine": "const grabError = hasMessage ? responseMessage : translate('ui.release.queueFailed');",
           "sourceLineSha256": "077b03dc089405468a2bc2b9cb15bc0b877428927994fb22be7f7115e277d597"
+        }
+      ],
+      "status": "new source; target translations pending"
+    },
+    {
+      "id": "ui.rootFolder.pathChangeHelpTextWarning",
+      "source": "This updates ChaptarrNG's saved paths only. The same files must already be visible under the new path; this does not move media on disk.",
+      "sourceFingerprint": "1755a907f7e1141ec9818a13825fcf000729fbfcb66c7409151269a5d343058e",
+      "protectedLiterals": [],
+      "callsites": [
+        {
+          "file": "frontend/src/Settings/MediaManagement/RootFolder/EditRootFolderModalContent.js",
+          "line": 293,
+          "sourceLine": "{translate('ui.rootFolder.pathChangeHelpTextWarning')}",
+          "sourceLineSha256": "8bebb3325341d1f9ab19a67ed54804247f9750281a14194118a95c2bbf0f95ce"
         }
       ],
       "status": "new source; target translations pending"

@@ -131,6 +131,24 @@ namespace Chaptarr.Core.Test.Indexers
         }
 
         [Test]
+        public void should_place_reversed_author_title_query_in_a_fallback_tier()
+        {
+            var generator = CreateGenerator(supportsBookSearch: false);
+            var chain = generator.GetSearchRequests(Criteria("Goroth", interactive: true, author: "Neven Iliev"));
+
+            var primary = UrlsInTier(chain, 0);
+            var reversed = UrlsInTier(chain, 1);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(primary, Has.Count.EqualTo(1));
+                Assert.That(primary.Single(), Does.Contain("&q=Goroth+Neven%20Iliev"));
+                Assert.That(reversed, Has.Count.EqualTo(1));
+                Assert.That(reversed.Single(), Does.Contain("&q=Neven%20Iliev+Goroth"));
+            });
+        }
+
+        [Test]
         public void should_drop_a_fractional_book_number_in_the_fallback()
         {
             var interactive = CreateGenerator().GetSearchRequests(Criteria("The Hedge Knight, Book 0.5", interactive: true, author: "George R.R. Martin"));

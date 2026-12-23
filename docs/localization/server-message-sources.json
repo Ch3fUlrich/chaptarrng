@@ -3232,7 +3232,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/RootFolders/RootFolderController.cs",
-          "line": 223,
+          "line": 341,
           "sourceLine": "throw new BadRequestException(\"Cannot edit root folder path\");",
           "sourceLineSha256": "2686680e75f0dab4d8025f70f74f54502f0219394888616549aaa6c453ebc1bc",
           "category": "api-error",
@@ -4228,7 +4228,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/RootFolders/RootFolderController.cs",
-          "line": 123,
+          "line": 129,
           "sourceLine": ".WithMessage($\"A valid {mediaLabel} metadata profile is required\")",
           "sourceLineSha256": "234c93c842e0121601accaf93892cbb9a11cda93a66767f585b53879ced3e38a",
           "category": "validation-message",
@@ -5300,6 +5300,14 @@
           "line": 131,
           "sourceLine": "return NzbDroneValidationFailure.ForMessage(nameof(Settings.SeriesId), \"Could not get series data\", \"server.message.m4c93d9a5340f\");",
           "sourceLineSha256": "fe667e78be436cc288e51fa2fd6914dca9824eb949972d85875433cc31b2544a",
+          "category": "validation-failure",
+          "surface": "Validation result/message returned to client settings or API consumer"
+        },
+        {
+          "file": "src/NzbDrone.Core/ImportLists/SeriesWatch/SeriesWatchImportList.cs",
+          "line": 90,
+          "sourceLine": "failures.Add(NzbDroneValidationFailure.ForMessage(nameof(Settings.ProviderId), \"Could not get series data\", \"server.message.m4c93d9a5340f\"));",
+          "sourceLineSha256": "e560381afa4f6d9678326f2e5b6632ca3a13c7041782dd9f8c5abe1e4636cc99",
           "category": "validation-failure",
           "surface": "Validation result/message returned to client settings or API consumer"
         }
@@ -8251,7 +8259,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/RootFolders/RootFolderController.cs",
-          "line": 113,
+          "line": 119,
           "sourceLine": ".WithMessage($\"A valid {mediaLabel} quality profile is required\")",
           "sourceLineSha256": "a13ba0a5a093793842f0bc8ee29281fc070cd957afe1d3ebfebdb4c3d4db00e1",
           "category": "validation-message",
@@ -8939,7 +8947,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/RootFolders/RootFolderController.cs",
-          "line": 97,
+          "line": 103,
           "sourceLine": "SharedValidator.RuleFor(c => c.OutputFormat).Must(x => x.Split(',').All(y => Enum.TryParse<CalibreFormat>(y, true, out _))).When(x => x.OutputFormat.IsNotNullOrWhiteSpace()).WithMessage(\"Invalid output formats\");",
           "sourceLineSha256": "16cfe8c270ff1bb594443806b4d315d9556243e13387a2557330bd3682208ed1",
           "category": "validation-message",
@@ -10588,7 +10596,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/RootFolders/RootFolderController.cs",
-          "line": 78,
+          "line": 84,
           "sourceLine": ".WithMessage(\"Mixed root folders must configure at least one media type with quality and metadata profiles\");",
           "sourceLineSha256": "baac3f56478e37338999cdc2069396a88488b9c5071cc936382bbd4607d224c7",
           "category": "validation-message",
@@ -12206,7 +12214,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/RootFolders/RootFolderController.cs",
-          "line": 299,
+          "line": 500,
           "sourceLine": "return BadRequest(\"Failed to link author to folder\");",
           "sourceLineSha256": "0ba52f69226817be7c07d76c890daf2c35dad4d1362e6a08eb0439e8882bd820",
           "category": "direct-api-result",
@@ -12399,7 +12407,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/RootFolders/RootFolderController.cs",
-          "line": 121,
+          "line": 127,
           "sourceLine": ".WithMessage($\"An {mediaLabel} metadata profile is required\")",
           "sourceLineSha256": "f1e4dd2f1b34838242c8692dc584da80c4187ce1be6120cf2587dc866b2c7680",
           "category": "validation-message",
@@ -12653,7 +12661,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/RootFolders/RootFolderController.cs",
-          "line": 111,
+          "line": 117,
           "sourceLine": ".WithMessage($\"A {mediaLabel} quality profile is required\")",
           "sourceLineSha256": "0b1dc1899b50872bc428329d4b5db08962aa9a35cbc68a4c999c4d4bf9d9d611",
           "category": "validation-message",
@@ -12814,7 +12822,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/RootFolders/RootFolderController.cs",
-          "line": 60,
+          "line": 66,
           "sourceLine": ".WithMessage(\"Invalid folder type. Valid values are 0 (Mixed), 1 (Audiobook), 2 (Ebook)\");",
           "sourceLineSha256": "442ff0f0d522b4dc48ab54e65dc76b1b51f14ac0b8db645841e24a5e4ba03d6d",
           "category": "validation-message",
@@ -13823,7 +13831,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/RootFolders/RootFolderController.cs",
-          "line": 86,
+          "line": 92,
           "sourceLine": ".WithMessage(\"Calibre library is already configured as a root folder\");",
           "sourceLineSha256": "19f0577041c9fe9b1344acb581f1f7510b123550e01404732647ecfcf852e4ac",
           "category": "validation-message",
@@ -18389,10 +18397,10 @@
     "translatableMessages": 633,
     "knownExistingCatalogKeys": 6,
     "newCatalogKeys": 627,
-    "sourceCallsites": 891,
+    "sourceCallsites": 892,
     "excludedTemplates": 1,
     "rawInputSourceOccurrences": 692,
-    "sourceBindings": 901
+    "sourceBindings": 902
   },
   "sourceBaseHead": "ece16c4bd953e4ae77d7473c8b01871bf1d8c8ff",
   "normalizations": [
@@ -18702,6 +18710,17 @@
         "sha256": "1ae6f91ba731984b3186e43b8eda66d62387f924af86c02acc504e61c363e672"
       },
       "method": "Corrected the KeepHistory validation source copy to state its inclusive maximum. The value > 25000 predicate and existing validation callsite remain unchanged; the fingerprinted source ID and all twelve reviewed locale keys/values were replaced together."
+    },
+    {
+      "id": "20261221-series-watch-provider-validation",
+      "baseHead": "b3d7495d31ef227737b9b3397e69db6a113016b7",
+      "newMessages": 0,
+      "newSourceBindings": 1,
+      "newUniqueCallsites": 1,
+      "sourceIds": [
+        "server.message.m4c93d9a5340f"
+      ],
+      "method": "Reused the existing localized Goodreads series-test message for the SeerrNG series-watch provider test and recorded its source callsite without changing the message text or identifier."
     }
   ]
 }

@@ -4168,7 +4168,7 @@
   "provider.field.f1345270f389d": "Search URL templates",
   "provider.field.f58976fe1396bf": "Optional. Add one catalog|URL or mirror|URL template per line. Put {query} where the encoded search term belongs. Each template must use the same origin as a configured URL, and results must match its format. Browser-verification challenges can use the optional FlareSolverr service.",
   "provider.field.fe9b8363486b09": "FlareSolverr URL",
-  "provider.field.f49b40e588f3d5": "Optional FlareSolverr /v1 endpoint. Direct requests run first; 403/503 responses and detected browser challenges are retried through this service.",
+  "provider.field.f49b40e588f3d5": "Optional FlareSolverr /v1 endpoint. Direct requests run first; origin-scoped cookies follow validated redirects, and 403/503/517 responses or detected browser challenges are retried through this service.",
   "ui.protocol.soulseek": "Soulseek",
   "provider.field.slskdUrl": "slskd-URL",
   "provider.field.slskdUrlHelp": "Basis-URL der slskd-Instanz, zum Beispiel http://slskd:5030 (slskd 0.26.0 oder neuer).",

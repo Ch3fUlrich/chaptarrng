@@ -22,6 +22,8 @@ namespace NzbDrone.Core.Indexers.DirectDownload
         public async Task<DirectDownloadFetchedResponse> GetAsync(Uri uri, DirectDownloadProbeRequest request)
         {
             var currentUri = uri;
+            var cookies = new CookieContainer();
+            var cookieScope = $"direct-download-probe:{uri.GetLeftPart(UriPartial.Authority)}";
             for (var redirectCount = 0; redirectCount <= MaxRedirects; redirectCount++)
             {
                 DirectDownloadUrlSafety.ValidateAbsoluteHttpOrHttpsUri(currentUri, currentUri.AbsoluteUri, request.RequestTimeout);
@@ -32,15 +34,42 @@ namespace NzbDrone.Core.Indexers.DirectDownload
                     AllowPrivateNetworkTargets = false,
                     AllowAutoRedirect = false,
                     RequestTimeout = request.RequestTimeout,
-                    ResponseStream = buffer
+                    ResponseStream = buffer,
+                    StoreRequestCookie = false,
+                    StoreResponseCookie = false,
+                    RateLimitKey = cookieScope
                 };
+                foreach (Cookie cookie in cookies.GetCookies(currentUri))
+                {
+                    httpRequest.Cookies[cookie.Name] = cookie.Value;
+                }
+
                 httpRequest.Headers.Accept = "text/html, application/json;q=0.9, */*;q=0.1";
-                httpRequest.SuppressHttpErrorStatusCodes = new[] { HttpStatusCode.Forbidden, HttpStatusCode.ServiceUnavailable };
+                httpRequest.SuppressHttpErrorStatusCodes = new[]
+                {
+                    HttpStatusCode.Forbidden,
+                    HttpStatusCode.ServiceUnavailable,
+                    (HttpStatusCode)517
+                };
 
                 try
                 {
                     var response = await _httpClient.ExecuteAsync(httpRequest);
-                    if ((response.StatusCode == HttpStatusCode.Forbidden || response.StatusCode == HttpStatusCode.ServiceUnavailable) &&
+                    foreach (var cookieHeader in response.GetCookieHeaders())
+                    {
+                        try
+                        {
+                            cookies.SetCookies(currentUri, cookieHeader);
+                        }
+                        catch (CookieException)
+                        {
+                            // Ignore malformed source cookies; they must not break a valid page response.
+                        }
+                    }
+
+                    if ((response.StatusCode == HttpStatusCode.Forbidden ||
+                         response.StatusCode == HttpStatusCode.ServiceUnavailable ||
+                         (int)response.StatusCode == 517) &&
                         !string.IsNullOrWhiteSpace(request.FlareSolverrUrl))
                     {
                         return await GetViaFlareSolverrAsync(currentUri, request);

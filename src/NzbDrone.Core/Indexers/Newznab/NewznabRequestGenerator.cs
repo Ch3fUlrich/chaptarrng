@@ -124,6 +124,11 @@ namespace NzbDrone.Core.Indexers.Newznab
                     $"&q={NewsnabifyTitle(bookQuery)}+{NewsnabifyTitle(authorQuery)}",
                     $"&q={NewsnabifyTitle(transliteratedBook)}+{NewsnabifyTitle(transliteratedAuthor)}");
 
+                // Reversed word order is only useful when the primary query returned no releases.
+                // Keep it in its own tier so order-independent Torznab backends do not receive a
+                // duplicate request after a successful title-plus-author search.
+                pageableRequests.AddTier();
+
                 AddVariant(pageableRequests,
                     searchCategories,
                     "search",
