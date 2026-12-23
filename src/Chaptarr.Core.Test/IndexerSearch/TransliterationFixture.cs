@@ -39,8 +39,8 @@ namespace Chaptarr.Core.Test.IndexerSearch
         [Test]
         public void get_query_title_should_remain_unchanged_for_umlaut_titles()
         {
-            Assert.That(SearchCriteriaBase.GetQueryTitle("Größenwahnführer"), Is.EqualTo("Großenwahnfuhrer"));
-            Assert.That(SearchCriteriaBase.GetQueryTitle("Der Größenwahnführer"), Is.EqualTo("Der+Großenwahnfuhrer"));
+            Assert.That(SearchCriteriaBase.GetQueryTitle("Größenwahnführer"), Is.EqualTo("Grossenwahnfuhrer"));
+            Assert.That(SearchCriteriaBase.GetQueryTitle("Der Größenwahnführer"), Is.EqualTo("Der+Grossenwahnfuhrer"));
             Assert.That(SearchCriteriaBase.GetQueryTitle("Bäst"), Is.EqualTo("Bast"));
         }
 
@@ -88,7 +88,7 @@ namespace Chaptarr.Core.Test.IndexerSearch
                 BookTitle = "Größenwahnführer"
             };
 
-            Assert.That(criteria.BookQuery, Is.EqualTo("Großenwahnfuhrer"));
+            Assert.That(criteria.BookQuery, Is.EqualTo("Grossenwahnfuhrer"));
             Assert.That(criteria.BookQueryTransliterated, Is.EqualTo("Groessenwahnfuehrer"));
         }
 
@@ -101,7 +101,7 @@ namespace Chaptarr.Core.Test.IndexerSearch
                 BookTitle = "Der Größenwahnführer"
             };
 
-            Assert.That(criteria.BookQuery, Is.EqualTo("Der+Großenwahnfuhrer"));
+            Assert.That(criteria.BookQuery, Is.EqualTo("Der+Grossenwahnfuhrer"));
             Assert.That(criteria.BookQueryTransliterated, Is.EqualTo("Der+Groessenwahnfuehrer"));
         }
 

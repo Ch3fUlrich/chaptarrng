@@ -55,36 +55,36 @@ namespace Chaptarr.Core.Test.IndexerTests
                                .Select(r => r.Url.FullUri)
                                .ToList();
 
-            Assert.That(allUrls.Any(u => u.Contains("title=Gro%C3%9Fenwahnfuhrer")), Is.True, "Should contain original title variant");
+            Assert.That(allUrls.Any(u => u.Contains("title=Grossenwahnfuhrer")), Is.True, "Should contain original title variant");
             Assert.That(allUrls.Any(u => u.Contains("title=Groessenwahnfuehrer")), Is.True, "Should contain transliterated title variant");
 
             // Tier 0: t=book author+title
             var tier0 = chain.GetTier(0).ToList();
             Assert.That(tier0, Has.Count.EqualTo(2));
             Assert.That(tier0[0].First().Url.FullUri, Does.Contain("author=Jorg%20Ubermann"));
-            Assert.That(tier0[0].First().Url.FullUri, Does.Contain("title=Gro%C3%9Fenwahnfuhrer"));
+            Assert.That(tier0[0].First().Url.FullUri, Does.Contain("title=Grossenwahnfuhrer"));
             Assert.That(tier0[1].First().Url.FullUri, Does.Contain("author=Joerg%20Uebermann"));
             Assert.That(tier0[1].First().Url.FullUri, Does.Contain("title=Groessenwahnfuehrer"));
 
             // Tier 1: t=book title
             var tier1 = chain.GetTier(1).ToList();
             Assert.That(tier1, Has.Count.EqualTo(2));
-            Assert.That(tier1[0].First().Url.FullUri, Does.Contain("title=Gro%C3%9Fenwahnfuhrer"));
+            Assert.That(tier1[0].First().Url.FullUri, Does.Contain("title=Grossenwahnfuhrer"));
             Assert.That(tier1[1].First().Url.FullUri, Does.Contain("title=Groessenwahnfuehrer"));
 
             // Tier 2: q=title+author; q=author+title
             var tier2 = chain.GetTier(2).ToList();
             Assert.That(tier2, Has.Count.EqualTo(4));
-            Assert.That(tier2[0].First().Url.FullUri, Does.Contain("q=Gro%C3%9Fenwahnfuhrer+Jorg%20Ubermann"));
+            Assert.That(tier2[0].First().Url.FullUri, Does.Contain("q=Grossenwahnfuhrer+Jorg%20Ubermann"));
             Assert.That(tier2[1].First().Url.FullUri, Does.Contain("q=Groessenwahnfuehrer+Joerg%20Uebermann"));
-            Assert.That(tier2[2].First().Url.FullUri, Does.Contain("q=Jorg%20Ubermann+Gro%C3%9Fenwahnfuhrer"));
+            Assert.That(tier2[2].First().Url.FullUri, Does.Contain("q=Jorg%20Ubermann+Grossenwahnfuhrer"));
             Assert.That(tier2[3].First().Url.FullUri, Does.Contain("q=Joerg%20Uebermann+Groessenwahnfuehrer"));
 
             // Tier 3: q=title
             var tier3 = chain.GetTier(3).ToList();
             Assert.That(tier3, Has.Count.EqualTo(2));
-            Assert.That(tier3[0].First().Url.FullUri, Does.Contain("q=Gro%C3%9Fenwahnfuhrer"));
-            Assert.That(tier3[0].First().Url.FullUri, Does.EndWith("q=Gro%C3%9Fenwahnfuhrer"));
+            Assert.That(tier3[0].First().Url.FullUri, Does.Contain("q=Grossenwahnfuhrer"));
+            Assert.That(tier3[0].First().Url.FullUri, Does.EndWith("q=Grossenwahnfuhrer"));
             Assert.That(tier3[0].First().Url.FullUri, Does.Not.Contain("Jorg%20Ubermann"));
             Assert.That(tier3[1].First().Url.FullUri, Does.Contain("q=Groessenwahnfuehrer"));
             Assert.That(tier3[1].First().Url.FullUri, Does.EndWith("q=Groessenwahnfuehrer"));
@@ -108,9 +108,9 @@ namespace Chaptarr.Core.Test.IndexerTests
                                .Select(r => r.Url.FullUri)
                                .ToList();
 
-            Assert.That(allUrls.Any(u => u.Contains("Gro%C3%9Fenwahnfuhrer")), Is.True);
+            Assert.That(allUrls.Any(u => u.Contains("Grossenwahnfuhrer")), Is.True);
             Assert.That(allUrls.Any(u => u.Contains("Groessenwahnfuehrer")), Is.True);
-            Assert.That(allUrls.Any(u => u.Contains("title=Der%20Gro%C3%9Fenwahnfuhrer")), Is.True);
+            Assert.That(allUrls.Any(u => u.Contains("title=Der%20Grossenwahnfuhrer")), Is.True);
             Assert.That(allUrls.Any(u => u.Contains("title=Der%20Groessenwahnfuehrer")), Is.True);
         }
 
@@ -213,9 +213,27 @@ namespace Chaptarr.Core.Test.IndexerTests
 
             var tier2Urls = tier2.SelectMany(p => p).Select(r => r.Url.FullUri).ToList();
             Assert.That(tier2Urls.Any(u => u.Contains("q=Groessenwahnfuehrer+Baest")), Is.True);
-            Assert.That(tier2Urls.Any(u => u.Contains("q=Gro%C3%9Fenwahnfuhrer+Bast")), Is.True);
+            Assert.That(tier2Urls.Any(u => u.Contains("q=Grossenwahnfuhrer+Bast")), Is.True);
             Assert.That(tier2Urls.Any(u => u.Contains("q=Baest+Groessenwahnfuehrer")), Is.True);
-            Assert.That(tier2Urls.Any(u => u.Contains("q=Bast+Gro%C3%9Fenwahnfuhrer")), Is.True);
+            Assert.That(tier2Urls.Any(u => u.Contains("q=Bast+Grossenwahnfuhrer")), Is.True);
+        }
+
+        [Test]
+        public void title_with_only_a_sharp_s_should_not_be_searched_twice()
+        {
+            var searchCriteria = new BookSearchCriteria
+            {
+                Author = new Author { Name = "Frank Herbert" },
+                BookTitle = "Die Straße"
+            };
+
+            // the accent-stripped query already spells ß as ss
+            var chain = CreateGenerator().GetSearchRequests(searchCriteria);
+            var allUrls = chain.GetAllTiers().SelectMany(p => p).Select(r => r.Url.FullUri).ToList();
+
+            Assert.That(allUrls, Has.Count.EqualTo(5));
+            Assert.That(allUrls, Is.Unique);
+            Assert.That(allUrls.All(u => u.Contains("Die%20Strasse")), Is.True);
         }
 
         [Test]
@@ -245,7 +263,7 @@ namespace Chaptarr.Core.Test.IndexerTests
                                .Select(r => r.Url.FullUri)
                                .ToList();
 
-            Assert.That(allUrls.Any(u => u.Contains("title=Gro%C3%9Fenwahnfuhrer")), Is.True);
+            Assert.That(allUrls.Any(u => u.Contains("title=Grossenwahnfuhrer")), Is.True);
             Assert.That(allUrls.Any(u => u.Contains("title=Groessenwahnfuehrer")), Is.True);
         }
     }
