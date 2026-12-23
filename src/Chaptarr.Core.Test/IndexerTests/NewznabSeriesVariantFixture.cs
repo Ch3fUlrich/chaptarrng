@@ -101,9 +101,9 @@ namespace Chaptarr.Core.Test.IndexerTests
 
             var chain = generator.GetSearchRequests(searchCriteria);
 
-            Assert.That(chain.Tiers, Is.EqualTo(5));
+            Assert.That(chain.Tiers, Is.EqualTo(6));
 
-            var lastTierSets = chain.GetTier(4).ToList();
+            var lastTierSets = chain.GetTier(5).ToList();
             Assert.That(lastTierSets, Has.Count.EqualTo(4));
 
             var urls = lastTierSets.Select(s => s.Single().HttpRequest.Url.FullUri).ToList();
@@ -147,7 +147,7 @@ namespace Chaptarr.Core.Test.IndexerTests
 
             var chain = generator.GetSearchRequests(searchCriteria);
 
-            Assert.That(chain.Tiers, Is.EqualTo(4));
+            Assert.That(chain.Tiers, Is.EqualTo(5));
 
             var allSets = chain.GetAllTiers().ToList();
             Assert.That(allSets, Has.Count.EqualTo(5));
@@ -184,9 +184,9 @@ namespace Chaptarr.Core.Test.IndexerTests
 
             var chain = generator.GetSearchRequests(searchCriteria);
 
-            Assert.That(chain.Tiers, Is.EqualTo(5));
+            Assert.That(chain.Tiers, Is.EqualTo(6));
 
-            var lastTierSets = chain.GetTier(4).ToList();
+            var lastTierSets = chain.GetTier(5).ToList();
             Assert.That(lastTierSets, Has.Count.EqualTo(2));
 
             var urls = lastTierSets.Select(s => s.Single().HttpRequest.Url.FullUri).ToList();
@@ -225,9 +225,9 @@ namespace Chaptarr.Core.Test.IndexerTests
 
             var chain = generator.GetSearchRequests(searchCriteria);
 
-            Assert.That(chain.Tiers, Is.EqualTo(5));
+            Assert.That(chain.Tiers, Is.EqualTo(6));
 
-            var lastTierSets = chain.GetTier(4).ToList();
+            var lastTierSets = chain.GetTier(5).ToList();
             Assert.That(lastTierSets, Has.Count.EqualTo(2));
 
             var urls = lastTierSets.Select(s => s.Single().HttpRequest.Url.FullUri).ToList();
@@ -266,9 +266,9 @@ namespace Chaptarr.Core.Test.IndexerTests
 
             var chain = generator.GetSearchRequests(searchCriteria);
 
-            Assert.That(chain.Tiers, Is.EqualTo(5));
+            Assert.That(chain.Tiers, Is.EqualTo(6));
 
-            var lastTierSets = chain.GetTier(4).ToList();
+            var lastTierSets = chain.GetTier(5).ToList();
             Assert.That(lastTierSets, Has.Count.EqualTo(4));
 
             var urls = lastTierSets.Select(s => s.Single().HttpRequest.Url.FullUri).ToList();
@@ -312,9 +312,9 @@ namespace Chaptarr.Core.Test.IndexerTests
 
             var chain = generator.GetSearchRequests(searchCriteria);
 
-            Assert.That(chain.Tiers, Is.EqualTo(5));
+            Assert.That(chain.Tiers, Is.EqualTo(6));
 
-            var lastTierSets = chain.GetTier(4).ToList();
+            var lastTierSets = chain.GetTier(5).ToList();
             Assert.That(lastTierSets, Has.Count.EqualTo(4));
 
             var urls = lastTierSets.Select(s => s.Single().HttpRequest.Url.FullUri).ToList();
@@ -350,9 +350,9 @@ namespace Chaptarr.Core.Test.IndexerTests
 
             var chain = generator.GetSearchRequests(searchCriteria);
 
-            Assert.That(chain.Tiers, Is.EqualTo(5));
+            Assert.That(chain.Tiers, Is.EqualTo(6));
 
-            var lastTierSets = chain.GetTier(4).ToList();
+            var lastTierSets = chain.GetTier(5).ToList();
             Assert.That(lastTierSets, Has.Count.EqualTo(2));
 
             var urls = lastTierSets.Select(s => s.Single().HttpRequest.Url.FullUri).ToList();
@@ -422,9 +422,9 @@ namespace Chaptarr.Core.Test.IndexerTests
 
             var chain = generator.GetSearchRequests(searchCriteria);
 
-            Assert.That(chain.Tiers, Is.EqualTo(5));
+            Assert.That(chain.Tiers, Is.EqualTo(6));
 
-            var lastTierSets = chain.GetTier(4).ToList();
+            var lastTierSets = chain.GetTier(5).ToList();
             Assert.That(lastTierSets, Has.Count.EqualTo(4));
 
             var urls = lastTierSets.Select(s => s.Single().HttpRequest.Url.FullUri).ToList();
@@ -506,7 +506,7 @@ namespace Chaptarr.Core.Test.IndexerTests
 
             var chain = generator.GetSearchRequests(searchCriteria);
 
-            Assert.That(chain.Tiers, Is.EqualTo(4));
+            Assert.That(chain.Tiers, Is.EqualTo(5));
 
             var allSets = chain.GetAllTiers().ToList();
             Assert.That(allSets, Has.Count.EqualTo(5));
@@ -546,9 +546,9 @@ namespace Chaptarr.Core.Test.IndexerTests
 
             var chain = generator.GetSearchRequests(searchCriteria);
 
-            Assert.That(chain.Tiers, Is.EqualTo(5));
+            Assert.That(chain.Tiers, Is.EqualTo(6));
 
-            var lastTierSets = chain.GetTier(4).ToList();
+            var lastTierSets = chain.GetTier(5).ToList();
             Assert.That(lastTierSets, Has.Count.EqualTo(4));
 
             var urls = lastTierSets.Select(s => s.Single().HttpRequest.Url.FullUri).ToList();

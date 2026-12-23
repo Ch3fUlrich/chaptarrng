@@ -114,7 +114,7 @@ namespace Chaptarr.Core.Test.IndexerTests
         }
 
         [Test]
-        public void ascii_title_should_yield_exact_same_request_count_and_urls_as_before()
+        public void ascii_title_should_ask_the_reversed_word_order_only_after_an_empty_answer()
         {
             var generator = CreateGenerator(maxPages: 2);
 
@@ -126,13 +126,9 @@ namespace Chaptarr.Core.Test.IndexerTests
 
             var chain = generator.GetSearchRequests(searchCriteria);
 
-            // 4 tiers: t=book author+title (1), t=book title (1), q=title+author & q=author+title (2), q=title (1)
-            // Total request sets = 1 + 1 + 2 + 1 = 5
-            Assert.That(chain.Tiers, Is.EqualTo(4));
-            Assert.That(chain.GetTier(0).Count(), Is.EqualTo(1));
-            Assert.That(chain.GetTier(1).Count(), Is.EqualTo(1));
-            Assert.That(chain.GetTier(2).Count(), Is.EqualTo(2));
-            Assert.That(chain.GetTier(3).Count(), Is.EqualTo(1));
+            // 5 tiers of one: t=book author+title, t=book title, q=title+author, q=author+title, q=title
+            Assert.That(chain.Tiers, Is.EqualTo(5));
+            Assert.That(Enumerable.Range(0, 5).Select(tier => chain.GetTier(tier).Count()), Is.All.EqualTo(1));
 
             var allPageableRequests = chain.GetAllTiers().ToList();
             Assert.That(allPageableRequests, Has.Count.EqualTo(5));
