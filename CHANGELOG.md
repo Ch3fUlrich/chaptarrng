@@ -15,6 +15,7 @@ history grouped from conventional commits.
 
 #### Fixed
 
+- Allow root folder paths to be updated after a container mount change, rebase saved author and book-file paths, and block deletion while authors still depend on that root.
 - Keep SeerrNG and Readarr book additions in the format selected by their facade route, even when the request includes a conflicting format value. [Issue #308](https://github.com/snapetech-org/chaptarrng/issues/308).
 - Handle null Add Series defaults and inherit monitor and tag settings from the selected root folder. [Issue #316](https://github.com/snapetech-org/chaptarrng/issues/316).
 - Show Hardcover series counts, cover previews, and real provider slugs in Add New search, and navigate existing results to the matching local series. Author refresh also uses a stable `hc:<id>` slug when Hardcover omits the series slug. [Issue #317](https://github.com/snapetech-org/chaptarrng/issues/317).

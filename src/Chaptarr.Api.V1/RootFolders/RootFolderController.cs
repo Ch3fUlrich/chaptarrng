@@ -1,16 +1,19 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Chaptarr.Http;
 using Chaptarr.Http.REST;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
+using NzbDrone.Common;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Http;
 using NzbDrone.Core.Books;
 using NzbDrone.Core.Books.Calibre;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Localization;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.RootFolders;
 using NzbDrone.Core.Validation;
 using NzbDrone.Core.Validation.Paths;
@@ -25,6 +28,7 @@ namespace Chaptarr.Api.V1.RootFolders
         private readonly IRootFolderService _rootFolderService;
         private readonly IRootFolderScanService _rootFolderScanService;
         private readonly IAuthorService _authorService;
+        private readonly IMediaFileService _mediaFileService;
         private readonly ICalibreProxy _calibreProxy;
         private readonly IConfigService _configService;
         private readonly ILocalizationService _localizationService;
@@ -45,12 +49,14 @@ namespace Chaptarr.Api.V1.RootFolders
                                 FolderWritableValidator folderWritableValidator,
                                 FolderReadableValidator folderReadableValidator,
                                 QualityProfileExistsValidator qualityProfileExistsValidator,
-                                MetadataProfileExistsValidator metadataProfileExistsValidator)
+                                MetadataProfileExistsValidator metadataProfileExistsValidator,
+                                IMediaFileService mediaFileService = null)
             : base(signalRBroadcaster)
         {
             _rootFolderService = rootFolderService;
             _rootFolderScanService = rootFolderScanService;
             _authorService = authorService;
+            _mediaFileService = mediaFileService;
             _calibreProxy = calibreProxy;
             _configService = configService;
             _localizationService = localizationService;
@@ -195,7 +201,10 @@ namespace Chaptarr.Api.V1.RootFolders
         {
             return authors.Any(author =>
                 author.AudiobookRootFolderPath.PathEquals(path) ||
-                author.EbookRootFolderPath.PathEquals(path));
+                author.EbookRootFolderPath.PathEquals(path) ||
+                IsPathWithinRoot(author.Path, path) ||
+                IsPathWithinRoot(author.AudiobookPath, path) ||
+                IsPathWithinRoot(author.EbookPath, path));
         }
 
         [RestPostById]
@@ -217,15 +226,25 @@ namespace Chaptarr.Api.V1.RootFolders
             var model = rootFolderResource.ToModel();
 
             var existingRootFolder = _rootFolderService.Get(model.Id);
+            var pathChanged = existingRootFolder.Path.PathNotEquals(model.Path);
 
-            if (existingRootFolder.Path.PathNotEquals(model.Path))
+            if (pathChanged && _rootFolderService.All().Any(folder =>
+                    folder.Id != model.Id && folder.Path.PathEquals(model.Path)))
             {
-                throw new BadRequestException("Cannot edit root folder path");
+                throw new BadRequestException($"Root folder '{model.Path}' is already configured");
             }
 
-            // Preserve the stored path value even if the incoming path is semantically equivalent
-            // (e.g. trailing slash/casing differences), since path edits are not supported here.
-            model.Path = existingRootFolder.Path;
+            // Keep the original spelling for semantically equivalent paths such as trailing
+            // slash or case differences. A real path change rebases the saved library records
+            // after the new root has passed the normal existence and write checks.
+            if (!pathChanged)
+            {
+                model.Path = existingRootFolder.Path;
+            }
+
+            var pathChange = pathChanged
+                ? PrepareRootFolderPathChange(existingRootFolder.Path, model.Path)
+                : null;
 
             // A single-media root becoming Mixed only widens what the existing assignments may contain.
             // Every other type change can invalidate an assigned media path and remains fail-closed.
@@ -257,6 +276,21 @@ namespace Chaptarr.Api.V1.RootFolders
 
             _rootFolderService.Update(model);
 
+            if (pathChange != null)
+            {
+                ApplyRootFolderPathChange(pathChange);
+
+                if (_configService.DefaultAudiobookRootFolderPath.PathEquals(existingRootFolder.Path))
+                {
+                    _configService.DefaultAudiobookRootFolderPath = model.Path;
+                }
+
+                if (_configService.DefaultEbookRootFolderPath.PathEquals(existingRootFolder.Path))
+                {
+                    _configService.DefaultEbookRootFolderPath = model.Path;
+                }
+            }
+
             return Accepted(model.Id);
         }
 
@@ -277,7 +311,167 @@ namespace Chaptarr.Api.V1.RootFolders
         [RestDeleteById]
         public void DeleteFolder(int id)
         {
+            var rootFolder = _rootFolderService.Get(id);
+            var authors = _authorService.GetAllAuthors(bypassCache: true);
+
+            var hasIndexedFiles = _mediaFileService?.GetFilesWithBasePath(rootFolder.Path).Count > 0;
+            if (AnyAuthorAssignedToPath(rootFolder.Path, authors) || hasIndexedFiles)
+            {
+                throw new BadRequestException(
+                    "Cannot delete a root folder while authors or indexed media files still use it. Edit the root folder path to match the new mount, or reassign those authors first.");
+            }
+
             _rootFolderService.Remove(id);
+
+            if (_configService.DefaultAudiobookRootFolderPath.PathEquals(rootFolder.Path))
+            {
+                _configService.DefaultAudiobookRootFolderPath = string.Empty;
+            }
+
+            if (_configService.DefaultEbookRootFolderPath.PathEquals(rootFolder.Path))
+            {
+                _configService.DefaultEbookRootFolderPath = string.Empty;
+            }
+        }
+
+        private RootFolderPathChange PrepareRootFolderPathChange(string oldRootPath, string newRootPath)
+        {
+            if (_mediaFileService == null)
+            {
+                throw new InvalidOperationException("Media file service is unavailable; root folder paths cannot be changed safely");
+            }
+
+            var authors = (_authorService.GetAllAuthors(bypassCache: true) ?? new List<NzbDrone.Core.Books.Author>())
+                .Where(author =>
+                    author.AudiobookRootFolderPath.PathEquals(oldRootPath) ||
+                    author.EbookRootFolderPath.PathEquals(oldRootPath) ||
+                    IsPathWithinRoot(author.Path, oldRootPath) ||
+                    IsPathWithinRoot(author.AudiobookPath, oldRootPath) ||
+                    IsPathWithinRoot(author.EbookPath, oldRootPath))
+                .ToList();
+
+            foreach (var author in authors)
+            {
+                if (author.AudiobookRootFolderPath.PathEquals(oldRootPath))
+                {
+                    author.AudiobookRootFolderPath = newRootPath;
+                }
+
+                if (author.EbookRootFolderPath.PathEquals(oldRootPath))
+                {
+                    author.EbookRootFolderPath = newRootPath;
+                }
+
+                author.Path = RebasePath(oldRootPath, newRootPath, author.Path);
+                author.AudiobookPath = RebasePath(oldRootPath, newRootPath, author.AudiobookPath);
+                author.EbookPath = RebasePath(oldRootPath, newRootPath, author.EbookPath);
+            }
+
+            var files = new Dictionary<int, BookFile>();
+            foreach (var file in _mediaFileService.GetFilesWithBasePath(oldRootPath))
+            {
+                files[file.Id] = file;
+            }
+
+            foreach (var author in authors)
+            {
+                foreach (var file in _mediaFileService.GetFilesByAuthor(author.Id))
+                {
+                    files[file.Id] = file;
+                }
+            }
+
+            var filesToUpdate = new List<BookFile>();
+            foreach (var file in files.Values)
+            {
+                var originalPath = file.Path;
+                var originalReplicaPaths = file.ReplicaPaths ?? new List<string>();
+                var rebasedPath = RebasePath(oldRootPath, newRootPath, originalPath);
+                var rebasedReplicaPaths = originalReplicaPaths
+                    .Select(path => RebasePath(oldRootPath, newRootPath, path))
+                    .ToList();
+
+                if (!string.Equals(originalPath, rebasedPath, StringComparison.Ordinal) ||
+                    !originalReplicaPaths.SequenceEqual(rebasedReplicaPaths, StringComparer.Ordinal))
+                {
+                    file.Path = rebasedPath;
+                    file.ReplicaPaths = rebasedReplicaPaths;
+                    filesToUpdate.Add(file);
+                }
+            }
+
+            var changedFileIds = filesToUpdate.Select(file => file.Id).ToHashSet();
+            var destinationPaths = filesToUpdate
+                .Where(file => !string.IsNullOrWhiteSpace(file.Path))
+                .Select(file => file.Path)
+                .Distinct(PathEqualityComparer.Instance)
+                .ToList();
+            var conflictingFile = destinationPaths.Count == 0
+                ? null
+                : _mediaFileService.GetFileWithPath(destinationPaths)
+                    .FirstOrDefault(file => !changedFileIds.Contains(file.Id));
+
+            if (conflictingFile != null)
+            {
+                throw new BadRequestException(
+                    $"Cannot change the root folder path because a media file is already registered at '{conflictingFile.Path}'");
+            }
+
+            return new RootFolderPathChange(authors, filesToUpdate);
+        }
+
+        private void ApplyRootFolderPathChange(RootFolderPathChange pathChange)
+        {
+            if (pathChange.Authors.Count > 0)
+            {
+                _authorService.UpdateAuthors(pathChange.Authors, useExistingRelativeFolder: true);
+            }
+
+            if (pathChange.Files.Count > 0)
+            {
+                _mediaFileService.Update(pathChange.Files);
+            }
+        }
+
+        private static string RebasePath(string oldRootPath, string newRootPath, string path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return path;
+            }
+
+            if (path.PathEquals(oldRootPath))
+            {
+                return newRootPath;
+            }
+
+            if (!oldRootPath.IsParentPath(path))
+            {
+                return path;
+            }
+
+            var relativePath = oldRootPath.GetRelativePath(path);
+            return relativePath.IsNullOrWhiteSpace()
+                ? newRootPath
+                : Path.Combine(newRootPath, relativePath);
+        }
+
+        private static bool IsPathWithinRoot(string path, string rootPath)
+        {
+            return path.IsNotNullOrWhiteSpace() &&
+                   (path.PathEquals(rootPath) || rootPath.IsParentPath(path));
+        }
+
+        private sealed class RootFolderPathChange
+        {
+            public RootFolderPathChange(List<NzbDrone.Core.Books.Author> authors, List<BookFile> files)
+            {
+                Authors = authors;
+                Files = files;
+            }
+
+            public List<NzbDrone.Core.Books.Author> Authors { get; }
+            public List<BookFile> Files { get; }
         }
 
         [HttpPost("{id}/link-author")]

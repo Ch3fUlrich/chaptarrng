@@ -1959,6 +1959,7 @@
   "RootFolderPath": "Root Folder Path",
   "RootFolderCheckMultipleMessage": "Multiple root folders are missing: {0}",
   "RootFolderCheckSingleMessage": "Missing root folder: {0}",
+  "RootFolderPathChangeHelpTextWarning": "This updates ChaptarrNG's saved paths only. The same files must already be visible under the new path; this does not move media on disk.",
   "RootFolderMediaSettingsIncomplete": "Root folder media defaults are incomplete: {0}. Configure both a quality profile and metadata profile for each listed format; Chaptarr will skip that format until it is complete.",
   "RootFolderErrorInDeleteModal": "Error in delete modal",
   "RootFolderFreeSpace": "{space} Free",

@@ -17,6 +17,7 @@ using NzbDrone.Core.Books;
 using NzbDrone.Core.Books.Calibre;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Localization;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Profiles.Metadata;
 using NzbDrone.Core.Profiles.Qualities;
 using NzbDrone.Core.RootFolders;
@@ -36,6 +37,20 @@ namespace Chaptarr.Core.Test.Api
             protected override object Invoke(MethodInfo targetMethod, object[] args)
             {
                 throw new NotImplementedException($"Test proxy does not implement {typeof(T).Name}.{targetMethod?.Name}");
+            }
+        }
+
+        private class EmptyListProxy<T> : DispatchProxy where T : class
+        {
+            protected override object Invoke(MethodInfo targetMethod, object[] args)
+            {
+                var returnType = targetMethod.ReturnType;
+                if (returnType.IsGenericType && returnType.GetGenericTypeDefinition() == typeof(List<>))
+                {
+                    return Activator.CreateInstance(returnType);
+                }
+
+                return returnType.IsValueType ? Activator.CreateInstance(returnType) : null;
             }
         }
 
@@ -132,7 +147,8 @@ namespace Chaptarr.Core.Test.Api
             public TestableRootFolderController(
                 StubRootFolderService rootFolderService,
                 StubAuthorService authorService,
-                StubLocalizationService localizationService)
+                StubLocalizationService localizationService,
+                IMediaFileService mediaFileService = null)
                 : base(
                     rootFolderService,
                     DispatchProxy.Create<IRootFolderScanService, ThrowingProxy<IRootFolderScanService>>(),
@@ -152,7 +168,8 @@ namespace Chaptarr.Core.Test.Api
                     new FolderWritableValidator(DispatchProxy.Create<IDiskProvider, ThrowingProxy<IDiskProvider>>()),
                     new FolderReadableValidator(DispatchProxy.Create<IDiskProvider, ThrowingProxy<IDiskProvider>>()),
                     new QualityProfileExistsValidator(new TestQualityProfileService()),
-                    new MetadataProfileExistsValidator(new TestMetadataProfileService()))
+                    new MetadataProfileExistsValidator(new TestMetadataProfileService()),
+                    mediaFileService)
             {
             }
 
@@ -170,11 +187,12 @@ namespace Chaptarr.Core.Test.Api
         private static TestableRootFolderController BuildController(
             StubRootFolderService rootFolderService,
             StubAuthorService authorService,
-            StubLocalizationService localizationService = null)
+            StubLocalizationService localizationService = null,
+            IMediaFileService mediaFileService = null)
         {
             localizationService ??= new StubLocalizationService();
 
-            return new TestableRootFolderController(rootFolderService, authorService, localizationService);
+            return new TestableRootFolderController(rootFolderService, authorService, localizationService, mediaFileService);
         }
 
         [Test]
@@ -418,7 +436,7 @@ namespace Chaptarr.Core.Test.Api
         }
 
         [Test]
-        public void should_still_reject_root_folder_path_edits()
+        public void should_allow_root_folder_path_edits()
         {
             var rootFolderService = new StubRootFolderService
             {
@@ -430,18 +448,22 @@ namespace Chaptarr.Core.Test.Api
                     FolderType = FolderType.Ebook
                 }
             };
-            var controller = BuildController(rootFolderService, new StubAuthorService(new List<Author>()));
+            var mediaFileService = DispatchProxy.Create<IMediaFileService, EmptyListProxy<IMediaFileService>>();
+            var controller = BuildController(
+                rootFolderService,
+                new StubAuthorService(new List<Author>()),
+                mediaFileService: mediaFileService);
 
-            var ex = Assert.Throws<BadRequestException>(() => controller.UpdateRootFolder(new RootFolderResource
+            controller.UpdateRootFolder(new RootFolderResource
             {
                 Id = 42,
                 Name = "Books",
                 Path = "/other-books",
                 FolderType = (int)FolderType.Ebook
-            }));
+            });
 
-            Assert.That(ex.Message, Does.EndWith("Cannot edit root folder path"));
-            Assert.That(rootFolderService.UpdateCallCount, Is.EqualTo(0));
+            Assert.That(rootFolderService.UpdateCallCount, Is.EqualTo(1));
+            Assert.That(rootFolderService.Updated.Path, Is.EqualTo("/other-books"));
         }
 
         [Test]
