@@ -74,6 +74,30 @@ namespace Chaptarr.Core.Test.Books
             });
         }
 
+        [TestCase("bookList")]
+        [TestCase("bookIds")]
+        [TestCase("authors")]
+        public void book_list_editions_should_be_guarded_as_display_projections(string queryKind)
+        {
+            WithDatabase(database =>
+            {
+                var repository = new EditionRepository(database, new StubEventAggregator());
+
+                var edition = queryKind switch
+                {
+                    "bookList" => repository.GetMonitoredEditionsForBookList(BookMediaType.Audiobook).Single(),
+                    "bookIds" => repository.GetMonitoredEditionsForBookIds(new[] { 1 }).Single(),
+                    "authors" => repository.GetMonitoredEditionsForAuthors(new[] { 1 }, BookMediaType.Audiobook).Single(),
+                    _ => throw new ArgumentOutOfRangeException(nameof(queryKind), queryKind, null)
+                };
+
+                Assert.That(edition.IsDisplayProjection, Is.True);
+                var exception = Assert.Throws<InvalidOperationException>(() => repository.Update(edition));
+                Assert.That(exception.Message, Does.Contain("Edition display projection"));
+                Assert.That(repository.Get(edition.Id).Chapters.Select(c => c.Title), Is.EqualTo(new[] { "Chapter 1" }));
+            });
+        }
+
         [TestCase(BookMediaType.Audiobook, new[] { 1 })]
         [TestCase(BookMediaType.Ebook, new[] { 2 })]
         public void books_by_media_type_should_return_only_that_media_type(BookMediaType mediaType, int[] expectedBookIds)

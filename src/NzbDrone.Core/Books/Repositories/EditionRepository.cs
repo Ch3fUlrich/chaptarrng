@@ -57,7 +57,6 @@ namespace NzbDrone.Core.Books
             // WhereBuilderSqlite requires a concrete value; avoid boolean-expression simplification.
             var monitored = true;
             var builder = Builder()
-                .Select(_bookListColumns)
                 .Where<Edition>(e => e.Monitored == monitored);
 
             if (mediaType.HasValue)
@@ -67,18 +66,17 @@ namespace NzbDrone.Core.Books
                     .Where<Book>(b => b.MediaType == bookMediaType);
             }
 
-            var sql = builder.AddSelectTemplate(typeof(Edition));
-            return _database.Query<Edition>(sql.RawSql, sql.Parameters).ToList();
+            return QueryBookListEditions(builder);
         }
 
         public List<Edition> GetMonitoredEditionsForBookIds(IEnumerable<int> bookIds)
         {
             var ids = bookIds.ToArray();
             var monitored = true;
-            var sql = Builder().Select(_bookListColumns)
-                .Where<Edition>(e => e.Monitored == monitored && Enumerable.Contains(ids, e.BookId))
-                .AddSelectTemplate(typeof(Edition));
-            return _database.Query<Edition>(sql.RawSql, sql.Parameters).ToList();
+            var builder = Builder()
+                .Where<Edition>(e => e.Monitored == monitored && Enumerable.Contains(ids, e.BookId));
+
+            return QueryBookListEditions(builder);
         }
 
         public List<Edition> GetMonitoredEditionsForAuthors(IEnumerable<int> authorIds, BookMediaType mediaType)
@@ -91,13 +89,23 @@ namespace NzbDrone.Core.Books
 
             var monitored = true;
             var builder = Builder()
-                .Select(_bookListColumns)
                 .Join<Edition, Book>((edition, book) => edition.BookId == book.Id)
                 .Where<Edition>(edition => edition.Monitored == monitored)
                 .Where<Book>(book => Enumerable.Contains(uniqueAuthorIds, book.AuthorId) && book.MediaType == mediaType);
 
-            var sql = builder.AddSelectTemplate(typeof(Edition));
-            return _database.Query<Edition>(sql.RawSql, sql.Parameters).ToList();
+            return QueryBookListEditions(builder);
+        }
+
+        private List<Edition> QueryBookListEditions(SqlBuilder builder)
+        {
+            var sql = builder.Select(_bookListColumns).AddSelectTemplate(typeof(Edition));
+            var editions = _database.Query<Edition>(sql.RawSql, sql.Parameters).ToList();
+            foreach (var edition in editions)
+            {
+                edition.MarkDisplayProjection();
+            }
+
+            return editions;
         }
 
         // Book lists never read Chapters, and on large libraries it is most of the Editions table.
