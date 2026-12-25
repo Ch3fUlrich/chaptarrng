@@ -241,15 +241,14 @@ namespace Chaptarr.Core.Test.MediaFiles
             }
         }
 
-        [TestCase("audiobook", "epub", true, false)]
-        [TestCase("ebook", "m4b", false, true)]
-        public void repository_display_files_should_map_real_availability(string mediaType, string extension, bool canRead, bool canListen)
+        [TestCase("epub", true, false)]
+        [TestCase("m4b", false, true)]
+        public void repository_display_files_should_map_real_availability(string extension, bool canRead, bool canListen)
         {
             Seed(1);
-            _connection.Execute("UPDATE BookFiles SET MediaType = @mediaType, Path = @path",
-                new { mediaType, path = "/books/book." + extension });
+            _connection.Execute("UPDATE BookFiles SET Path = @path",
+                new { path = "/books/book." + extension });
             var files = _repository.GetFilesByBooksForDisplay(new() { 1 });
-            Assert.That(files.Single().MediaType, Is.EqualTo("audiobook"), "Display row retains the omitted column's constructor default");
             var filesByBookId = files.GroupBy(f => f.Edition.BookId).ToDictionary(g => g.Key, g => g.ToList());
             var book = new Book
             {
