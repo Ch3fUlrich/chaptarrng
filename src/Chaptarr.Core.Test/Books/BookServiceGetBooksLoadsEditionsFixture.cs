@@ -74,7 +74,7 @@ namespace Chaptarr.Core.Test.Books
             public Book Single() => throw new NotImplementedException();
             public Book SingleOrDefault() => throw new NotImplementedException();
             public PagingSpec<Book> GetPaged(PagingSpec<Book> pagingSpec) => throw new NotImplementedException();
-            public List<Book> GetBooks(int authorId) => throw new NotImplementedException();
+            public List<Book> GetBooks(int authorId) => _booksById.Values.Where(b => b.AuthorId == authorId).ToList();
             public List<Book> GetLastBooks(IEnumerable<int> authorIds) => throw new NotImplementedException();
             public List<Book> GetNextBooks(IEnumerable<int> authorIds) => throw new NotImplementedException();
             public List<Book> GetBooksByAuthorId(int authorId) => throw new NotImplementedException();
@@ -267,16 +267,31 @@ namespace Chaptarr.Core.Test.Books
 
         private sealed class StubMediaFileService : IMediaFileService
         {
-            public List<BookFile> GetFilesByBooksForDisplay(List<int> bookIds) => GetFilesByBooks(bookIds);
             private readonly List<BookFile> _files;
+            private readonly bool _displayOnly;
 
-            public StubMediaFileService(IEnumerable<BookFile> files)
+            public List<List<int>> DisplayLoadBookIds { get; } = new();
+
+            public StubMediaFileService(IEnumerable<BookFile> files, bool displayOnly = false)
             {
                 _files = files.ToList();
+                _displayOnly = displayOnly;
+            }
+
+            public List<BookFile> GetFilesByBooksForDisplay(List<int> bookIds)
+            {
+                var requestedIds = bookIds?.ToList() ?? new List<int>();
+                DisplayLoadBookIds.Add(requestedIds);
+                return _files.ToList();
             }
 
             public List<BookFile> GetFilesByBooks(List<int> bookIds)
             {
+                if (_displayOnly)
+                {
+                    throw new AssertionException("Author display load must use GetFilesByBooksForDisplay");
+                }
+
                 return _files.ToList();
             }
 
@@ -440,6 +455,34 @@ namespace Chaptarr.Core.Test.Books
             Assert.That(results.Select(book => book.Id), Is.EqualTo(new[] { expectedBookId }));
             Assert.That(results[0].Editions.Select(edition => edition.Id), Is.EqualTo(new[] { expectedEditionId }));
             Assert.That(editionService.BookListMediaType, Is.EqualTo(expectedMediaType));
+        }
+
+        [Test]
+        public void author_display_list_should_load_files_via_display_query()
+        {
+            var author = new Author { Id = 10, Name = "Author One" };
+            var book = new Book { Id = 1, AuthorId = 10, Title = "Harbor Compass", MediaType = BookMediaType.Ebook };
+            var edition = new Edition { Id = 10, BookId = 1, Title = "Harbor Compass", Monitored = true };
+            var displayFile = new BookFile { Id = 100, EditionId = 10, Path = "/ebooks/harbor-compass.epub" };
+            var mediaFileService = new StubMediaFileService(new[] { displayFile }, displayOnly: true);
+
+            var service = new BookService(
+                new StubBookRepository(new[] { book }),
+                new StubEditionService(new[] { edition }),
+                eventAggregator: null,
+                authorService: new StubAuthorService(new[] { author }),
+                mediaFileService: mediaFileService,
+                rootFolderService: null,
+                new StubSeriesBookLinkRepository(),
+                multiCopySeriesService: null,
+                logger: LogManager.GetCurrentClassLogger());
+
+            var results = service.GetBooksForDisplay(authorId: 10);
+
+            Assert.That(mediaFileService.DisplayLoadBookIds, Has.Count.EqualTo(1));
+            Assert.That(mediaFileService.DisplayLoadBookIds.Single(), Is.EqualTo(new[] { 1 }));
+            Assert.That(results.Single().BookFiles.Select(file => file.Id), Is.EqualTo(new[] { 100 }));
+            Assert.That(results.Single().Editions.Single().BookFiles.Select(file => file.Id), Is.EqualTo(new[] { 100 }));
         }
         [TestCase(BookMediaType.Audiobook, 1, 10)]
         [TestCase(BookMediaType.Ebook, 2, 20)]

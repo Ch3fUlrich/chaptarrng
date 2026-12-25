@@ -160,17 +160,37 @@ namespace Chaptarr.Core.Test.Api
 
         private sealed class StubMediaFileService : IMediaFileService
         {
-            public List<BookFile> GetFilesByBooksForDisplay(List<int> bookIds) => GetFilesByBooks(bookIds);
             private readonly List<BookFile> _files;
+            private readonly bool _displayOnly;
 
-            public StubMediaFileService(IEnumerable<BookFile> files = null)
+            public List<List<int>> DisplayLoadBookIds { get; } = new();
+
+            public StubMediaFileService(IEnumerable<BookFile> files = null, bool displayOnly = false)
             {
                 _files = files?.ToList() ?? new List<BookFile>();
+                _displayOnly = displayOnly;
+            }
+
+            public List<BookFile> GetFilesByBooksForDisplay(List<int> bookIds)
+            {
+                var requestedIds = bookIds?.ToList() ?? new List<int>();
+                DisplayLoadBookIds.Add(requestedIds);
+                return FilterFiles(requestedIds);
             }
 
             public List<BookFile> GetFilesByBooks(List<int> bookIds)
             {
-                var ids = new HashSet<int>(bookIds ?? new List<int>());
+                if (_displayOnly)
+                {
+                    throw new AssertionException("Caller must use GetFilesByBooksForDisplay instead of GetFilesByBooks");
+                }
+
+                return FilterFiles(bookIds);
+            }
+
+            private List<BookFile> FilterFiles(IEnumerable<int> bookIds)
+            {
+                var ids = new HashSet<int>(bookIds ?? Enumerable.Empty<int>());
                 return _files
                     .Where(file => file?.Edition != null && ids.Contains(file.Edition.BookId))
                     .ToList();
@@ -642,6 +662,80 @@ namespace Chaptarr.Core.Test.Api
             Assert.That(result.Value.Statistics.SizeOnDisk, Is.EqualTo(60));
             Assert.That(result.Value.AudiobookCount, Is.EqualTo(2));
             Assert.That(result.Value.EbookCount, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void should_load_display_files_when_getting_siblings_without_author()
+        {
+            var book = new Book
+            {
+                Id = 1,
+                Title = "Copper Atlas",
+                MediaType = BookMediaType.Ebook
+            };
+
+            var mediaFileService = new StubMediaFileService(
+                new[] { BuildFile(1, "/ebooks/copper-atlas.epub", 2048) },
+                displayOnly: true);
+
+            var controller = new TestableBookController(
+                new StubBookService(getBook: id => id == 1 ? book : null, getBooksByAuthor: _ => throw new AssertionException("Should not load author books")),
+                new StubAuthorStatisticsService(getStats: _ => new AuthorStatistics()),
+                LogManager.GetCurrentClassLogger(),
+                mediaFileService);
+
+            var result = controller.GetBookSiblings(1);
+
+            Assert.That(result.Result, Is.Null);
+            Assert.That(mediaFileService.DisplayLoadBookIds, Has.Count.EqualTo(1));
+            Assert.That(mediaFileService.DisplayLoadBookIds.Single(), Is.EqualTo(new[] { 1 }));
+            Assert.That(result.Value.CurrentBook.Files.Select(file => file.Path), Is.EqualTo(new[] { "/ebooks/copper-atlas.epub" }));
+        }
+
+        [Test]
+        public void should_load_display_files_when_getting_author_scoped_siblings()
+        {
+            var book = new Book
+            {
+                Id = 1,
+                Title = "Glass Meridian",
+                MediaType = BookMediaType.Audiobook,
+                BaseBookId = "hc:glass-meridian",
+                HardcoverBookId = "hc:glass-meridian"
+            };
+            book.AuthorId = 10;
+
+            var sibling = new Book
+            {
+                Id = 200,
+                Title = "Glass Meridian",
+                MediaType = BookMediaType.Ebook,
+                BaseBookId = "hc:glass-meridian",
+                HardcoverBookId = "hc:glass-meridian"
+            };
+            sibling.AuthorId = 10;
+
+            var mediaFileService = new StubMediaFileService(
+                new[]
+                {
+                    BuildFile(1, "/audiobooks/glass-meridian.m4b", 4096),
+                    BuildFile(200, "/ebooks/glass-meridian.epub", 1024)
+                },
+                displayOnly: true);
+
+            var controller = new TestableBookController(
+                new StubBookService(getBook: id => id == 1 ? book : null, getBooksByAuthor: _ => new List<Book> { book, sibling }),
+                new StubAuthorStatisticsService(getStats: _ => new AuthorStatistics()),
+                LogManager.GetCurrentClassLogger(),
+                mediaFileService);
+
+            var result = controller.GetBookSiblings(1);
+
+            Assert.That(result.Result, Is.Null);
+            Assert.That(mediaFileService.DisplayLoadBookIds, Has.Count.EqualTo(1));
+            Assert.That(mediaFileService.DisplayLoadBookIds.Single(), Is.EqualTo(new[] { 1, 200 }));
+            Assert.That(result.Value.CurrentBook.Files.Select(file => file.Path), Is.EqualTo(new[] { "/audiobooks/glass-meridian.m4b" }));
+            Assert.That(result.Value.Siblings.Single().Files.Select(file => file.Path), Is.EqualTo(new[] { "/ebooks/glass-meridian.epub" }));
         }
     }
 }

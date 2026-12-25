@@ -129,6 +129,38 @@ namespace Chaptarr.Core.Test.Api
         }
 
         [Test]
+        public void should_load_display_files_when_getting_author_works()
+        {
+            var bookService = new Mock<IBookService>();
+            bookService.Setup(service => service.GetBooksByAuthor(10))
+                .Returns(new List<Book>
+                {
+                    new Book { Id = 20, AuthorId = 10, Title = "Amber Lantern", MediaType = BookMediaType.Ebook, BaseBookId = "hc:amber-lantern" },
+                    new Book { Id = 21, AuthorId = 10, Title = "Amber Lantern", MediaType = BookMediaType.Audiobook, BaseBookId = "hc:amber-lantern" }
+                });
+
+            var files = new Mock<IMediaFileService>(MockBehavior.Strict);
+            files.Setup(service => service.GetFilesByBooksForDisplay(It.Is<List<int>>(ids => ids.SequenceEqual(new[] { 20, 21 }))))
+                .Returns(new List<BookFile>
+                {
+                    new BookFile { Path = "/library/amber-lantern.epub", Edition = new Edition { BookId = 20 } }
+                });
+
+            var controller = CreateController(bookService.Object, mediaFileService: files.Object);
+
+            var result = controller.GetWorks(10);
+
+            Assert.That(result.Result, Is.Null);
+            var versions = result.Value.Single().Versions;
+            Assert.Multiple(() =>
+            {
+                Assert.That(versions.Single(v => v.BookId == 20).HasFiles, Is.True);
+                Assert.That(versions.Single(v => v.BookId == 21).HasFiles, Is.False);
+            });
+            files.VerifyAll();
+        }
+
+        [Test]
         public void should_accept_the_configured_maximum_page_size_and_reject_larger_requests()
         {
             var bookService = new Mock<IBookService>();
