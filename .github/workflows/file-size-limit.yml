@@ -1,0 +1,31 @@
+# ng-runner-policy: github-hosted-primary-v1
+# A pull request that changes the checker itself is judged by whoever reads that pull request:
+# the check runs the version of the script that is in the checked-out branch.
+name: File size limit
+on:
+  push:
+    branches: ["homelab/**"]
+  pull_request:
+    branches: ["homelab/**", develop, main]
+permissions:
+  contents: read
+jobs:
+  file-size:
+    name: Our commits do not grow a code file past 400 lines
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch the upstream project's main branch
+        env:
+          UPSTREAM_URL: https://github.com/snapetech-org/chaptarrng
+        run: git fetch --no-tags --filter=blob:none "$UPSTREAM_URL" +refs/heads/main:refs/remotes/upstream/main
+      - name: Tests of the check
+        run: python3 -m unittest -q scripts/test_check_file_size.py scripts/test_check_file_size_shapes.py
+      - name: Check
+        run: python3 scripts/check-file-size.py --upstream upstream/main
