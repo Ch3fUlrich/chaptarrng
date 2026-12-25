@@ -78,8 +78,8 @@ def commit_of(ref, what):
 
 
 def lines_of(data):
-    """Editor-style line count; None when the content is not text."""
-    return None if b"\0" in data[:8192] else len(data.decode("utf-8", "replace").splitlines())
+    """Lines by newline, a last line without one counts too; None when the content is not text."""
+    return None if b"\0" in data[:8192] else data.count(b"\n") + (data[-1:] not in (b"", b"\n"))
 
 
 def blobs(oids):
@@ -111,10 +111,10 @@ def commit_changes(commit):
     return result
 
 
-def adoption(since):
+def adoption(since, head):
     if since:
         return commit_of(since, "--since")
-    found = git("log", "--diff-filter=A", "--format=%H", "--reverse", "HEAD", "--", SCRIPT_PATH).stdout.split()
+    found = git("log", "--diff-filter=A", "--format=%H", "--reverse", head, "--", SCRIPT_PATH).stdout.split()
     if not found:
         raise Undecided("cannot find the commit that added %s (pass --since REF)" % SCRIPT_PATH)
     return found[0].decode()
@@ -124,15 +124,17 @@ def balances(commits):
     """{path: lines gained by our commits} over the non-merge commits, oldest first."""
     changes = [commit_changes(c) for c in commits]
     data = blobs(e[6] for c in changes for e in c if e[0] != "D" and e[4] not in LINKS)
-    data.update(blobs(e[5] for c in changes for e in c if e[0] in "MRT" and e[3] not in LINKS))
+    data.update(blobs(e[5] for c in changes for e in c if e[0] in "DMRT" and e[3] not in LINKS))
     balance = {}
     for change in changes:
         for status, old, new, omode, nmode, ooid, noid in change:
-            carried = balance.pop(old, 0) if status in "RD" else balance.get(new, 0)
-            if status == "D" or nmode in LINKS or not is_code(new):
+            was_code = status in "DMRT" and omode not in LINKS and is_code(old)
+            before = (lines_of(data[ooid]) or 0) if was_code else 0
+            if status == "D" or nmode in LINKS or not is_code(new):  # leaves the code: its lines go, and count when it is back
+                if was_code:
+                    balance[old] = balance.get(old, 0) - before
                 continue
-            regular = status in "MRT" and omode not in LINKS and is_code(old)
-            before = (lines_of(data[ooid]) or 0) if regular else 0
+            carried = balance.get(new, 0) + (balance.pop(old, 0) if status == "R" else 0)
             balance[new] = carried + (lines_of(data[noid]) or 0) - before
     return balance
 
@@ -153,7 +155,7 @@ def check(upstream, since, head_ref):
         raise Undecided("shallow clone: our commits cannot be told from upstream's "
                         "(fetch the full history, e.g. actions/checkout fetch-depth: 0)")
     up, head = commit_of(upstream, "--upstream"), commit_of(head_ref, "--head")
-    start = adoption(since)
+    start = adoption(since, head)
     ours = git("rev-list", "--no-merges", "--reverse", "%s..%s" % (start, head), "^" + up).stdout.decode().split()
     allow = git("cat-file", "blob", "%s:%s" % (head, ALLOW_NAME), check=False)
     allowed, errors = parse_allow(allow.stdout.decode("utf-8", "replace") if allow.returncode == 0 else "")

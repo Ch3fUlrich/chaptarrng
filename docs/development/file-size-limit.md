@@ -11,7 +11,7 @@ Our own commits may not make a code file longer than 400 lines. The check is
 | Counts as new | a new file, a copy, a rename that rewrites most of the file (git shows delete plus add; that is wanted) |
 | Not code | data, documents, lock files, `vendor/`, `third_party/`, `node_modules/`, minified and generated files, the database migration directories |
 | Violation | a code file with a NUL byte: not readable as text |
-| Merges | never count, so upstream making a file longer, deleting or renaming it cannot fail us. Limit: lines added inside a merge commit itself are not seen |
+| Merges | never count, so upstream making a file longer, deleting or renaming it cannot fail us. Known limits: lines added inside a merge commit itself are not seen, and when upstream renames a file we changed, our balance starts again at 0 under the new name |
 | Exemption | `.filesize-allow`, one `path<TAB>reason` per line, reason required |
 | Cannot decide | shallow clone, no upstream ref, adoption commit not found: exit 2 with the reason, never a pass |
 

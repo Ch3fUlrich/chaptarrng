@@ -117,6 +117,47 @@ class RefTests(Repo):
         self.assertFails("FAIL src/Big.cs", "--head", "ours")
 
 
+class LeavingAndComingBackTests(Repo):
+    def grown(self, text):
+        self.put("src/Long.cs", lines(500))
+        self.commit("up")
+        self.start_ours()
+        self.git("rm", "-q", "src/Long.cs")
+        self.commit("remove")
+        self.put("src/Long.cs", text)
+        self.commit("back")
+
+    def test_deleted_and_written_again_shorter_passes_longer_fails(self):
+        self.grown(lines(450, "y"))
+        self.assertOk()
+        self.put("src/Long.cs", lines(501, "y"))
+        self.commit("longer than it was")
+        self.assertFails("our commits made it 1 longer")
+
+    def test_a_rename_out_of_the_code_and_back_is_no_growth(self):
+        self.put("src/Long.cs", lines(500))
+        self.commit("up")
+        self.start_ours()
+        self.git("mv", "src/Long.cs", "src/Long.txt")
+        self.commit("out")
+        self.git("mv", "src/Long.txt", "src/Long.cs")
+        self.commit("back")
+        self.assertOk()
+
+    def test_a_line_ends_with_a_newline_only(self):
+        self.start_ours()
+        self.put("src/One.cs", "a\u2028" * 500 + "\n")
+        self.commit("one line")
+        self.assertOk()
+
+    def test_a_revision_before_the_check_is_undecided(self):
+        self.start_ours()
+        self.git("branch", "before")
+        self.put("scripts/check-file-size.py", "# the check\n")
+        self.commit("adopt")
+        self.assertFails("cannot find the commit that added", "--head", "before", expected=2, since=None)
+
+
 class WorkflowTests(unittest.TestCase):
     def test_workflow_triggers_permissions_checkout_and_upstream_fetch(self):
         try:
@@ -137,6 +178,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(checkout["with"], {"fetch-depth": 0, "persist-credentials": False})
         text = path.read_text()
         self.assertIn("refs/remotes/upstream/main", text)
+        self.assertIn("UPSTREAM_URL: https://github.com/snapetech-org/chaptarrng\n", text)
         self.assertNotIn("secrets.", text)
         self.assertNotIn("github.event.", text.replace("github.event_name", ""))
         self.assertIn("--upstream upstream/main", text)
