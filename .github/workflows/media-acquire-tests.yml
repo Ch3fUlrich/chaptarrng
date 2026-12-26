@@ -1,0 +1,23 @@
+name: Media acquisition tools tests
+
+on:
+  push:
+    branches:
+      - 'homelab/**'
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run media acquisition tests
+        run: |
+          python3 -m venv "$RUNNER_TEMP/media-acquire-venv"
+          "$RUNNER_TEMP/media-acquire-venv/bin/python" -m pip install pytest==8.3.5
+          "$RUNNER_TEMP/media-acquire-venv/bin/python" -m pytest -q tools/media-acquire
