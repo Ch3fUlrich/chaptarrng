@@ -31,6 +31,7 @@ namespace NzbDrone.Core.Books
     {
         public List<BookListRow> GetDisplayListRows(int? authorId, BookMediaType? mediaType, bool includeFilePresence)
         {
+            // Joining Authors in SQL would let PostgreSQL return the rows in another order.
             var authorIds = authorId.HasValue ? null : _database.Query<int>("SELECT \"Id\" FROM \"Authors\"").ToHashSet();
             var builder = Builder();
             if (authorId.HasValue)
@@ -51,8 +52,8 @@ namespace NzbDrone.Core.Books
                     """);
             }
 
-            // The author path previously read by author and filtered its media type in
-            // memory. A media predicate in SQL could switch indexes and reorder the rows.
+            // The author path filters its media type in memory: a media predicate in SQL
+            // could switch indexes and reorder the rows.
             var rows = QueryListRows(builder);
             return (authorId.HasValue
                 ? rows.Where(row => !mediaType.HasValue || row.MediaType == mediaType.Value)
