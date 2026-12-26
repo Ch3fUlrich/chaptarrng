@@ -85,13 +85,15 @@ namespace Chaptarr.Core.Test.Api
             BookControllerAuthorListFixture.CreateGeneralListSchema<BookFile>(connection);
             BookControllerAuthorListFixture.CreateGeneralListSchema<SeriesBookLink>(connection);
 
+            // Assign author slots to odd IDs first, then even IDs, preserving the size of each author.
             connection.Execute("""
-                WITH RECURSIVE ids(id) AS (SELECT 1 UNION ALL SELECT id + 1 FROM ids WHERE id < @count)
+                WITH RECURSIVE ids(id) AS (SELECT 1 UNION ALL SELECT id + 1 FROM ids WHERE id < @count),
+                slots AS (SELECT id, CASE WHEN id % 2 = 1 THEN (id + 1) / 2 ELSE (@count + 1) / 2 + id / 2 END AS slot FROM ids)
                 INSERT INTO "Books" ("Id", "AuthorId", "Title", "TitleSlug", "Overview", "MediaType", "EbookMonitored", "AudiobookMonitored")
-                SELECT id, CASE WHEN id <= @largestAuthorCount THEN 1 ELSE 2 + (id - @largestAuthorCount - 1) / 100 END,
+                SELECT id, CASE WHEN slot <= @largestAuthorCount THEN 1 ELSE 2 + (slot - @largestAuthorCount - 1) / 100 END,
                     'Synthetic Book ' || id, 'synthetic-book-' || id, @overview,
                     CASE WHEN id % 4 = 0 THEN 0 ELSE 1 END, id % 3 = 0, id % 2 = 0
-                FROM ids;
+                FROM slots;
 
                 INSERT INTO "Authors" ("Id", "Name", "CleanName")
                 SELECT DISTINCT "AuthorId", 'Synthetic Author ' || "AuthorId", 'synthetic author ' || "AuthorId" FROM "Books";
@@ -105,10 +107,15 @@ namespace Chaptarr.Core.Test.Api
                 SELECT "Id", "Id", 'synthetic/book-' || "Id" || CASE WHEN "MediaType" = 1 THEN '.epub' ELSE '.m4b' END, 4096, 600
                 FROM "Books" WHERE "Id" % 5 = 0;
 
-                CREATE INDEX "IX_Fixture_Books_AuthorId" ON "Books" ("AuthorId");
-                CREATE INDEX "IX_Fixture_Books_MediaType" ON "Books" ("MediaType");
-                CREATE INDEX "IX_Fixture_Editions_BookId" ON "Editions" ("BookId");
-                CREATE INDEX "IX_Fixture_BookFiles_EditionId" ON "BookFiles" ("EditionId");
+                CREATE INDEX "IX_Books_MediaType_AudiobookMonitored" ON "Books" ("MediaType", "AudiobookMonitored", "AuthorId");
+                CREATE INDEX "IX_Books_MediaType_EbookMonitored" ON "Books" ("MediaType", "EbookMonitored", "AuthorId");
+                CREATE INDEX "IX_Books_MediaType_TitleSort" ON "Books" ("MediaType", LOWER(COALESCE("CleanTitle", "Title", '')), "Id", "CleanTitle", "Title");
+                CREATE INDEX "IX_Books_AuthorId_Id" ON "Books" ("AuthorId", "Id");
+                CREATE INDEX "IX_Books_AuthorId_Title" ON "Books" ("AuthorId", "Title");
+                CREATE INDEX "IX_Books_AuthorId" ON "Books" ("AuthorId");
+                CREATE INDEX "IX_Books_MediaType" ON "Books" ("MediaType");
+                CREATE INDEX "IX_Editions_BookId" ON "Editions" ("BookId");
+                CREATE INDEX "IX_BookFiles_EditionId" ON "BookFiles" ("EditionId");
                 """, new
             {
                 count,

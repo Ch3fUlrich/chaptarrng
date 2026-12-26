@@ -34,7 +34,7 @@ namespace Chaptarr.Core.Test.Api
         [TestCase("ebook", null, 700, 100, null, 0)]
         public void general_filters_preserve_eager_response(string media, bool? monitored, int? offset, int? limit, string include, int count)
         {
-            BookListSyntheticDatabase.WithLibrary(605, 600, (library, connection) =>
+            BookListSyntheticDatabase.WithLibrary(605, 300, (library, connection) =>
             {
                 connection.Execute("""UPDATE "Books" SET "AuthorId" = 999 WHERE "Id" = 605""");
                 var authors = library.Authors.GetAllAuthors().ToDictionary(author => author.Id);
@@ -49,6 +49,11 @@ namespace Chaptarr.Core.Test.Api
                 if (offset.HasValue || limit.HasValue)
                 {
                     books = books.OrderBy(book => book.Id).Skip(offset ?? 0).Take(limit ?? 1000).ToList();
+                }
+                else
+                {
+                    Assert.That(books.Select(book => book.Id), Is.Not.EqualTo(books.OrderBy(book => book.AuthorId).Select(book => book.Id)),
+                        "The eager order must differ from the stable author order to exercise the regression.");
                 }
 
                 var files = library.Files.GetFilesByBooksForDisplay(books.Select(book => book.Id).ToList())
@@ -71,7 +76,7 @@ namespace Chaptarr.Core.Test.Api
         }
 
         [TestCase(null, null, 600)]
-        [TestCase("ebook", true, 210)]
+        [TestCase("ebook", true, 212)]
         public void author_preserves_eager_response_and_all_edition_narrators(string media, bool? monitored, int count)
         {
             BookListSyntheticDatabase.WithLibrary(605, 600, (library, _) =>
