@@ -30,7 +30,6 @@ namespace Chaptarr.Core.Test.Api
             private readonly Func<string, string, BookMediaType, List<Book>> _findAllByProviderId;
             private readonly Func<BookMediaType, List<AuthorBookCount>> _getBookshelfAuthorCounts;
             private readonly Func<IEnumerable<int>, BookMediaType, List<Book>> _getBooksForBookshelf;
-
             public StubBookService(
                 Func<int, Book> getBook,
                 Func<int, List<Book>> getBooksByAuthor,
@@ -54,7 +53,6 @@ namespace Chaptarr.Core.Test.Api
             public List<Book> GetBooksByAuthor(int authorId) => _getBooksByAuthor?.Invoke(authorId) ?? new List<Book>();
             public List<AuthorBookCount> GetBookshelfAuthorCounts(BookMediaType mediaType) => _getBookshelfAuthorCounts?.Invoke(mediaType) ?? new List<AuthorBookCount>();
             public List<Book> GetBooksForBookshelf(IEnumerable<int> authorIds, BookMediaType mediaType) => _getBooksForBookshelf?.Invoke(authorIds, mediaType) ?? new List<Book>();
-
             public List<Book> GetBooks(IEnumerable<int> bookIds) => throw new NotImplementedException();
             public List<Book> GetNextBooksByAuthorId(IEnumerable<int> authorIds) => throw new NotImplementedException();
             public List<Book> GetLastBooksByAuthorId(IEnumerable<int> authorIds) => throw new NotImplementedException();
@@ -70,6 +68,8 @@ namespace Chaptarr.Core.Test.Api
             public Book FindByProviderId(string provider, string providerId, BookMediaType mediaType) => throw new NotImplementedException();
             public List<Book> FindAllByProviderId(string provider, string providerId, BookMediaType mediaType) =>
                 _findAllByProviderId?.Invoke(provider, providerId, mediaType) ?? throw new NotImplementedException();
+            public List<BookListRow> GetProviderRouteRows(string provider, string providerId, BookMediaType? mediaType) =>
+                FindAllByProviderId(provider, providerId, mediaType.Value).Select(book => new BookListRow { Id = book.Id }).ToList();
             public Book FindByISBN(string isbn) => throw new NotImplementedException();
             public Book FindByASIN(string asin) => throw new NotImplementedException();
             public List<Book> GetCandidates(int authorId, string title) => throw new NotImplementedException();

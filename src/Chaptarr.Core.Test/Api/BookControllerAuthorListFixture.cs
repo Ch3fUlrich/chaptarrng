@@ -269,8 +269,7 @@ namespace Chaptarr.Core.Test.Api
                                     .Where(a => ((IEnumerable<int>)repositoryArgs[0]).Contains(a.Id)).ToList()
                             }));
                         return service.GetExistingAuthors((IEnumerable<int>)args[0]);
-                    },
-                    [nameof(IAuthorService.GetAllAuthors)] = (_, _) => authors
+                    }
                 }),
                 bookService: Proxy<IBookService>(new Dictionary<string, Func<MethodInfo, object[], object>>
                 {
@@ -322,17 +321,18 @@ namespace Chaptarr.Core.Test.Api
 
                         return chunk;
                     },
-                    [nameof(IBookService.GetBooksForDisplay)] = (_, args) =>
+                    [nameof(IBookService.GetDisplayListRows)] = (_, args) =>
                     {
                         Assert.That(args[0], Is.EqualTo(unfiltered ? (int?)null : author.Id));
-                        Assert.That(args[1], Is.EqualTo("ebook"));
-                        return books;
-                    }
+                        Assert.That(args[1], Is.EqualTo(BookMediaType.Ebook));
+                        return expectedBookIds.Select(id => new BookListRow { Id = id, MediaType = BookMediaType.Ebook }).ToList();
+                    },
+                    [nameof(IBookService.GetAuthorDisplayChunk)] = (_, args) =>
+                        books.Where(book => ((List<int>)args[0]).Contains(book.Id)).ToList()
                 }),
                 addBookService: null,
                 editionService: Proxy<IEditionService>(new Dictionary<string, Func<MethodInfo, object[], object>>
                 {
-                    [nameof(IEditionService.GetEditionsByAuthor)] = (_, _) => new List<Edition>(),
                     [nameof(IEditionService.GetEditionsByBook)] = (_, _) => new List<Edition>()
                 }),
                 editionSelector: null,

@@ -1646,6 +1646,7 @@
         "tags": [
           "Book"
         ],
+        "description": "Use offset and limit to page the general book list. Page and pageSize are ignored by this endpoint.",
         "parameters": [
           {
             "name": "authorId",

@@ -25,7 +25,7 @@ namespace NzbDrone.Core.Books
         public int BookCount { get; set; }
     }
 
-		    public interface IBookRepository : IBasicRepository<Book>
+		    public partial interface IBookRepository : IBasicRepository<Book>
 		    {
 		        List<Book> GetBooks(int authorId);
                 // Tolerant lookup for drifting snapshots; unlike Get, missing rows are expected.
@@ -80,7 +80,7 @@ namespace NzbDrone.Core.Books
 	        List<string> GetAllGenres() => throw new NotImplementedException();
 	    }
 
-    public class BookRepository : BasicRepository<Book>, IBookRepository
+    public partial class BookRepository : BasicRepository<Book>, IBookRepository
     {
         private List<PropertyInfo> _updatePropertiesWithoutAuthorId;
 
@@ -450,10 +450,9 @@ namespace NzbDrone.Core.Books
 		            switch (provider)
 		            {
 		                case "hc":
-		                    matches = Query(b => b.HardcoverBookId == providerId && b.MediaType == mediaType);
-		                    break;
 		                case "gr":
-		                    matches = Query(b => (b.GoodreadsBookId == providerId || b.GoodreadsWorkId == providerId) && b.MediaType == mediaType);
+		                    matches = Query(Builder().Where(BookRouteProviderFilter(provider, providerId))
+		                        .Where<Book>(b => b.MediaType == mediaType));
 		                    break;
 		                case "ol":
 		                    matches = Query(b => (b.OpenLibraryEditionId == providerId || b.OpenLibraryWorkId == providerId) && b.MediaType == mediaType);

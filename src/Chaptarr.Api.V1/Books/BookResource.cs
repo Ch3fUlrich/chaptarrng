@@ -279,7 +279,7 @@ namespace Chaptarr.Api.V1.Books
                 RemoteCover = SelectFallbackRemoteCover(model, model.Editions, legacy) ?? string.Empty,
                 Grabbed = options.FacadeContext?.IsBookshelfCompatibility == true ? false : null,
                 Narrator = legacy ? selectedEdition?.Narrator : GetNarratorDisplay(model, selectedEdition),
-                AvailableNarrators = GetAvailableNarrators(model),
+                AvailableNarrators = GetAvailableNarrators(model?.Editions),
                 NarratorNames = GetNarratorNamesForDisplay(model, selectedEdition),
                 Duration = GetDuration(model, selectedEdition),
                 DurationMinutes = GetDurationMinutes(model, selectedEdition),
@@ -591,46 +591,39 @@ namespace Chaptarr.Api.V1.Books
                         .ToList();
                 }
 
-                private static List<string> GetAvailableNarrators(Book book)
+        internal static List<string> GetAvailableNarrators(IEnumerable<Edition> editions)
+        {
+            try
+            {
+                var narrators = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var edition in editions ?? Enumerable.Empty<Edition>())
                 {
-                    try
+                    if (edition == null)
                     {
-                    var narrators = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        continue;
+                    }
 
-                    var editions = book?.Editions;
-                    if (editions != null)
+                    foreach (var name in edition.NarratorNames ?? Enumerable.Empty<string>())
                     {
-                        foreach (var edition in editions)
+                        if (!string.IsNullOrWhiteSpace(name))
                         {
-                            if (edition == null) continue;
-
-                            if (edition.NarratorNames != null)
-                            {
-                                foreach (var name in edition.NarratorNames)
-                                {
-                                    if (!string.IsNullOrWhiteSpace(name))
-                                    {
-                                        narrators.Add(name.Trim());
-                                    }
-                                }
-                            }
-
-                            if (!string.IsNullOrWhiteSpace(edition.Narrator))
-                            {
-                                narrators.Add(edition.Narrator.Trim());
-                            }
+                            narrators.Add(name.Trim());
                         }
                     }
 
-                    return narrators.Count > 0
-                        ? narrators.OrderBy(x => x).ToList()
-                        : new List<string>();
+                    if (!string.IsNullOrWhiteSpace(edition.Narrator))
+                    {
+                        narrators.Add(edition.Narrator.Trim());
+                    }
                 }
-                catch
-                {
-                    return new List<string>();
-                }
+
+                return narrators.OrderBy(name => name).ToList();
             }
+            catch
+            {
+                return new List<string>();
+            }
+        }
 
         private static TimeSpan? GetDuration(Book book, Edition edition)
         {

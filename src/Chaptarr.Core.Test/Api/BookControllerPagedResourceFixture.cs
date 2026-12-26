@@ -191,10 +191,11 @@ namespace Chaptarr.Core.Test.Api
             legacyIdentityMap
                 .Setup(service => service.ResolveBookIds(It.Is<IEnumerable<int>>(ids => ids.SequenceEqual(new[] { 30 })), BookMediaType.Ebook))
                 .Returns(new List<int> { 31 });
-
             var bookService = new Mock<IBookService>();
+            bookService.Setup(service => service.GetRequestedListRows(It.Is<List<int>>(ids => ids.SequenceEqual(new[] { 31 }))))
+                .Returns(new List<BookListRow> { new() { Id = 31, MediaType = BookMediaType.Ebook } });
             bookService
-                .Setup(service => service.GetBooks(It.Is<IEnumerable<int>>(ids => ids.SequenceEqual(new[] { 31 }))))
+                .Setup(service => service.GetExistingBooks(It.Is<IEnumerable<int>>(ids => ids.SequenceEqual(new[] { 31 }))))
                 .Returns(new List<Book>
                 {
                     new Book
@@ -213,7 +214,7 @@ namespace Chaptarr.Core.Test.Api
 
             Assert.That(books.Select(book => book.Id), Is.EqualTo(new[] { 31 }));
             legacyIdentityMap.Verify(service => service.ResolveBookIds(It.IsAny<IEnumerable<int>>(), BookMediaType.Ebook), Times.Once);
-            bookService.Verify(service => service.GetBooks(It.Is<IEnumerable<int>>(ids => ids.SequenceEqual(new[] { 31 }))), Times.Once);
+            bookService.Verify(service => service.GetExistingBooks(It.Is<IEnumerable<int>>(ids => ids.SequenceEqual(new[] { 31 }))), Times.Once);
         }
 
         [Test]
@@ -347,14 +348,13 @@ namespace Chaptarr.Core.Test.Api
             }
 
             var bookService = new Mock<IBookService>();
-            bookService.Setup(service => service.GetBooksForDisplay(null, null)).Returns(() => ids.Select(id => books[id]).ToList());
+            bookService.Setup(service => service.GetDisplayListRows(null, null, false)).Returns(() => ids.Select(id => new BookListRow { Id = id }).ToList());
             bookService.Setup(service => service.GetGeneralListIds()).Returns(ids);
             bookService.Setup(service => service.GetGeneralListChunk(It.IsAny<List<int>>()))
                 .Returns((List<int> chunk) => chunk.Select(id => books[id]).ToList());
 
             var authors = new List<Author> { new() { Id = 20, Name = "Fixture author" } };
             var authorService = new Mock<IAuthorService>();
-            authorService.Setup(service => service.GetAllAuthors(false)).Returns(authors);
             authorService.Setup(service => service.GetExistingAuthors(It.IsAny<IEnumerable<int>>())).Returns(authors);
 
             var controller = CreateController(bookService.Object, legacyIdentityMap.Object,

@@ -39,11 +39,12 @@ using NzbDrone.Core.Validation.Paths;
 using NzbDrone.Http.REST.Attributes;
 using NzbDrone.SignalR;
 using NzbDrone.Common.Instrumentation;
+using Swashbuckle.AspNetCore.Annotations;
 
 namespace Chaptarr.Api.V1.Books
 {
     [V1ApiController]
-	    public class BookController : BookControllerWithSignalR,
+	    public partial class BookController : BookControllerWithSignalR,
 	        IHandle<BookGrabbedEvent>,
 	        IHandle<BookEditedEvent>,
 	        IHandle<BookUpdatedEvent>,
@@ -615,6 +616,7 @@ namespace Chaptarr.Api.V1.Books
         }
 
         [HttpGet]
+        [SwaggerOperation(Description = "Use offset and limit to page the general book list. Page and pageSize are ignored by this endpoint.")]
         public IEnumerable<BookResource> GetBooks([FromQuery] int? authorId,
             [FromQuery] List<int> bookIds,
             [FromQuery] string bookId,
@@ -631,328 +633,43 @@ namespace Chaptarr.Api.V1.Books
 
             mediaType ??= HttpContext?.GetReadarrFacadeContext()?.MediaType;
 
-            bookIds ??= new List<int>();
-
-            if (!authorId.HasValue && !bookIds.Any() && bookId.IsNullOrWhiteSpace() && titleSlug.IsNullOrWhiteSpace())
+            if (!authorId.HasValue && bookIds?.Any() != true && bookId.IsNullOrWhiteSpace() && titleSlug.IsNullOrWhiteSpace())
             {
-                _logger.Warn("[API-PERFORMANCE] Taking general book path without an author/book filter.");
-
-                var parsedMediaType = MediaTypeParameterParser.ParseOptional(mediaType);
-                var normalizedMediaType = parsedMediaType.HasValue ? MediaTypeParameterParser.ToApiValue(parsedMediaType.Value) : null;
-
-                // Leave filtered and explicitly paged requests on their existing path.
-                if (!parsedMediaType.HasValue && !monitored.HasValue && !BookListPaging.IsRequested(offset, limit))
-                {
-                    return StreamGeneralList(_bookService.GetGeneralListIds(),
-                        IncludeRequested(include, "author"),
-                        BuildBookStatisticsById(GetAuthorStatistics(normalizedMediaType)),
-                        IncludeRequested(include, "overview"),
-                        HttpContext?.GetReadarrFacadeContext()?.IsBookshelfCompatibility == true ||
-                            IncludeRequested(include, "links"));
-                }
-
-                // Load lean display/sync books: monitored edition only, no book files.
-                var allBooks = _bookService.GetBooksForDisplay(authorId: null, mediaType: normalizedMediaType);
-                var authors = _authorService.GetAllAuthors().ToDictionary(x => x.Id);
-
-                var validBooks = allBooks;
-                var validCount = 0;
-                for (var bookIndex = 0; bookIndex < allBooks.Count; bookIndex++)
-                {
-                    var book = allBooks[bookIndex];
-                    if (authors.TryGetValue(book.AuthorId, out var author))
-                    {
-                        book.Author = author;
-                        validBooks[validCount++] = book;
-                    }
-                    else
-                    {
-                        _logger.Warn("Book '{0}' (ID: {1}) references missing author ID: {2}",
-                            book.Title, book.Id, book.AuthorId);
-                    }
-                }
-
-                validBooks.RemoveRange(validCount, validBooks.Count - validCount);
-
-                // General /api/v1/book is a sync/index endpoint. Metadata profile pruning is enforced
-                // at hydrate/refresh time; doing it again here would force all-edition loading.
-                var filteredBooks = validBooks;
-                var statsByBookId = BuildBookStatisticsById(GetAuthorStatistics(normalizedMediaType));
-
-                // Apply monitored filter if requested.
-                // Monitored view: show monitored books plus physical copies with files.
-                // Unmonitored view: show all lean books.
-                if (monitored.HasValue)
-                {
-                    if (monitored.Value)
-                    {
-                        if (parsedMediaType == BookMediaType.Audiobook)
-                        {
-                            filteredBooks = filteredBooks.Where(b => b.AudiobookMonitored || HasFiles(b, statsByBookId)).ToList();
-                        }
-                        else if (parsedMediaType == BookMediaType.Ebook)
-                        {
-                            filteredBooks = filteredBooks.Where(b => b.EbookMonitored || HasFiles(b, statsByBookId)).ToList();
-                        }
-                        else
-                        {
-                            filteredBooks = filteredBooks.Where(b => b.IsMonitored() || HasFiles(b, statsByBookId)).ToList();
-                        }
-
-                        _logger.DebugSafe("[API-DEBUG] Monitored view for {0} (monitored OR has files): {1} books", mediaType ?? "general", filteredBooks.Count);
-                    }
-                    else
-                    {
-                        _logger.Debug("[API-DEBUG] All view (all books): {0} books", filteredBooks.Count);
-                    }
-                }
-
-                if (BookListPaging.IsRequested(offset, limit))
-                {
-                    Response.Headers["X-Total-Count"] = filteredBooks.Count.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
-                    filteredBooks = BookListPaging.Slice(filteredBooks, offset, limit, b => b.Id);
-                }
-
-                return StreamBookResources(filteredBooks,
-                    IncludeRequested(include, "author"),
-                    statsByBookId,
-                    includeOverview: IncludeRequested(include, "overview"),
-                    includeLinks: HttpContext?.GetReadarrFacadeContext()?.IsBookshelfCompatibility == true ||
-                        IncludeRequested(include, "links"));
+                return GetGeneralList(mediaType, monitored, include, offset, limit);
             }
 
             if (authorId.HasValue)
             {
-                _logger.DebugSafe("[API-PERFORMANCE] Taking AUTHOR-SPECIFIC PATH for authorId={0}, mediaType='{1}'", authorId.Value, mediaType);
-
-                var parsedMediaType = MediaTypeParameterParser.ParseOptional(mediaType);
-                var normalizedMediaType = parsedMediaType.HasValue ? MediaTypeParameterParser.ToApiValue(parsedMediaType.Value) : null;
-
-                // Use the new display logic that handles multiple instances with media type filtering
-                var displayBooks = _bookService.GetBooksForDisplay(authorId, normalizedMediaType);
-
-                var author = _authorService.GetAuthor(authorId.Value);
-                var editions = _editionService.GetEditionsByAuthor(authorId.Value)
-                    .GroupBy(x => x.BookId)
-                    .ToDictionary(x => x.Key, y => y.ToList());
-
-                foreach (var book in displayBooks)
-                {
-                    book.Author = author;
-                }
-
-                var filteredBooks = displayBooks;
-
-                _logger.Debug("[API-DEBUG] GetBooksForDisplay returned {0} books", displayBooks.Count);
-
-                // Log detailed book info before monitoring filter
-                _logger.Debug("[API-DEBUG] Before monitoring filter - monitored param: {0}", monitored);
-                foreach (var book in filteredBooks.Take(5)) // Log first 5 books
-                {
-                    _logger.Debug("[API-DEBUG] Book '{0}' (ID: {1}) - AudiobookMonitored: {2}, EbookMonitored: {3}, MediaType: {4}",
-                        book.Title, book.Id, book.AudiobookMonitored, book.EbookMonitored, book.MediaType);
-                }
-
-                // Apply monitored filter if requested
-                // Monitored view: Show monitored books + all physical copies (books with files)
-                // Unmonitored view: show all local book rows.
-                if (monitored.HasValue)
-                {
-                    if (monitored.Value)
-                    {
-                        // Monitored toggle ON: Show monitored books OR books with files
-                        // Check media-type specific monitoring based on current context
-                        if (parsedMediaType == BookMediaType.Audiobook)
-                        {
-                            filteredBooks = filteredBooks.Where(b => b.AudiobookMonitored || b.Editions?.Any(e => e.BookFiles?.Any() == true) == true).ToList();
-                        }
-                        else if (parsedMediaType == BookMediaType.Ebook)
-                        {
-                            filteredBooks = filteredBooks.Where(b => b.EbookMonitored || b.Editions?.Any(e => e.BookFiles?.Any() == true) == true).ToList();
-                        }
-                        else
-                        {
-                            // No mediaType specified: check either media-type monitoring
-                            filteredBooks = filteredBooks.Where(b => b.IsMonitored() || b.Editions?.Any(e => e.BookFiles?.Any() == true) == true).ToList();
-                        }
-                        _logger.DebugSafe("[API-DEBUG] Monitored view for {0} (monitored OR has files): {1} books", mediaType ?? "general", filteredBooks.Count);
-                    }
-                    else
-                    {
-                        // All toggle OFF: Show ALL books (no additional filtering)
-                        _logger.Debug("[API-DEBUG] All view (all books): {0} books", filteredBooks.Count);
-                    }
-                }
-
-                var resources = MapToResource(filteredBooks, false);
-
-                // Ensure narrator search can work client-side even when the book-level Narrator display is gated.
-                // Use the full edition set for each book, so unmonitored editions
-                // still contribute to AvailableNarrators.
-                try
-                {
-                    foreach (var resource in resources)
-                    {
-                        if (resource == null)
-                        {
-                            continue;
-                        }
-
-                        if (!editions.TryGetValue(resource.Id, out var bookEditions) || bookEditions == null)
-                        {
-                            continue;
-                        }
-
-                        var narrators = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-                        foreach (var edition in bookEditions)
-                        {
-                            if (edition == null)
-                            {
-                                continue;
-                            }
-
-                            if (edition.NarratorNames != null)
-                            {
-                                foreach (var name in edition.NarratorNames)
-                                {
-                                    if (!string.IsNullOrWhiteSpace(name))
-                                    {
-                                        narrators.Add(name.Trim());
-                                    }
-                                }
-                            }
-
-                            if (!string.IsNullOrWhiteSpace(edition.Narrator))
-                            {
-                                narrators.Add(edition.Narrator.Trim());
-                            }
-                        }
-
-                        resource.AvailableNarrators = narrators.Count > 0
-                            ? narrators.OrderBy(x => x).ToList()
-                            : new List<string>();
-                    }
-                }
-                catch
-                {
-                    // Best-effort only; the endpoint should still succeed if narrator aggregation fails.
-                }
-
-                return resources;
+                return GetAuthorList(authorId.Value, mediaType, monitored == true);
             }
 
             if (titleSlug.IsNotNullOrWhiteSpace())
             {
-                var titleSlugBooks = ResolveTitleSlugQuery(titleSlug, mediaType);
-
-                if (monitored.HasValue && monitored.Value)
-                {
-                    titleSlugBooks = titleSlugBooks
-                        .Where(b => b.IsMonitored() || b.Editions?.Any(e => e.BookFiles?.Any() == true) == true)
-                        .ToList();
-                }
-
-                return MapToResource(titleSlugBooks, false);
+                return GetTitleSlugList(titleSlug, mediaType, monitored == true);
             }
 
             if (bookId.IsNotNullOrWhiteSpace())
             {
                 var book = ResolveBookRouteToken(bookId, mediaType);
-
-                if (book == null)
+                if (book == null || !includeAllAuthorBooks)
                 {
-                    return MapToResource(new List<Book>(), false);
+                    var books = book != null && (monitored != true || IsMonitoredOrHasEditionFiles(book))
+                        ? new List<Book> { book }
+                        : new List<Book>();
+                    return MapToResource(books, false);
                 }
 
-                if (includeAllAuthorBooks)
-                {
-                    var authorBooks = _bookService.GetBooksByAuthor(book.AuthorId);
-
-                    // Apply monitored filter if requested
-                    if (monitored.HasValue)
-                    {
-                        if (monitored.Value)
-                        {
-                            // Monitored toggle ON: Show monitored books OR books with files
-                            // For monitored filter, check book files via editions
-                            authorBooks = authorBooks.Where(b => b.IsMonitored() || b.Editions?.Any(e => e.BookFiles?.Any() == true) == true).ToList();
-                        }
-                        // Note: if monitored is false, we show ALL books (no additional filtering)
-                    }
-
-                    return MapToResource(authorBooks, false);
-                }
-                else
-                {
-                    var singleBookList = new List<Book> { book };
-
-                    // Apply monitored filter if requested
-                    if (monitored.HasValue && monitored.Value)
-                    {
-                        // Monitored toggle ON: Show only if monitored OR has files
-                        // Check if book has files via editions
-                        if (!book.IsMonitored() && !(book.Editions?.Any(e => e.BookFiles?.Any() == true) == true))
-                        {
-                            singleBookList = new List<Book>(); // Empty list if book doesn't match filter
-                        }
-                    }
-                    // Note: if monitored is false, we show the book regardless
-
-                    return MapToResource(singleBookList, false);
-                }
+                var ids = _bookService.GetDisplayListRows(book.AuthorId, null, includeFilePresence: false)
+                    .Where(row => monitored != true || row.IsMonitored())
+                    .Select(row => row.Id).ToList();
+                return StreamRichList(ids);
             }
 
-            var requestedMediaType = MediaTypeParameterParser.ParseOptional(mediaType);
-            var resolvedBookIds = ResolveBookIdsForApi(bookIds, mediaType);
-            var bookList = _bookService.GetBooks(resolvedBookIds);
-
-            if (requestedMediaType.HasValue)
-            {
-                bookList = bookList.Where(book => book.MediaType == requestedMediaType.Value).ToList();
-            }
-
-            // Apply monitored filter if requested
-            if (monitored.HasValue && monitored.Value)
-            {
-                // Monitored toggle ON: Show monitored books OR books with files
-                // For monitored filter, check book files via editions
-                bookList = bookList.Where(b => b.IsMonitored() || b.Editions?.Any(e => e.BookFiles?.Any() == true) == true).ToList();
-            }
-            // Note: if monitored is false, we show ALL books (no additional filtering)
-
-            return MapToResource(bookList, false);
-        }
-
-        private List<Book> ResolveTitleSlugQuery(string titleSlug, string mediaType)
-        {
-            var facadeContext = HttpContext.GetReadarrFacadeContext();
-            var scopedMediaType = MediaTypeParameterParser.ParseOptional(mediaType);
-
-            if (facadeContext != null && titleSlug.IsNotNullOrWhiteSpace() && titleSlug.All(char.IsDigit))
-            {
-                var provider = facadeContext.IsGoodreads ? "gr" : "hc";
-                var providerId = provider + ":" + titleSlug.Trim();
-                var matches = scopedMediaType.HasValue
-                    ? _bookService.FindAllByProviderId(provider, providerId, scopedMediaType.Value)
-                    : new[] { BookMediaType.Audiobook, BookMediaType.Ebook }
-                        .SelectMany(type => _bookService.FindAllByProviderId(provider, providerId, type) ?? new List<Book>())
-                        .ToList();
-
-                if (matches?.Any() == true)
-                {
-                    return _bookService.GetExistingBooks(matches
-                            .Where(book => book != null)
-                            .Select(book => book.Id)
-                            .Distinct())
-                        .Where(book => book != null)
-                        .OrderBy(book => book.Id)
-                        .ToList();
-                }
-            }
-
-            var routeMatch = ResolveBookRouteToken(titleSlug, mediaType);
-            return routeMatch == null ? new List<Book>() : new List<Book> { routeMatch };
+            var scope = MediaTypeParameterParser.ParseOptional(mediaType);
+            var requested = _bookService.GetRequestedListRows(ResolveBookIdsForApi(bookIds, mediaType))
+                .Where(row => (!scope.HasValue || row.MediaType == scope.Value) && (monitored != true || row.IsMonitored()))
+                .Select(row => row.Id).ToList();
+            return StreamRichList(requested);
         }
 
         private Book ResolveBookRouteToken(string routeToken, string mediaType)
@@ -999,8 +716,8 @@ namespace Chaptarr.Api.V1.Books
             // Readarr-compatible browser links use /book/{titleSlug}. Seerr builds those links
             // from the titleSlug returned by POST /api/v1/book, so resolve slugs here without
             // changing the canonical Chaptarr route shape.
-            var allBooks = _bookService.GetAllBooks();
-            var slugMatches = allBooks
+            var candidates = _bookService.ReadBookRouteCandidates();
+            var slugMatches = candidates
                 .Where(book => book != null &&
                                string.Equals(book.TitleSlug, routeToken, StringComparison.OrdinalIgnoreCase))
                 .ToList();
@@ -1018,7 +735,7 @@ namespace Chaptarr.Api.V1.Books
                 // Seerr stores one titleSlug per Readarr instance, but Chaptarr stores separate
                 // audiobook/ebook rows. If the stored slug belongs to the sibling format, resolve
                 // through provider identity rather than inventing a string/title match.
-                matches = allBooks
+                matches = candidates
                     .Where(candidate => candidate != null &&
                                         candidate.MediaType == scopedMediaType.Value &&
                                         slugMatches.Any(slugMatch => WorkIdMatcher.WorkProviderIdMatches(slugMatch, candidate)))
@@ -2063,64 +1780,16 @@ namespace Chaptarr.Api.V1.Books
 	                : author.EbookQualityProfileId.HasValue && !string.IsNullOrWhiteSpace(author.EbookRootFolderPath);
 	        }
 
-        // Only the general index uses this one-shot sequence. MVC's System.Text.Json formatter
-        // writes it incrementally; author/detail routes retain their existing eager mapping.
-        private IEnumerable<BookResource> StreamBookResources(List<Book> books,
-            bool includeAuthor,
-            IReadOnlyDictionary<int, BookStatistics> statistics,
-            bool includeOverview,
-            bool includeLinks)
-        {
-            var facadeContext = HttpContext?.GetReadarrFacadeContext();
-            if (facadeContext?.IsBookshelfCompatibility == true && _bookshelfLegacyIdentityMapService != null)
-            {
-                // An explicit filter or page defines which counterparts participate in a legacy work.
-                foreach (var resource in MapToResource(books, includeAuthor, statistics, includeOverview, includeLinks))
-                {
-                    yield return resource;
-                }
-
-                yield break;
-            }
-
-            // Keep only the identity-gap count across chunks.
-            var missingIdentityCount = 0;
-            for (var start = 0; start < books.Count; start += GeneralListChunkSize)
-            {
-                var count = Math.Min(GeneralListChunkSize, books.Count - start);
-                var chunk = books.GetRange(start, count);
-                HydrateFilesForAvailability(chunk, statistics);
-                var resources = MapToResource(chunk, includeAuthor, statistics, includeOverview, includeLinks, warnFacadeIdentityGaps: false);
-                if (facadeContext != null)
-                {
-                    missingIdentityCount += resources.Count(resource => string.IsNullOrWhiteSpace(resource.ForeignBookId));
-                }
-
-                // Mapping is complete: release the entity graph before yielding this chunk.
-                for (var i = start; i < start + count; i++)
-                {
-                    books[i] = null;
-                }
-
-                chunk.Clear();
-                foreach (var resource in resources)
-                {
-                    yield return resource;
-                }
-            }
-
-            BookResourceMapper.WarnFacadeIdentityGaps(missingIdentityCount, facadeContext, "book response");
-        }
-
-        private IEnumerable<BookResource> StreamGeneralList(List<int> ids, bool includeAuthor,
-            IReadOnlyDictionary<int, BookStatistics> statistics, bool includeOverview, bool includeLinks)
+        // General (including filtered and paged), author, and explicit-ID results hydrate
+        // and map up to 256 rows at a time unless one Bookshelf work needs a larger batch.
+        // ID snapshots and statistics span the request. Single-route lookups map directly.
+        private IEnumerable<BookResource> StreamBookResources(List<int> ids, Func<List<int>, List<BookResource>> mapChunk)
         {
             var facadeContext = HttpContext?.GetReadarrFacadeContext();
             var missingIdentityCount = 0;
             foreach (var batch in GetGeneralListBatches(ids, facadeContext))
             {
-                // Entity graphs are local to the mapping call, which completes before the yield.
-                var resources = MapGeneralListChunk(batch, includeAuthor, statistics, includeOverview, includeLinks);
+                var resources = mapChunk(batch);
                 if (facadeContext != null)
                 {
                     missingIdentityCount += resources.Count(resource => string.IsNullOrWhiteSpace(resource.ForeignBookId));
@@ -2221,19 +1890,6 @@ namespace Chaptarr.Api.V1.Books
                 // A missing file group means the relationship is known empty.
                 book.BookFiles = filesByBookId.TryGetValue(book.Id, out var files) ? files : new List<BookFile>();
             }
-        }
-
-        private static bool HasFiles(Book book, IReadOnlyDictionary<int, BookStatistics> statsByBookId)
-        {
-            if (book == null)
-            {
-                return false;
-	            }
-
-	            return book.HasFiles ||
-                   (statsByBookId != null &&
-                    statsByBookId.TryGetValue(book.Id, out var stats) &&
-                    stats?.BookFileCount > 0);
         }
 
         private static bool IncludeRequested(string include, string token)

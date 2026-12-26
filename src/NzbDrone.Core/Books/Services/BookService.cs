@@ -24,7 +24,7 @@ using NzbDrone.Common.Instrumentation;
 
 namespace NzbDrone.Core.Books
 {
-    public interface IBookService
+    public partial interface IBookService
     {
         Book GetBook(int bookId);
         List<Book> GetBooks(IEnumerable<int> bookIds);
@@ -104,7 +104,7 @@ namespace NzbDrone.Core.Books
             List<Book> GetBooksForBookshelf(IEnumerable<int> authorIds, BookMediaType mediaType) => throw new NotImplementedException();
         }
 
-    public class BookService : IBookService,
+    public partial class BookService : IBookService,
                                 IHandle<AuthorDeletedEvent>,
                                 IExecute<BulkSyncFormatMonitoringCommand>
     {
@@ -884,16 +884,7 @@ namespace NzbDrone.Core.Books
 
             private List<Book> FindBooksByProviderAlias(string providerId, BookMediaType mediaType)
             {
-                if (_providerAliasService == null || string.IsNullOrWhiteSpace(providerId))
-                {
-                    return new List<Book>();
-                }
-
-                var ids = _providerAliasService.FindBookIds("work", new[] { providerId })
-                    .Concat(_providerAliasService.FindBookIds("edition", new[] { providerId }))
-                    .Distinct()
-                    .ToList();
-
+                var ids = FindBookIdsByProviderAlias(providerId);
                 if (ids.Count == 0)
                 {
                     return new List<Book>();
@@ -902,6 +893,16 @@ namespace NzbDrone.Core.Books
                 return HydrateLookupBooks(_bookRepository.Get(ids)
                     .Where(book => book != null && book.MediaType == mediaType)
                     .ToList());
+            }
+
+            private List<int> FindBookIdsByProviderAlias(string providerId)
+            {
+                return _providerAliasService == null || string.IsNullOrWhiteSpace(providerId)
+                    ? new List<int>()
+                    : _providerAliasService.FindBookIds("work", new[] { providerId })
+                        .Concat(_providerAliasService.FindBookIds("edition", new[] { providerId }))
+                        .Distinct()
+                        .ToList();
             }
 
             public Book FindByISBN(string isbn)
@@ -2677,53 +2678,7 @@ namespace NzbDrone.Core.Books
                 _logger.Debug("[DISPLAY-DEBUG] Loaded all {0} books", allBooks.Count);
             }
 
-            // Bulk API/index sync path is intentionally lean: one monitored edition per book, no files.
-            // Author-scoped detail paths stay rich because the UI needs all editions/files there.
-            if (allBooks.Any())
-            {
-                var bookIds = allBooks.Select(b => b.Id).Distinct().ToList();
-                var bookIdSet = bookIds.ToHashSet();
-                var allEditions = authorId.HasValue
-                    ? _editionService.GetEditionsByBook(bookIds)
-                    : _editionService.GetMonitoredEditionsForBookList(targetMediaType).Where(e => e != null && bookIdSet.Contains(e.BookId)).ToList();
-                var editionsByBook = allEditions.GroupBy(e => e.BookId).ToDictionary(g => g.Key, g => g.ToList());
-
-                var filesByEdition = new Dictionary<int, List<BookFile>>();
-                if (authorId.HasValue)
-                {
-                    // Batch load files for all books in a single query (avoids N+1 per-edition loads).
-                    var allBookFiles = _mediaFileService.GetFilesByBooksForDisplay(bookIds) ?? new List<BookFile>();
-                    filesByEdition = allBookFiles.GroupBy(f => f.EditionId).ToDictionary(g => g.Key, g => g.ToList());
-                }
-
-                // Map files to books through their editions
-                foreach (var book in allBooks)
-                {
-                    book.BookFiles = new List<BookFile>();
-
-                    if (editionsByBook.TryGetValue(book.Id, out var bookEditions))
-                    {
-                        book.Editions = bookEditions;
-
-                        foreach (var edition in bookEditions)
-                        {
-                            if (filesByEdition.TryGetValue(edition.Id, out var editionFiles))
-                            {
-                                edition.BookFiles = editionFiles;
-                                book.BookFiles.AddRange(editionFiles);
-                            }
-                            else
-                            {
-                                edition.BookFiles = null;
-                            }
-                        }
-                    }
-                    else
-                    {
-                        book.Editions = new List<Edition>();
-                    }
-                }
-            }
+            PopulateDisplayEditions(allBooks, authorId.HasValue, targetMediaType);
             // With dual-instance architecture, just return the filtered books
             _logger.Debug("[DISPLAY-DEBUG] Returning {0} books for display", allBooks.Count);
             return allBooks;
@@ -3566,17 +3521,7 @@ namespace NzbDrone.Core.Books
 
         private List<Book> FindBooksByEditionProviderId(string provider, string rawProviderId, BookMediaType mediaType)
         {
-            if (string.IsNullOrWhiteSpace(provider) || string.IsNullOrWhiteSpace(rawProviderId))
-            {
-                return new List<Book>();
-            }
-
-            var bookIds = (_editionService.GetEditionsByProviderAndId(provider, rawProviderId) ?? new List<Edition>())
-                .Where(edition => edition?.BookId > 0)
-                .Select(edition => edition.BookId)
-                .Distinct()
-                .ToList();
-
+            var bookIds = FindBookIdsByEditionProviderId(provider, rawProviderId);
             if (!bookIds.Any())
             {
                 return new List<Book>();
@@ -3586,6 +3531,17 @@ namespace NzbDrone.Core.Books
                 .Where(book => book != null && book.MediaType == mediaType)
                 .OrderBy(book => book.Id)
                 .ToList());
+        }
+
+        private List<int> FindBookIdsByEditionProviderId(string provider, string rawProviderId)
+        {
+            return string.IsNullOrWhiteSpace(provider) || string.IsNullOrWhiteSpace(rawProviderId)
+                ? new List<int>()
+                : (_editionService.GetEditionsByProviderAndId(provider, rawProviderId) ?? new List<Edition>())
+                    .Where(edition => edition?.BookId > 0)
+                    .Select(edition => edition.BookId)
+                    .Distinct()
+                    .ToList();
         }
 
         private void LoadSeriesLinks(List<Book> books)
