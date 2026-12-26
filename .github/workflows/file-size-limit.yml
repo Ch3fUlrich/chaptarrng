@@ -1,0 +1,18 @@
+# ng-runner-policy: github-hosted-primary-v1
+name: File size limit
+on: {push: {branches: ["homelab/**"]}, pull_request: {branches: ["homelab/**"]}}
+permissions: {contents: read}
+# Use YAML's JSON syntax for jobs so the tests can parse the full job with Python alone.
+jobs: {
+  "file-size": {
+    "runs-on": "ubuntu-24.04", "timeout-minutes": 10,
+    "steps": [
+      {"uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+       "with": {"fetch-depth": 0, "persist-credentials": false}},
+      {"name": "Fetch upstream history",
+       "run": "git fetch --no-tags --filter=blob:none https://github.com/snapetech-org/chaptarrng +refs/heads/main:refs/remotes/upstream/main"},
+      {"run": "python3 -m unittest -q scripts/test_check_file_size.py"},
+      {"run": "python3 scripts/check-file-size.py"}
+    ]
+  }
+}
