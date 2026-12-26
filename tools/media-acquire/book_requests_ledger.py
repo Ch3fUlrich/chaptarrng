@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import json
 import os
+from contextlib import closing
 import sqlite3
+import stat
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -146,27 +148,40 @@ def _execute_schema(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
-def connect(path: Optional[Path] = None) -> sqlite3.Connection:
+def _require_events(conn: sqlite3.Connection) -> None:
+    """Verify that the database has the event table used by the ledger."""
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='events'").fetchone() is None:
+        raise sqlite3.DatabaseError("Missing ledger event table.")
+    conn.execute(
+        "SELECT id, request_key, ts, source, state, requester, media, title, author, "
+        "asin, isbn, language, note, payload FROM events LIMIT 0"
+    )
+
+
+def connect(path: Optional[Path] = None, *, create: bool = True) -> sqlite3.Connection:
     """Open a connection to the ledger DB.
 
-    Creates the DB file and schema if necessary. Sets WAL mode and a busy timeout.
+    By default, create the database and schema if needed.
     """
     db_path = Path(path) if path else default_db_path()
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(db_path))
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA busy_timeout=10000")
-    conn.row_factory = sqlite3.Row
-    # initialise schema if fresh DB (user_version == 0)
-    cur = conn.cursor()
-    cur.execute("PRAGMA user_version")
-    version = cur.fetchone()[0]
-    if version == 0:
-        _execute_schema(conn)
-        conn.execute("PRAGMA user_version = 1")
+    if create:
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(str(db_path))
     else:
-        # ensure view exists (in case of manual DB copy without version bump)
+        conn = sqlite3.connect(db_path.resolve().as_uri() + "?mode=rw", uri=True)
+    try:
+        if not create:
+            _require_events(conn)
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA busy_timeout=10000")
+        conn.row_factory = sqlite3.Row
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
         _execute_schema(conn)
+        if version == 0:
+            conn.execute("PRAGMA user_version = 1")
+    except Exception:
+        conn.close()
+        raise
     return conn
 
 # ---------------------------------------------------------------------------
@@ -270,6 +285,47 @@ def current(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
     """
     cur = conn.execute("SELECT * FROM current ORDER BY first_ts")
     return [dict(r) for r in cur.fetchall()]
+
+
+def _file_version(stat: os.stat_result) -> tuple:
+    """Identify a database revision without comparing its access time."""
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+
+def read_current(path: Path) -> List[Dict[str, Any]]:
+    """Read an existing ledger for planning without creating or migrating it."""
+    path = Path(path).resolve()
+    before = path.stat()
+    if not stat.S_ISREG(before.st_mode):
+        raise sqlite3.DatabaseError("Expected a regular ledger file.")
+    wal = path.with_name(path.name + "-wal")
+    uri = path.as_uri() + "?mode=ro"
+
+    def read_at(uri: str) -> List[Dict[str, Any]]:
+        with closing(sqlite3.connect(uri, uri=True)) as conn:
+            conn.row_factory = sqlite3.Row
+            _require_events(conn)
+            try:
+                conn.execute("SELECT request_key, state, requester, title, first_ts FROM current LIMIT 0")
+            except sqlite3.OperationalError:
+                # The apply path repairs old views. Do that on a memory copy for a plan.
+                with closing(sqlite3.connect(":memory:")) as snapshot:
+                    conn.backup(snapshot)
+                    snapshot.row_factory = sqlite3.Row
+                    _execute_schema(snapshot)
+                    return current(snapshot)
+            return current(conn)
+
+    if not wal.exists():
+        # A quiescent WAL-mode database needs no sidecars. Retry with SQLite's
+        # normal locking if a writer starts or checkpoints during the read.
+        try:
+            rows = read_at(uri + "&immutable=1")
+            if not wal.exists() and _file_version(path.stat()) == _file_version(before):
+                return rows
+        except sqlite3.DatabaseError:
+            pass
+    return read_at(uri)
 
 
 def counts(conn: sqlite3.Connection) -> Dict[str, int]:

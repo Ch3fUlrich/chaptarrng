@@ -75,8 +75,64 @@ Missing or invalid startup settings exit 2. Failed read-back verification
 exits 3. Tag planning and other runtime errors exit 4. HTTP errors report
 the status code, and unknown override labels identify the author and label.
 
+## Wanted versions
+
+Run `python3 tools/media-acquire/chaptarr_versions.py --book-id ID` with
+`CHAPTARR_URL` set to the HTTP(S) base URL. Use `CHAPTARR_API` for the
+API key or `--keys-file PATH` for a private UTF-8 JSON object containing
+`CHAPTARR_API`. The named file takes precedence. `--url` overrides the
+endpoint. Invalid or missing startup settings exit 2.
+
+Supply `--apply` to create wanted rows, monitor them and submit searches
+within the grab budget. `--no-search` creates the wanted rows only.
+`--out PATH` writes a copy of the JSON summary during apply. Dry runs
+report to stdout.
+
+## Shelfmark handoff
+
+Run `python3 tools/media-acquire/book_requests_chaptarr.py` with the same
+Chaptarr endpoint and key settings as the wanted-versions CLI. Set
+`BOOK_REQUESTS_DB` or `APPS_ROOT` to locate the ledger, or pass `--db PATH`.
+The dry run reads an existing ledger and reports the plan. Either mode
+exits 2 before contacting Chaptarr if the ledger is missing or unusable.
+Use `--apply` to send Chaptarr mutations and record ledger events.
+`--max-adds` defaults to 5.
+
+Use `CHAPTARR_EBOOK_ROOT_FOLDER`, `CHAPTARR_EBOOK_QUALITY_PROFILE` and
+`CHAPTARR_EBOOK_METADATA_PROFILE` to pin the path and profile names.
+The corresponding `CHAPTARR_AUDIOBOOK_*` settings pin the audiobook lane.
+Explicit lane options override these settings. With no pin, the API must
+identify exactly one entry for the media lane. Profile IDs and the ID of
+the tag for German, which must be labelled `de`, are taken from the API.
+
+Stage `book_requests_chaptarr_actions.py` and `book_requests_ledger.py` beside
+the handoff CLI along with the shared Chaptarr helpers. When reading an
+active WAL-mode ledger, the SQLite read connection participates in normal
+WAL coordination. Neither the database nor WAL frames are changed by
+planning.
+
 ## Tests
 
 Run `python3 -m pytest -q tools/media-acquire` from the repository root.
 The existing media acquisition workflow runs the directory's tests on
 `homelab/**` branch pushes.
+
+## Shared Chaptarr helpers
+
+Stage `chaptarr_core.py`, `chaptarr_api.py`, `chaptarr_lookup.py`,
+`chaptarr_titles.py`, and `chaptarr_title_matching.py` together. The public
+import is `chaptarr_core`.
+
+Set `CHAPTARR_TITLE_ALIASES` to an optional private UTF-8 JSON file with an
+`aliases` array. Each entry supplies a `row`, a `seed` title, and a
+`catalogue` title or `foreignBookId`. An unset or missing file means no
+aliases and is reported once to stderr per process for that setting.
+A present, unreadable or malformed file raises `AliasTableError`.
+The handoff validates the table before contacting Chaptarr and exits 2
+if it is unusable. It uses the validated table for the entire run.
+For a handoff entry, use the full ledger request key as `row` and the
+requested title as `seed`. Grouped requests use the first ledger row for
+catalogue matching.
+Handoff catalogue matching still filters out a title that looks like an
+omnibus, such as “Flußfarn und Zinngrund”, leaving a newly added author's
+request pending if no other catalogue row matches.
