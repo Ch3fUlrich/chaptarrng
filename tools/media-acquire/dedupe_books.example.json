@@ -1,0 +1,7 @@
+{
+  "skip_directories": ["incoming-review"],
+  "canonical_directories": ["illustrated-editions"],
+  "languages": ["de", "en"],
+  "primary_language_pattern": "(?i)deutsch|german",
+  "secondary_language_pattern": "(?i)english"
+}

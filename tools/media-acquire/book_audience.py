@@ -54,7 +54,7 @@ _UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss",
                          "Ä": "ae", "Ö": "oe", "Ü": "ue"})
 
 
-def _norm(text):
+def normalize_signal(text):
     """Normalize signals with ASCII word boundaries."""
     return re.sub(r"[^a-z0-9]+", " ", text.translate(_UMLAUTS).lower()).strip()
 
@@ -73,10 +73,10 @@ def is_german(*texts, overview=""):
     raw = " ".join(t or "" for t in texts)
     if any(ch in raw for ch in "äöüÄÖÜß"):
         return True
-    blob = _norm(raw)
+    blob = normalize_signal(raw)
     if any(m in blob for m in DE_MARKERS):
         return True
-    ov = " " + _norm(overview or "") + " "
+    ov = " " + normalize_signal(overview or "") + " "
     return sum(word in ov for word in DE_STOPWORDS) >= 2
 
 

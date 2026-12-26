@@ -118,24 +118,25 @@ def _compute_stats(rows: List[Dict[str, Any]]) -> Tuple[int, int, Dict[str, int]
     return abr_open, shelf_open, by_state, by_requester
 
 
-def _abr_url() -> str:
+def abr_url(explicit=None) -> str:
     """Read the ABR base URL without accepting credentials in it."""
-    url = os.getenv("ABR_URL", "").strip()
+    url = (explicit if explicit is not None else os.getenv("ABR_URL", "")).strip()
     try:
         parts = urlsplit(url)
         if (
             parts.scheme in {"http", "https"} and parts.hostname
-            and parts.username is None and not parts.query and not parts.fragment
+            and parts.username is None and not any(c in url for c in "?#")
+            and not any(c.isspace() for c in url)
             # Accessing port also validates it when one is present.
             and (parts.port is None or parts.port > 0)
         ):
             return url.rstrip("/")
     except ValueError:
         pass
-    raise ValueError("Set ABR_URL to an HTTP(S) base URL without credentials, query, or fragment.")
+    raise ValueError("Set ABR_URL or --url to an HTTP(S) base URL without credentials, query, or fragment.")
 
 
-def _abr_key(keys_file: Optional[Path]) -> str:
+def abr_key(keys_file: Optional[Path]) -> str:
     """Read the bearer key from the named JSON file or the environment."""
     if keys_file is None:
         key = os.getenv("ABR_API")
@@ -147,17 +148,21 @@ def _abr_key(keys_file: Optional[Path]) -> str:
             raise InvalidKeysFile
         key = data.get("ABR_API")
         setting = "ABR_API in the keys file"
-    if not isinstance(key, str) or not key.strip():
+    if not isinstance(key, str) or not key.strip() or any(c in key for c in "\r\n"):
         raise ValueError(f"Set {setting} to a nonempty key.")
     return key
 
 
+def abr_request(base_url, token, method, path, *, timeout):
+    """Open an ABR request without forwarding credentials on redirects."""
+    request = urllib.request.Request(f"{base_url}{path}", method=method)
+    request.add_unredirected_header("Authorization", f"Bearer {token}")
+    return urllib.request.urlopen(request, timeout=timeout)
+
+
 def fetch(base_url: str, filter_str: str, token: str) -> List[Dict[str, Any]]:
     """Get an ABR request list with bearer authentication."""
-    req = urllib.request.Request(f"{base_url}/api/requests?filter={filter_str}")
-    # Never copied to the target of a redirect.
-    req.add_unredirected_header("Authorization", f"Bearer {token}")
-    with urllib.request.urlopen(req, timeout=60) as r:
+    with abr_request(base_url, token, "GET", f"/api/requests?filter={filter_str}", timeout=60) as r:
         data = json.loads(r.read())
     if not isinstance(data, list):
         raise ValueError(f"ABR returned {type(data).__name__}, expected a list")
@@ -175,7 +180,7 @@ def main(argv: Optional[List[str]] = None) -> None:
     args = ap.parse_args(argv)
 
     try:
-        base_url = _abr_url()
+        base_url = abr_url()
         db = args.db or default_db_path()
         shelfmark_db = None
         if not args.no_shelfmark:
@@ -184,7 +189,7 @@ def main(argv: Optional[List[str]] = None) -> None:
         ap.error(str(error))
 
     try:
-        token = _abr_key(args.keys_file)
+        token = abr_key(args.keys_file)
     except FileNotFoundError:
         ap.error("The named keys file does not exist.")
     except (OSError, UnicodeError, json.JSONDecodeError, InvalidKeysFile):

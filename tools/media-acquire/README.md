@@ -264,3 +264,69 @@ For a `VERIFY-FAILED` book on an existing author, check the row by hand even
 when the backup has no `bookId` for it. A monitor request can succeed before
 read-back fails, leaving the book monitored without a recorded ID. Restore its
 previous monitoring state if the run changed it.
+
+## Book duplicate recovery
+
+Run `dedupe_books_by_content.py --root DIR --quarantine NAME --rules FILE
+--min-bytes N` to preview. Supply an existing quarantine directory directly
+inside the collection on the same filesystem. Apply creates a
+`.dedupe-quarantine` marker there. The scan omits the selected quarantine,
+all directories with this marker, configured exclusions, and symlinks. See [the sample rules](dedupe_books.example.json)
+for both directory lists, the ordered language folder names, and the two
+filename/parent-directory language patterns. Use an empty directory list when
+its rule has no entries.
+
+For identical books the keeper is ranked by language agreement, volume-range
+width, canonical directory, and path length. Use `--apply` to move the other
+copies to quarantine under their original relative paths. Apply requires Linux and a filesystem supporting atomic no-replace renames.
+Each move compares the complete contents again and refuses collisions and
+cross-device transfers. Hard links and aliases through a bind mount of the
+keeper directory are reported as links and left in place. Apply runs against
+the same collection take turns under an exclusive lock. Reports use
+backslash escapes for filenames the output encoding cannot represent.
+A failed move exits 1 and reports the affected path. Invalid settings exit 2.
+
+## ABR audiobook series
+
+The `abr_add_kids.py` routing exports are local. Use `--seed FILE --kids-regex`
+or `--seed FILE --kids-authors` to print the corresponding expression. Use
+`--kids-titles FILE` with an ABR additions log to print episode title rules.
+The log may have either the original three columns or a separate subtitle in
+column four. None of these modes needs a URL or API key.
+
+The [sample seed](abr_kids_seed.example.tsv) shows the UTF-8 TSV columns.
+Only `KIDS` rows participate. `--series TEXT` selects seed rows by substring.
+Comma-separated flags include `weak` to exclude a series from the title
+expression and `noauthor` to exclude an author from the author expression.
+Every empty export emits a never-matching expression and names the mode on stderr.
+
+To preview Audible acquisition, run `abr_add_kids.py --seed FILE --lang en
+--library DIR --pages 12 --limit 8 --per-series 0 --default-per-series 20
+--min-runtime 5`. Supply `ABR_URL` (or `--url`) and `ABR_API` (or
+`--keys-file` pointing to a private JSON object containing `ABR_API`). The
+bearer identifies the requesting account. Repeat `--library` for all local
+shelves in the selected lane. The supported lanes are `de` and `en`.
+`--region` can set the marketplace and, when supplied alone, selects the
+legacy lane for that region. The default marketplaces are `de` and `us`
+respectively.
+
+Use `--apply` to submit requests. For an audit trail, use `--added-log FILE`
+to append successful requests during apply. `--limit 0` means no run cap.
+`--per-series 0` uses each row's episode cap and requires
+`--default-per-series` for rows without one. `anyauthor` bypasses the English
+author filter for that row. Missing or invalid settings exit 2 before ABR
+is contacted. Search transport failures are retried. After a POST transport
+failure the tool checks the request list before retrying. It reports an
+unclear outcome if the check fails or an interrupted retry cannot be confirmed.
+
+Use `--seed FILE --lang en --abr-log FILE` with the ABR connection settings
+to preview rebuilding the episode log from existing ABR requests. Add
+`--apply` to replace the named log, preserving its owner, group, and mode
+if it already exists. This mode only reads ABR and needs no
+local shelf paths or acquisition limits.
+
+Keep `abr_kids_requests.py`, `abr_kids_routing.py`, `abr_kids_series.py`,
+`book_audience.py` and the bridge modules beside the ABR CLI. The optional
+legacy replay tests use `MEDIA_ACQUIRE_LEGACY_DIR` to locate operator-supplied
+source files. They substitute synthetic settings and intercept HTTP requests
+and legacy deletions in the test process.
