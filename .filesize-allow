@@ -5,9 +5,8 @@ frontend/src/Book/Index/Table/BookIndexRow.js	38	Length at adoption
 frontend/src/Components/Page/Sidebar/PageSidebar.js	4	Length at adoption
 frontend/src/Store/Actions/bookIndexActions.js	99	Length at adoption
 src/Chaptarr.Api.V1/BookFiles/BookFileController.cs	16	Length at adoption
-src/Chaptarr.Api.V1/Books/BookController.cs	301	Length at adoption
 src/Chaptarr.Api.V1/Books/BookControllerWithSignalR.cs	14	Length at adoption
-src/Chaptarr.Api.V1/Books/BookResource.cs	36	Length at adoption
+src/Chaptarr.Api.V1/Books/BookResource.cs	29	Length at adoption
 src/Chaptarr.Api.V1/Indexers/ReleaseController.cs	15	Length at adoption
 src/Chaptarr.Core.Test/Api/BookControllerAuthorListFixture.cs	345	Length at adoption
 src/Chaptarr.Core.Test/Api/BookControllerPagedResourceFixture.cs	89	Length at adoption
@@ -42,10 +41,10 @@ src/Chaptarr.Core.Test/Parser/ReleaseTitleMatchScorerFixture.cs	89	Length at ado
 src/Chaptarr.Core.Test/Profiles/Metadata/MetadataProfileServiceMediaTypeFilteringFixture.cs	1	Length at adoption
 src/Chaptarr.Core.Test/Profiles/Quality/QualityProfileControllerFixture.cs	6	Length at adoption
 src/NzbDrone.Core/Books/Model/Book.cs	49	Length at adoption
-src/NzbDrone.Core/Books/Repositories/BookRepository.cs	13	Length at adoption
+src/NzbDrone.Core/Books/Repositories/BookRepository.cs	12	Length at adoption
 src/NzbDrone.Core/Books/Repositories/EditionRepository.cs	19	Length at adoption
 src/NzbDrone.Core/Books/Services/AuthorService.cs	7	Length at adoption
-src/NzbDrone.Core/Books/Services/BookService.cs	261	Length at adoption
+src/NzbDrone.Core/Books/Services/BookService.cs	217	Length at adoption
 src/NzbDrone.Core/Books/Services/EditionService.cs	6	Length at adoption
 src/NzbDrone.Core/Configuration/ConfigService.cs	118	Length at adoption
 src/NzbDrone.Core/Datastore/BasicRepository.cs	54	Length at adoption
