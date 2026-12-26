@@ -165,3 +165,32 @@ request exits 3. Planning, preflight, export, and backup failures exit 4.
 Stage `chaptarr_config.py`, `chaptarr_config_state.py`,
 `chaptarr_config_fields.py`, `chaptarr_config_plan.py`,
 `chaptarr_config_write.py`, and `chaptarr_api.py` together.
+
+## Audiobook author routing
+
+Run `python3 tools/media-acquire/chaptarr_author_roots.py` with the same
+Chaptarr endpoint and API key settings as the configuration tool. Supply
+`--desired PATH` for the private shelf map. Its `rootfolder` list must
+contain four audiobook shelves directly below `--shadow-root`. The
+`audiobookTags` lists define the routing labels. Supply the local mount
+path with `--shadow-dir` and the Chaptarr holding root with `--hold-root`.
+The local path must be an existing directory before the tool contacts Chaptarr.
+Pass `--excluded-root PATH` for each legacy media root whose files should
+signal a hold and stay outside local shadow scans.
+
+The default action is `diff`. Use `mixed-unmonitor-diff` to preview turning
+off monitoring for authors with conflicting routes. `apply` and
+`mixed-unmonitor-apply` preview unless given `--yes --backup PATH`. The
+confirmed actions save an owner-only snapshot and verify each update.
+File transfers also require `--allow-move` and a unique primary source.
+Use `rollback --backup PATH` to preview restoring a snapshot, or add
+`--yes` to restore it. Rollback uses the same path settings and desired
+shelf map. A path rollback leaves transferred files at their destination
+and reports that for both declared shelves and live child shelves other
+than the holding root.
+
+A pending diff exits 1. Missing or invalid startup settings exit 2. A
+failed read-back exits 3. Planning or API errors exit 4. Stage
+`chaptarr_author_roots.py`, `chaptarr_author_routes.py`, and
+`chaptarr_author_root_writes.py` with the configuration tool and its
+dependencies.
