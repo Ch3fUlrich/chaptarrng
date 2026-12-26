@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using Dapper;
 using Microsoft.Data.Sqlite;
+using Npgsql;
 using NUnit.Framework;
 using NzbDrone.Common.Messaging;
 using NzbDrone.Core.Books;
@@ -110,6 +111,56 @@ namespace Chaptarr.Core.Test.Books
 
                 Assert.That(books.Select(b => b.Id), Is.EqualTo(expectedBookIds));
             });
+        }
+
+        [TestCase(null, new[] { 4, 2, 5, 1, 6 })]
+        [TestCase(BookMediaType.Ebook, new[] { 4, 2, 5, 1 })]
+        public void postgres_display_rows_preserve_books_scan_order(BookMediaType? mediaType, int[] expectedIds)
+        {
+            var connectionString = Environment.GetEnvironmentVariable("CHAPTARRNG_POSTGRES_TEST_CONNECTION");
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                Assert.Ignore("Set CHAPTARRNG_POSTGRES_TEST_CONNECTION to exercise PostgreSQL book list ordering.");
+            }
+
+            var schema = "book_list_" + Guid.NewGuid().ToString("N");
+            var scoped = new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false, SearchPath = schema };
+            using var admin = new NpgsqlConnection(connectionString);
+            admin.Open();
+            admin.Execute($"CREATE SCHEMA {schema}");
+            NpgsqlConnection Open()
+            {
+                var connection = new NpgsqlConnection(scoped.ConnectionString);
+                connection.Open();
+                // Force a heap scan of Books, and a merge join if SQL joins Authors.
+                connection.Execute("""
+                    SET enable_indexscan = off; SET enable_indexonlyscan = off; SET enable_bitmapscan = off;
+                    SET enable_hashjoin = off; SET enable_nestloop = off;
+                    """);
+                return connection;
+            }
+
+            try
+            {
+                using var connection = Open();
+                connection.Execute("""
+                    CREATE TABLE "Authors" ("Id" INTEGER PRIMARY KEY);
+                    CREATE TABLE "Books" ("Id" INTEGER PRIMARY KEY, "AuthorId" INTEGER, "MediaType" INTEGER,
+                        "AudiobookMonitored" BOOLEAN, "EbookMonitored" BOOLEAN);
+                    INSERT INTO "Authors" VALUES (1), (2);
+                    INSERT INTO "Books" VALUES (4, 2, 1, false, true), (2, 1, 1, false, true),
+                        (5, 2, 1, false, true), (1, 1, 1, false, true), (3, 999, 1, false, true), (6, 1, 0, true, false);
+                    """);
+
+                var database = new MainDatabase(new Database("main", Open));
+                var repository = new BookRepository(database, new StubEventAggregator());
+
+                Assert.That(repository.GetDisplayListRows(null, mediaType, false).Select(row => row.Id), Is.EqualTo(expectedIds));
+            }
+            finally
+            {
+                admin.Execute($"DROP SCHEMA {schema} CASCADE");
+            }
         }
 
         private static void WithDatabase(Action<MainDatabase> action)
