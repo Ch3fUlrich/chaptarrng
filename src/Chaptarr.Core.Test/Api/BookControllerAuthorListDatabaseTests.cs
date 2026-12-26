@@ -153,7 +153,7 @@ namespace Chaptarr.Core.Test.Api
             });
         }
 
-        private static AuthorService CreateDatabaseAuthorService(IAuthorRepository repository)
+        internal static AuthorService CreateDatabaseAuthorService(IAuthorRepository repository)
         {
             return new AuthorService(repository, eventAggregator: null, authorPathBuilder: null, rootFolderService: null,
                 commandQueueManager: null, cacheManager: new CacheManager(), bookRepository: null,
@@ -237,7 +237,7 @@ namespace Chaptarr.Core.Test.Api
             action(new MainDatabase(database));
         }
 
-        private static void CreateGeneralListSchema<T>(SqliteConnection connection)
+        internal static void CreateGeneralListSchema<T>(SqliteConnection connection)
             where T : ModelBase
         {
             var excluded = TableMapping.Mapper.ExcludeProperties(typeof(T))
