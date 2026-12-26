@@ -22,6 +22,7 @@ history grouped from conventional commits.
 
 #### Added
 
+- Add an optional ebook seed import CLI to the media acquisition tools, with read-only previews and explicit confirmation for writes. Batch profile refusal and German ebook tagging require settings or explicit opt-outs before any API request.
 - Added an AudioBookShelf scan mode: Hourly Batch scans each affected library at most once per hour, Log Only records what would be scanned without contacting AudioBookShelf. The default stays Immediate.
 - Added optional audiobook shelf routing in the shelf routing configuration API. Enforce mode routes audiobooks per book, holds undecided imports for manual selection and preserves tracked files on alternate shelves. Grab and import logs show the per-book language, audience and shelf decision.
   - After switching from Enforce to Log Only or Off, a direct author disk scan stops discovering alternate folders from mapped audiobook paths. Use an author refresh that includes a disk rescan or scan the alternate root explicitly to check previously routed files.

@@ -194,3 +194,73 @@ failed read-back exits 3. Planning or API errors exit 4. Stage
 `chaptarr_author_roots.py`, `chaptarr_author_routes.py`, and
 `chaptarr_author_root_writes.py` with the configuration tool and its
 dependencies.
+
+## Chaptarr seed import
+
+Use `chaptarr_seed_import.py diff --seed FILE` to preview a UTF-8 TSV list of
+ebook seeds. See [the sample list](chaptarr_seed.example.tsv) for the five
+required columns and the optional ISBN. Lines starting with `#` and blank
+lines are ignored. Only rows of type `ebook` with an `eb-` ID are eligible.
+
+- Set `CHAPTARR_URL` (or pass `--url`). Set `CHAPTARR_API` in the environment
+  or use `--keys-file` with a private JSON file containing that key.
+- Set `CHAPTARR_AUTHOR_ALIASES` and `CHAPTARR_TITLE_ALIASES`, or supply
+  `--author-aliases FILE` and `--title-aliases FILE`. Use `--no-aliases` to
+  skip both. Author aliases are an `aliases` array of objects with `seed`
+  and `chaptarr` names. Title aliases use the shared format above. Keep
+  your alias files and seed list outside this checkout.
+- Choose a live ebook lane with `--root-folder`, `--quality-profile`, and
+  `--metadata-profile`. Each omitted choice must resolve unambiguously
+  from the service's current configuration.
+- Use `--limit` to bound the number of planned rows and `--skip-ids`
+  to exclude specific IDs. `--author-batch N` groups rows by author.
+  `--batch-index` selects a zero-based batch. Add `--author-lookup` to
+  preview author-only additions for authors without a matched seed row.
+
+A preview returns 1 when it has planned additions and 0 otherwise. Its last
+stdout line is a JSON summary. `apply` without `--yes` also previews.
+
+Use `apply --yes --backup FILE` to write the selected plan. The tool refuses
+apply when an indexer has RSS or automatic search enabled. It writes the
+backup before the first Chaptarr write, adds authors with search disabled,
+and monitors only a resolved target book. A recoverable pending row prints
+`SKIP <id> <reason>` and the run continues. Verification errors stop the run.
+
+The default new-author ceiling is 1, or the batch size in batch mode.
+`--max-new-authors` can set it explicitly. An over-limit preview warns.
+Confirmed apply refuses the plan before any writes. Use `--max-catalogue-rows`
+and `--max-total-catalogue-rows` to cap the new catalogue size of an author
+and the entire run. Those caps are checked after the catalogue is read and
+before the row is monitored.
+
+Batch mode requires `--refuse-metadata-profile-word WORD` to reject metadata
+profiles whose names contain the supplied text, regardless of case. Use
+`--no-metadata-profile-refusal` to disable this check. If eligible German ebook
+rows remain after local skip and resume filtering, pass `--language-tag-label LABEL`
+with the exact live label or disable the guard with `--no-language-tag`.
+With the tag guard enabled, use the book path so that new authors can receive
+and verify the tag. These requirements apply to previews and confirmed runs.
+Missing or blank required values exit 2 before any API request. Each opt-out
+overrides its corresponding value and appears on the first output line.
+
+Confirmed batches also require `--state FILE` and `--data-path DIR` (or
+`CHAPTARR_DATA_PATH`). Provide `--metrics FILE` to append JSONL metrics and
+`--db-file FILE` if the database is outside the data directory. Batches
+guard free space, author catalogue size, and growth in the download queue
+or grab history. A halted batch requires `--clear-halt` to resume. Choose a
+metadata profile that imports the full ebook catalogue.
+
+Confirmed apply returns 0 on success. Exit 2 indicates a settings or usage
+error, 3 indicates a verification failure or batch halt, and 4 indicates a
+tool, API, or fatal input error.
+
+To roll back, keep the backup under a fresh filename for each apply. Reusing
+`--backup` overwrites the previous record. Review the saved IDs before making
+changes. Delete only the authors marked `authorCreated: true` using
+`DELETE /api/v1/author/{authorId}?deleteFiles=false`. Leave existing authors in
+place. For a recorded `bookId` on an existing author, send
+`PUT /api/v1/book/monitor` with that ID in `bookIds` and `monitored: false`.
+For a `VERIFY-FAILED` book on an existing author, check the row by hand even
+when the backup has no `bookId` for it. A monitor request can succeed before
+read-back fails, leaving the book monitored without a recorded ID. Restore its
+previous monitoring state if the run changed it.

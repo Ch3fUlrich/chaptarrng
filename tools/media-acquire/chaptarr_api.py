@@ -189,11 +189,11 @@ def build_add_payload(lk_author, ctx, de_tag_id, foreign_book_id, media="ebook",
 
 
 def resolve_ctx(client, adds, root_folder=None, quality_profile=None, metadata_profile=None,
-                media="ebook"):
+                media="ebook", *, language_tag_label=None):
     """Read-only: -> (ctx, de_tag_id, ctx_line). Resolves the `media` (default ebook)
     root folder / quality / metadata profile (explicit exact name/path when given, else
-    auto-detected) and the `de` tag when any ADD row is lang=de; ToolError when not
-    determinable. Used by diff and apply alike."""
+    auto-detected) and the configured tag when any ADD row is lang=de; ToolError
+    when a required selection is not determinable. Used by diff and apply alike."""
     rf = pick_ebook_item(client, "rootfolder", "rootfolder", root_folder, media)
     qp = pick_ebook_item(client, "qualityprofile", "qualityprofile", quality_profile, media)
     mp = pick_ebook_item(client, "metadataprofile", "metadataprofile", metadata_profile, media)
@@ -202,12 +202,12 @@ def resolve_ctx(client, adds, root_folder=None, quality_profile=None, metadata_p
     ctx_line = (f"CTX rootfolder={rf.get('path')} qualityprofile={qp.get('name')} "
                 f"metadataprofile={mp.get('name')}")
     de_tag_id = None
-    if any((a["row"]["lang"] or "").lower() == "de" for a in adds):
+    if language_tag_label and any((a["row"]["lang"] or "").lower() == "de" for a in adds):
         tags = {t.get("label"): t.get("id") for t in (client.req("GET", "tag") or [])
                 if isinstance(t, dict)}
-        if "de" not in tags:
-            raise ToolError(["ERROR missing tag label de"])
-        de_tag_id = tags["de"]
+        de_tag_id = tags.get(language_tag_label)
+        if de_tag_id is None:
+            raise ToolError([f"ERROR missing tag label {language_tag_label}"])
     return ctx, de_tag_id, ctx_line
 
 

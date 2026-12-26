@@ -178,10 +178,12 @@ def _missing_aliases(path):
     return {}
 
 
-def load_title_aliases(path=None):
+def load_title_aliases(path=None, *, required=False):
     """Read the exact (row, normalized seed title) aliases from a JSON document."""
     path = path or os.getenv("CHAPTARR_TITLE_ALIASES")
     if not path:
+        if required:
+            raise AliasTableError("A title alias file is required.")
         return _missing_aliases(None)
     try:
         with open(path, encoding="utf-8") as f:
@@ -205,6 +207,8 @@ def load_title_aliases(path=None):
             table[(e["row"], norm(e["seed"]))] = (cat if has_cat else None, e)
         return table
     except FileNotFoundError:
+        if required:
+            raise AliasTableError("The named title alias file does not exist.") from None
         return _missing_aliases(os.fspath(path))
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         raise AliasTableError(f"Title alias table is unusable ({type(error).__name__}).") from None
