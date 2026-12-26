@@ -11,6 +11,8 @@ def mount(monkeypatch, handler, host):
     previous = urllib.request.urlopen
 
     def open_request(request, timeout=None):
+        if isinstance(request, str):
+            request = urllib.request.Request(request)
         target = urlsplit(request.full_url)
         if target.netloc != host:
             return previous(request, timeout=timeout)

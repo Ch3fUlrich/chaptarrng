@@ -136,3 +136,32 @@ catalogue matching.
 Handoff catalogue matching still filters out a title that looks like an
 omnibus, such as “Flußfarn und Zinngrund”, leaving a newly added author's
 request pending if no other catalogue row matches.
+
+## Configuration as code
+
+Run `python3 tools/media-acquire/chaptarr_config.py diff --desired PATH`
+to compare a private UTF-8 JSON object against Chaptarr. Set `CHAPTARR_URL`
+or supply `--url`. Use `CHAPTARR_API` or pass `--keys-file PATH` for a
+private JSON object containing `CHAPTARR_API` and any other referenced
+credentials. The named file takes precedence. Use `@secret:KEY` references
+in desired state. Keep deployment paths, profile names, and tag labels in
+that file. The bundled `chaptarr_config.example.json` illustrates the
+format with invented values.
+
+`export --out PATH` writes an owner-only redacted snapshot. It may include
+private paths and names, so keep it private. Redacted placeholders cannot
+be applied. Diagnostics mask the Chaptarr and SAB API credentials and
+any resolved `@secret:` references. `apply --desired PATH` previews. Add `--yes --backup PATH`
+to make changes after the SAB category preflight and a redacted backup.
+Writes create tags and metadata profiles before their dependents and leave
+unmanaged objects alone. Chaptarr queues an initial rescan for new root
+folders. Add `--rotate-secrets` after `diff` or `apply` to replace masked
+secrets.
+
+A pending diff exits 1. Invalid startup settings exit 2. A confirmed
+apply that still has drift exits 2, and a failed write or failed verification
+request exits 3. Planning, preflight, export, and backup failures exit 4.
+
+Stage `chaptarr_config.py`, `chaptarr_config_state.py`,
+`chaptarr_config_fields.py`, `chaptarr_config_plan.py`,
+`chaptarr_config_write.py`, and `chaptarr_api.py` together.

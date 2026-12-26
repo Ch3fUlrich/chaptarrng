@@ -35,12 +35,23 @@ class Client:
                 raise TimeoutError(str(exc.reason)) from None
             raise
 
-    def req(self, method, path, body=None):
+    def _build_request(self, method, path, body):
+        """Create an API request without forwarding credentials on redirect."""
         data = json.dumps(body).encode() if body is not None else None
-        r = urllib.request.Request(
+        request = urllib.request.Request(
             f"{self.url}/api/v1/{path.lstrip('/')}", data=data, method=method,
             headers={"Content-Type": "application/json"})
-        r.add_unredirected_header("X-Api-Key", self.api_key)
+        request.add_unredirected_header("X-Api-Key", self.api_key)
+        return request
+
+    def request(self, method, path, body=None):
+        """Send one request and let callers handle HTTP errors and retries."""
+        raw = self._open(self._build_request(method, path, body))
+        return json.loads(raw) if raw.strip() else {}
+
+    def req(self, method, path, body=None):
+        """Send a request with the standard diagnostics and GET timeout retry."""
+        r = self._build_request(method, path, body)
         route = f"/api/v1/{path.lstrip('/').split('?', 1)[0]}"
         try:
             try:
@@ -217,8 +228,8 @@ def redact_key(value, key):
     return value
 
 
-def configured_client(url=None, keys_file=None):
-    """Build a client from explicit settings or the environment."""
+def connection_settings(url=None, keys_file=None):
+    """Validate the API endpoint and resolve credentials from file or environment."""
     url = url if url is not None else os.getenv("CHAPTARR_URL", "")
     try:
         parts = urlsplit(url)
@@ -233,6 +244,7 @@ def configured_client(url=None, keys_file=None):
         raise SettingsError("Set CHAPTARR_URL or --url to an HTTP(S) base URL "
                             "without credentials, query, or fragment.")
     if keys_file is None:
+        data = {}
         key = os.getenv("CHAPTARR_API")
         setting = "CHAPTARR_API"
     else:
@@ -249,4 +261,10 @@ def configured_client(url=None, keys_file=None):
         setting = "CHAPTARR_API in the keys file"
     if not isinstance(key, str) or not key.strip() or any(c in key for c in "\r\n"):
         raise SettingsError(f"Set {setting} to a nonempty API key.")
+    return url, key, data
+
+
+def configured_client(url=None, keys_file=None):
+    """Build a client from explicit settings or the environment."""
+    url, key, _ = connection_settings(url, keys_file)
     return Client(url, key)

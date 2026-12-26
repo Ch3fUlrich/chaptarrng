@@ -1,0 +1,13 @@
+{
+  "_comment": "Illustrative settings for a fictional collection. Replace every deployment value before use.",
+  "tag": [{"label": "amber"}, {"label": "silver"}, {"label": "silver-amber"}],
+  "metadataprofile": [{"name": "Example curated", "metadataProfileType": 1}],
+  "rootfolder": [
+    {"name": "Birch", "path": "/fixture-depot/narration/birch", "folderType": 1, "audiobookTags": ["silver-amber"], "audiobookQualityProfileId": "@qualityprofile:Example spoken", "audiobookMetadataProfileId": "@metadataprofile:Example curated"},
+    {"name": "Ash", "path": "/fixture-depot/narration/ash", "folderType": 1, "audiobookTags": ["amber"], "audiobookQualityProfileId": "@qualityprofile:Example spoken", "audiobookMetadataProfileId": "@metadataprofile:Example curated"},
+    {"name": "Elm", "path": "/fixture-depot/narration/elm", "folderType": 1, "audiobookTags": ["silver", "silver-amber"], "audiobookQualityProfileId": "@qualityprofile:Example spoken", "audiobookMetadataProfileId": "@metadataprofile:Example curated"},
+    {"name": "Cedar", "path": "/fixture-depot/narration/cedar", "folderType": 1, "audiobookTags": ["amber", "silver"], "audiobookQualityProfileId": "@qualityprofile:Example spoken", "audiobookMetadataProfileId": "@metadataprofile:Example curated"}
+  ],
+  "config/mediamanagement": {"recycleBin": "/fixture-depot/recycle"},
+  "config/naming": {"renameBooks": false}
+}
