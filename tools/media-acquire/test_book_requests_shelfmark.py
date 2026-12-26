@@ -289,6 +289,12 @@ def test_no_circular_import():
     assert "from book_requests_bridge" not in src
 
 
+def test_a_missing_database_is_not_created(tmp_path):
+    with pytest.raises(sqlite3.OperationalError):
+        read_rows(tmp_path / "absent.db")
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_read_only(tmp_path):
     db_file = tmp_path / "users.db"
     conn = make_users_db(db_file)

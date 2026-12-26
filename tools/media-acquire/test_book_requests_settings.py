@@ -31,12 +31,20 @@ def abr(monkeypatch):
     return urlopen
 
 
+def _take_away(monkeypatch, setting, how):
+    if how == "unset":
+        monkeypatch.delenv(setting, raising=False)
+    else:
+        monkeypatch.setenv(setting, "")
+
+
+@pytest.mark.parametrize("how", ["empty", "unset"])
 @pytest.mark.parametrize("setting", ["ABR_URL", "ABR_API", "SHELFMARK_DB", "BOOK_REQUESTS_DB"])
-def test_bridge_missing_setting_exits_before_fetch(setting, abr, monkeypatch, capsys, tmp_path):
+def test_bridge_missing_setting_exits_before_fetch(setting, how, abr, monkeypatch, capsys, tmp_path):
     db = tmp_path / "ledger.db"
     monkeypatch.setenv("SHELFMARK_DB", str(tmp_path / "users.db"))
     monkeypatch.setenv("BOOK_REQUESTS_DB", str(db))
-    monkeypatch.setenv(setting, "")
+    _take_away(monkeypatch, setting, how)
     with pytest.raises(SystemExit) as exc:
         bridge.main([])
     assert exc.value.code == 2
@@ -134,10 +142,11 @@ def intake_settings(monkeypatch, tmp_path):
     return server
 
 
+@pytest.mark.parametrize("how", ["empty", "unset"])
 @pytest.mark.parametrize("setting", ["INTAKE_BIND", "INTAKE_PORT", "INTAKE_TRUSTED_PROXIES", "BOOK_REQUESTS_DB"])
-def test_intake_missing_setting_exits_before_binding(setting, intake_settings, monkeypatch, capsys):
+def test_intake_missing_setting_exits_before_binding(setting, how, intake_settings, monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["intake"])
-    monkeypatch.setenv(setting, "")
+    _take_away(monkeypatch, setting, how)
     with pytest.raises(SystemExit) as exc:
         intake.main()
     assert exc.value.code == 2

@@ -121,9 +121,11 @@ def test_missing_remote_user(server):
 
 
 def test_untrusted_proxy(server, monkeypatch):
-    host, port, _ = server
+    host, port, db_path = server
     monkeypatch.setenv("INTAKE_TRUSTED_PROXIES", "192.0.2.1")
     assert _get(host, port, "bob")[0] == HTTPStatus.FORBIDDEN
+    assert _post(host, port, "bob", {"title": "Title", "type": "ebook", "language": "de"})[0] == HTTPStatus.FORBIDDEN
+    assert _rows(db_path) == 0
 
 
 def test_csrf_origin_mismatch(server):

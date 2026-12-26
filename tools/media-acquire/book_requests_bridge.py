@@ -155,7 +155,8 @@ def _abr_key(keys_file: Optional[Path]) -> str:
 def fetch(base_url: str, filter_str: str, token: str) -> List[Dict[str, Any]]:
     """Get an ABR request list with bearer authentication."""
     req = urllib.request.Request(f"{base_url}/api/requests?filter={filter_str}")
-    req.add_header("Authorization", f"Bearer {token}")
+    # Never copied to the target of a redirect.
+    req.add_unredirected_header("Authorization", f"Bearer {token}")
     with urllib.request.urlopen(req, timeout=60) as r:
         data = json.loads(r.read())
     if not isinstance(data, list):
@@ -195,9 +196,10 @@ def main(argv: Optional[List[str]] = None) -> None:
     try:
         not_dl_items = fetch(base_url, "not_downloaded", token)
         dl_items = fetch(base_url, "downloaded", token)
-    except Exception:
-        # HTTP client errors can include the Authorization header.
-        print("ABR fetch failed. Check ABR_URL, ABR_API, and the request API response.", file=sys.stderr)
+    except Exception as error:
+        # HTTP client errors can include the Authorization header: name the kind only.
+        kind = " ".join(str(x) for x in (type(error).__name__, getattr(error, "code", None)) if x)
+        print(f"ABR fetch failed ({kind}). Check ABR_URL, ABR_API, and the request API response.", file=sys.stderr)
         sys.exit(1)
 
     conn = connect(db)
