@@ -31,6 +31,10 @@ def db_path(tmp_path, monkeypatch):
     monkeypatch.setenv("APPS_ROOT", str(apps_root))
     return apps_root / "book-requests" / "ledger.db"
 
+def test_connect_without_a_path_uses_the_configured_place(db_path):
+    load_module().connect().close()
+    assert db_path.exists()
+
 def test_connect_twice_schema(db_path):
     mod = load_module()
     conn1 = mod.connect(db_path)
@@ -133,9 +137,11 @@ def test_record_if_changed_behavior(db_path):
     # different state -> insert
     rid3 = mod.record_if_changed(conn, "k2", "searching", "bridge")
     assert isinstance(rid3, int)
-    # confirm two rows total
+    # back to an earlier state -> insert: the newest row counts, not the oldest
+    assert isinstance(mod.record_if_changed(conn, "k2", "requested", "bridge"), int)
+    # confirm three rows total
     total = conn.execute("SELECT COUNT(*) FROM events WHERE request_key='k2'").fetchone()[0]
-    assert total == 2
+    assert total == 3
     conn.close()
 
 def test_current_view_and_counts(db_path):
@@ -204,8 +210,8 @@ def test_cli_report(tmp_path, monkeypatch):
     assert result.returncode == 0
     data = json.loads(result.stdout)
     assert data["total"] == 2
-    assert isinstance(data["by_state"], dict)
-    assert isinstance(data["by_requester"], dict)
+    assert data["by_state"]["requested"] == data["by_state"]["downloaded"] == 1
+    assert data["by_requester"]["<none>"]["requested"] == 1
 
 def test_cli_report_requires_db_configuration(tmp_path, monkeypatch):
     monkeypatch.setenv("BOOK_REQUESTS_DB", "")
