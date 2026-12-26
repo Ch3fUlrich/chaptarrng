@@ -104,6 +104,28 @@ namespace Chaptarr.Core.Test.Api
             });
         }
 
+        [Test]
+        public void bookshelf_author_list_uses_narrators_from_the_projected_work_id()
+        {
+            BookListSyntheticDatabase.WithLibrary(5, 5, (library, connection) =>
+            {
+                connection.Execute("""
+                    CREATE TABLE "BookshelfLegacyIdentityMap" ("Source" TEXT, "EntityType" TEXT,
+                        "SourceId" INTEGER, "TargetId" INTEGER, "MediaType" INTEGER);
+                    INSERT INTO "BookshelfLegacyIdentityMap" VALUES ('BookshelfNG', 'Book', 5, 4, 0);
+                    UPDATE "Editions" SET "Narrator" = 'Legacy Reader' WHERE "BookId" = 5;
+                    """);
+                var controller = library.Controller;
+                controller.HttpContext.Items[ReadarrFacadeContext.ItemKey] =
+                    new ReadarrFacadeContext("hc", null, "/api", isBookshelfCompatibility: true);
+
+                var resource = controller.GetBooks(1, null, null, mediaType: "audiobook").Single();
+
+                Assert.That(resource.Id, Is.EqualTo(5));
+                Assert.That(resource.AvailableNarrators, Is.EqualTo(new[] { "Legacy Reader" }));
+            }, useLegacyIdentityMap: true);
+        }
+
         [TestCase(null, null)]
         [TestCase("ebook", true)]
         public void explicit_ids_preserve_eager_order_and_rich_mapping(string media, bool? monitored)

@@ -25,7 +25,8 @@ namespace Chaptarr.Core.Test.Api
         internal sealed record Library(BookController Controller, IBookService Books, IAuthorService Authors,
             IEditionService Editions, IMediaFileService Files, IAuthorStatisticsService Statistics);
 
-        internal static void WithLibrary(int count, int largestAuthorCount, Action<Library, SqliteConnection> run)
+        internal static void WithLibrary(int count, int largestAuthorCount, Action<Library, SqliteConnection> run,
+            bool useLegacyIdentityMap = false)
         {
             if (TableMapping.Mapper.TableMap.Count == 0)
             {
@@ -67,7 +68,8 @@ namespace Chaptarr.Core.Test.Api
                     mediaFileService: files, coverMapper: Mock.Of<IMapCoversToLocal>(), mediaCoverProxy: null, upgradableSpecification: null,
                     signalRBroadcaster: null, commandQueueManager: null, eventAggregator: events, metadataProfileService: null,
                     qualityProfileService: null, rootFolderService: roots.Object, qualityProfileExistsValidator: new QualityProfileExistsValidator(null),
-                    metadataProfileExistsValidator: new MetadataProfileExistsValidator(null), logger: logger);
+                    metadataProfileExistsValidator: new MetadataProfileExistsValidator(null), logger: logger,
+                    bookshelfLegacyIdentityMapService: useLegacyIdentityMap ? new BookshelfLegacyIdentityMapService(database) : null);
                 controller.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() };
                 run(new Library(controller, books, authors, editions, files, statistics), connection);
             }
