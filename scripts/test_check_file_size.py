@@ -40,7 +40,7 @@ class FileSizeTests(unittest.TestCase):
     def test_upstream_growth_only_counts_after_merge(self):
         self.put("a.cs", 450)
         self.fork()
-        self.put("a.cs", 451)
+        self.put("fork.txt", 1)
         self.commit()
         self.git("checkout", "-q", "upstream")
         self.put("upstream.txt", 1)
@@ -48,7 +48,10 @@ class FileSizeTests(unittest.TestCase):
         self.commit()
         self.git("update-ref", "refs/remotes/upstream/main", "HEAD")
         self.git("checkout", "-q", "main")
-        self.check(1, "'a.cs': 451 lines > 450")
+        self.git("merge", "-q", "--squash", "upstream")
+        self.commit()
+        self.check(1, "'a.cs': 451 lines > 450\n"
+                      "Use merge commits for upstream syncs so the gate can recognize upstream history.")
         self.git("merge", "-q", "--no-edit", "upstream")
         self.check(0)
 

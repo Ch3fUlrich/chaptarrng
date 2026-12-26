@@ -84,6 +84,7 @@ def main(upstream):
         for path, count, cap in failures:
             note = f" (Git rename from {renames[path]!r})" if path in renames else ""
             print(f"{path!r}: {count} lines > {cap}{note}")
+        print("Use merge commits for upstream syncs so the gate can recognize upstream history.")
     print(f"Compared with {base[:12]}: {len(large)} files over {LIMIT}, {len(failures)} violations")
     return int(bool(failures))
 
