@@ -195,6 +195,9 @@ namespace NzbDrone.Core.Datastore
                 .Ignore(e => e.NarratorCredits)
                 .HasOne(e => e.LazyBook, e => e.BookId);
 
+            // The display queries use the Edition table and retain its existing lazy Book relation.
+            Mapper.LazyLoadList[typeof(DisplayEdition)] = Mapper.LazyLoadList[typeof(Edition)];
+
             Mapper.Entity<BookFile>("BookFiles").RegisterModel()
                 .Ignore(x => x.MatchProvenanceLoaded)
                 .Ignore(x => x.PartCount)
@@ -335,7 +338,15 @@ namespace NzbDrone.Core.Datastore
             {
                 var embeddedListType = genericListDefinition.MakeGenericType(embeddedType);
 
-                RegisterEmbeddedConverter(embeddedType, embeddedConverterDefinition);
+                if (embeddedType == typeof(MatchProvenance))
+                {
+                    SqlMapper.AddTypeHandler(new MatchProvenanceConverter());
+                }
+                else
+                {
+                    RegisterEmbeddedConverter(embeddedType, embeddedConverterDefinition);
+                }
+
                 RegisterEmbeddedConverter(embeddedListType, embeddedConverterDefinition);
             }
         }

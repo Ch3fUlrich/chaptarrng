@@ -91,7 +91,7 @@ namespace Chaptarr.Core.Test.MediaFiles.BookImport
         [Test]
         public void embedded_document_should_round_trip_the_four_signal_buckets_through_real_sqlite_ddl()
         {
-            SqlMapper.AddTypeHandler(new EmbeddedDocumentConverter<MatchProvenance>());
+            SqlMapper.AddTypeHandler(new MatchProvenanceConverter());
             using var connection = new SqliteConnection("Data Source=:memory:");
             connection.Open();
             connection.Execute("CREATE TABLE BookFiles (MatchProvenance TEXT NULL);");

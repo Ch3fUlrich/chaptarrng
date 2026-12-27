@@ -1,30 +1,29 @@
-using System.Collections.Generic;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Dapper;
 using Chaptarr.Api.V1.Books;
+using Dapper;
 using Microsoft.Data.Sqlite;
 using Moq;
-using NUnit.Framework;
 using NLog;
-using NzbDrone.Core.Datastore;
+using NUnit.Framework;
 using NzbDrone.Core.Books;
+using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Datastore.Migration.Framework;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Messaging.Events;
 
 namespace Chaptarr.Core.Test.MediaFiles
 {
-    [TestFixture]
-    public class BookFileProvenanceFixture
+    public abstract class BookFileProvenanceFixtureBase
     {
         private string _path;
-        private SqliteConnection _connection;
-        private MediaFileRepository _repository;
-        private BasicRepository<Edition> _editions;
+        protected SqliteConnection _connection;
+        protected MediaFileRepository _repository;
+        protected BasicRepository<Edition> _editions;
         private const string DocumentPrefix = "{\"summary\":\"";
-        private static readonly string Document = DocumentPrefix + new string('x', 6000) + "\"}";
+        protected static readonly string Document = DocumentPrefix + new string('x', 6000) + "\"}";
 
         [SetUp]
         public void SetUp()
@@ -61,7 +60,7 @@ namespace Chaptarr.Core.Test.MediaFiles
             }
         }
 
-        private void Seed(int count)
+        protected void Seed(int count)
         {
             _connection.Execute("INSERT INTO Authors (Id, Name, Path, Monitored, Added, CleanName) VALUES (1, 'Test Author', '/books', 1, '2026-01-01', 'testauthor')");
             _connection.Execute("INSERT INTO Books (Id, AuthorId, Title, CleanTitle, AnyEditionOk, Added) VALUES (1, 1, 'Test Book', 'testbook', 1, '2026-01-01')");
@@ -74,6 +73,19 @@ namespace Chaptarr.Core.Test.MediaFiles
             }
 
             transaction.Commit();
+        }
+    }
+
+    [TestFixture]
+    public class BookFileProvenanceFixture : BookFileProvenanceFixtureBase
+    {
+        [TestCase(typeof(IMediaFileService))]
+        [TestCase(typeof(IMediaFileRepository))]
+        public void display_loading_should_require_an_explicit_implementation(Type contract)
+        {
+            var method = contract.GetMethod(nameof(IMediaFileService.GetFilesByBooksForDisplay));
+            Assert.That(method, Is.Not.Null);
+            Assert.That(method.IsAbstract, Is.True);
         }
 
         [Test]
@@ -88,6 +100,7 @@ namespace Chaptarr.Core.Test.MediaFiles
             Assert.That(files.Count, Is.EqualTo(20000));
             Assert.That(files.All(f => f.MatchProvenance == null), Is.True, "MatchProvenance omitted");
             Assert.That(files.All(f => !f.MatchProvenanceLoaded), Is.True, "MatchProvenance not loaded");
+            Assert.That(files[0].Edition, Is.TypeOf<DisplayEdition>());
             Assert.That(files.All(f => f.Edition.Id == 1), Is.True, "Edition.Id retained");
             Assert.That(files.All(f => f.Edition.BookId == 1), Is.True, "Edition.BookId retained");
             Assert.That(files.All(f => f.Edition.Title == null), Is.True, "Edition.Title omitted");
@@ -206,7 +219,6 @@ namespace Chaptarr.Core.Test.MediaFiles
             });
         }
 
-        [TestCase("insert")]
         [TestCase("update")]
         [TestCase("updateMany")]
         [TestCase("upsert")]
@@ -223,7 +235,6 @@ namespace Chaptarr.Core.Test.MediaFiles
             {
                 switch (operation)
                 {
-                    case "insert": edition.Id = 0; _editions.Insert(edition); break;
                     case "update": _editions.Update(edition); break;
                     case "updateMany": _editions.UpdateMany(new[] { edition }); break;
                     case "upsert": _editions.Upsert(edition); break;
@@ -239,6 +250,32 @@ namespace Chaptarr.Core.Test.MediaFiles
             {
                 Assert.That(after[column.Key], Is.EqualTo(column.Value), column.Key);
             }
+        }
+
+        [TestCase("insert")]
+        [TestCase("insertMany")]
+        [TestCase("transactionalInsertMany")]
+        [TestCase("upsert")]
+        public void display_edition_should_not_be_inserted_after_resetting_its_id(string operation)
+        {
+            Seed(1);
+            var edition = _repository.GetFilesByBooksForDisplay(new() { 1 }).Single().Edition;
+            edition.Id = 0;
+
+            using var transaction = _connection.BeginTransaction(deferred: true);
+            var exception = Assert.Throws<InvalidOperationException>(() =>
+            {
+                switch (operation)
+                {
+                    case "insert": _editions.Insert(edition); break;
+                    case "insertMany": _editions.InsertMany(new[] { edition }); break;
+                    case "transactionalInsertMany": _editions.InsertMany(new[] { edition }, _connection, transaction); break;
+                    case "upsert": _editions.Upsert(edition); break;
+                }
+            });
+
+            Assert.That(exception.Message, Does.Contain("Edition display projection"));
+            Assert.That(_connection.QuerySingle<int>("SELECT Id FROM Editions", transaction: transaction), Is.EqualTo(1));
         }
 
         [TestCase("epub", true, false)]

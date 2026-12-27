@@ -99,13 +99,7 @@ namespace NzbDrone.Core.Books
         private List<Edition> QueryBookListEditions(SqlBuilder builder)
         {
             var sql = builder.Select(_bookListColumns).AddSelectTemplate(typeof(Edition));
-            var editions = _database.Query<Edition>(sql.RawSql, sql.Parameters).ToList();
-            foreach (var edition in editions)
-            {
-                edition.MarkDisplayProjection();
-            }
-
-            return editions;
+            return _database.Query<DisplayEdition>(sql.RawSql, sql.Parameters).Cast<Edition>().ToList();
         }
 
         // Book lists never read Chapters, and on large libraries it is most of the Editions table.
