@@ -871,7 +871,7 @@ namespace NzbDrone.Core.Datastore
 
         private static void EnsureWritable(TModel model)
         {
-            if (model is NzbDrone.Core.Books.Edition edition && edition.IsDisplayProjection)
+            if (model is NzbDrone.Core.Books.DisplayEdition)
             {
                 throw new InvalidOperationException("Cannot persist or delete an Edition display projection. Load the full Edition first.");
             }

@@ -1,15 +1,18 @@
-using System.Collections.Generic;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Dapper;
+using Chaptarr.Api.V1.BookFiles;
 using Chaptarr.Api.V1.Books;
+using Dapper;
 using Microsoft.Data.Sqlite;
 using Moq;
-using NUnit.Framework;
 using NLog;
-using NzbDrone.Core.Datastore;
+using NLog.Config;
+using NLog.Targets;
+using NUnit.Framework;
 using NzbDrone.Core.Books;
+using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Datastore.Migration.Framework;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Messaging.Events;
@@ -76,6 +79,15 @@ namespace Chaptarr.Core.Test.MediaFiles
             transaction.Commit();
         }
 
+        [TestCase(typeof(IMediaFileService))]
+        [TestCase(typeof(IMediaFileRepository))]
+        public void display_loading_should_require_an_explicit_implementation(Type contract)
+        {
+            var method = contract.GetMethod(nameof(IMediaFileService.GetFilesByBooksForDisplay));
+            Assert.That(method, Is.Not.Null);
+            Assert.That(method.IsAbstract, Is.True);
+        }
+
         [Test]
         public void bulk_list_should_not_materialize_large_provenance_documents()
         {
@@ -88,6 +100,7 @@ namespace Chaptarr.Core.Test.MediaFiles
             Assert.That(files.Count, Is.EqualTo(20000));
             Assert.That(files.All(f => f.MatchProvenance == null), Is.True, "MatchProvenance omitted");
             Assert.That(files.All(f => !f.MatchProvenanceLoaded), Is.True, "MatchProvenance not loaded");
+            Assert.That(files[0].Edition, Is.TypeOf<DisplayEdition>());
             Assert.That(files.All(f => f.Edition.Id == 1), Is.True, "Edition.Id retained");
             Assert.That(files.All(f => f.Edition.BookId == 1), Is.True, "Edition.BookId retained");
             Assert.That(files.All(f => f.Edition.Title == null), Is.True, "Edition.Title omitted");
@@ -206,7 +219,6 @@ namespace Chaptarr.Core.Test.MediaFiles
             });
         }
 
-        [TestCase("insert")]
         [TestCase("update")]
         [TestCase("updateMany")]
         [TestCase("upsert")]
@@ -223,7 +235,6 @@ namespace Chaptarr.Core.Test.MediaFiles
             {
                 switch (operation)
                 {
-                    case "insert": edition.Id = 0; _editions.Insert(edition); break;
                     case "update": _editions.Update(edition); break;
                     case "updateMany": _editions.UpdateMany(new[] { edition }); break;
                     case "upsert": _editions.Upsert(edition); break;
@@ -239,6 +250,32 @@ namespace Chaptarr.Core.Test.MediaFiles
             {
                 Assert.That(after[column.Key], Is.EqualTo(column.Value), column.Key);
             }
+        }
+
+        [TestCase("insert")]
+        [TestCase("insertMany")]
+        [TestCase("transactionalInsertMany")]
+        [TestCase("upsert")]
+        public void display_edition_should_not_be_inserted_after_resetting_its_id(string operation)
+        {
+            Seed(1);
+            var edition = _repository.GetFilesByBooksForDisplay(new() { 1 }).Single().Edition;
+            edition.Id = 0;
+
+            using var transaction = _connection.BeginTransaction(deferred: true);
+            var exception = Assert.Throws<InvalidOperationException>(() =>
+            {
+                switch (operation)
+                {
+                    case "insert": _editions.Insert(edition); break;
+                    case "insertMany": _editions.InsertMany(new[] { edition }); break;
+                    case "transactionalInsertMany": _editions.InsertMany(new[] { edition }, _connection, transaction); break;
+                    case "upsert": _editions.Upsert(edition); break;
+                }
+            });
+
+            Assert.That(exception.Message, Does.Contain("Edition display projection"));
+            Assert.That(_connection.QuerySingle<int>("SELECT Id FROM Editions", transaction: transaction), Is.EqualTo(1));
         }
 
         [TestCase("epub", true, false)]
@@ -262,6 +299,77 @@ namespace Chaptarr.Core.Test.MediaFiles
             Assert.That(resource.Availability.CanRead, Is.EqualTo(canRead));
             Assert.That(resource.Availability.CanListen, Is.EqualTo(canListen));
             Assert.That(resource.Availability.FileFormats, Is.EqualTo(new[] { extension }));
+        }
+
+        [TestCase("author")]
+        [TestCase("authorMedia")]
+        [TestCase("book")]
+        [TestCase("fileIds")]
+        [TestCase("unmapped")]
+        [TestCase("unmappedMedia")]
+        [NonParallelizable]
+        public void file_lists_should_keep_rows_with_unreadable_provenance(string list)
+        {
+            Seed(2);
+            const string unreadable = "synthetic legacy provenance text";
+            _connection.Execute("UPDATE BookFiles SET MatchProvenance = @unreadable WHERE Id = 1", new { unreadable });
+            if (list is "unmapped" or "unmappedMedia")
+            {
+                _connection.Execute("UPDATE BookFiles SET EditionId = 0");
+            }
+
+            var originalConfiguration = LogManager.Configuration;
+            var messages = new MemoryTarget { Layout = "${level}|${message}" };
+            var configuration = new LoggingConfiguration();
+            configuration.AddRule(LogLevel.Warn, LogLevel.Fatal, messages, "*MatchProvenanceConverter");
+            try
+            {
+                LogManager.Configuration = configuration;
+                var logger = LogManager.GetCurrentClassLogger();
+                var files = new MediaFileService(_repository, Mock.Of<IEventAggregator>(), null, logger);
+                var authors = new Mock<IAuthorService>();
+                authors.Setup(service => service.GetAuthor(1)).Returns(new Author { Id = 1 });
+                var books = new Mock<IBookService>();
+                books.Setup(service => service.GetBook(1)).Returns(new Book { Id = 1, AuthorId = 1, MediaType = BookMediaType.Audiobook });
+                var controller = new BookFileController(null, files, null, null, authors.Object, books.Object, null, null, logger);
+
+                var resources = list switch
+                {
+                    "author" => controller.GetBookFiles(1, null, null, null),
+                    "authorMedia" => controller.GetBookFiles(1, null, null, null, "audiobook"),
+                    "book" => controller.GetBookFiles(null, null, new() { 1 }, null, "audiobook"),
+                    "fileIds" => controller.GetBookFiles(null, new() { 1, 2 }, null, null),
+                    "unmapped" => controller.GetBookFiles(null, null, null, true),
+                    "unmappedMedia" => controller.GetBookFiles(null, null, null, true, "audiobook"),
+                    _ => throw new ArgumentOutOfRangeException(nameof(list))
+                };
+
+                Assert.That(resources.Select(resource => resource.Id), Is.EquivalentTo(new[] { 1, 2 }));
+                Assert.That(resources.Single(resource => resource.Id == 1).MatchProvenance, Is.Null);
+                Assert.That(resources.Single(resource => resource.Id == 2).MatchProvenance?.Summary, Is.EqualTo(new string('x', 6000)));
+                Assert.That(messages.Logs, Is.EqualTo(new[] { "Warn|Unreadable book file match provenance; treating it as unknown." }));
+            }
+            finally
+            {
+                LogManager.Configuration = originalConfiguration;
+            }
+        }
+
+        [Test]
+        public void updating_a_file_with_unreadable_provenance_should_preserve_the_original_text()
+        {
+            Seed(1);
+            const string unreadable = "{\"supportingSignals\":\"legacy-format\"}";
+            _connection.Execute("UPDATE BookFiles SET MatchProvenance = @unreadable", new { unreadable });
+            var file = _repository.Get(1);
+            Assert.That(file.MatchProvenance, Is.Null);
+            Assert.That(file.MatchProvenanceLoaded, Is.False);
+
+            file.Size = 456;
+            _repository.Update(file);
+
+            Assert.That(_connection.QuerySingle<string>("SELECT MatchProvenance FROM BookFiles"), Is.EqualTo(unreadable));
+            Assert.That(_connection.QuerySingle<long>("SELECT Size FROM BookFiles"), Is.EqualTo(456));
         }
 
         [Test]

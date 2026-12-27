@@ -92,10 +92,14 @@ namespace Chaptarr.Core.Test.Books
                     _ => throw new ArgumentOutOfRangeException(nameof(queryKind), queryKind, null)
                 };
 
-                Assert.That(edition.IsDisplayProjection, Is.True);
+                Assert.That(edition, Is.TypeOf<DisplayEdition>());
+                Assert.That(edition.LazyBook?.IsLoaded, Is.False);
+                Assert.That(edition.Book.Id, Is.EqualTo(edition.BookId));
                 var exception = Assert.Throws<InvalidOperationException>(() => repository.Update(edition));
                 Assert.That(exception.Message, Does.Contain("Edition display projection"));
-                Assert.That(repository.Get(edition.Id).Chapters.Select(c => c.Title), Is.EqualTo(new[] { "Chapter 1" }));
+                var stored = repository.Get(edition.Id);
+                Assert.That(stored, Is.TypeOf<Edition>());
+                Assert.That(stored.Chapters.Select(c => c.Title), Is.EqualTo(new[] { "Chapter 1" }));
             });
         }
 

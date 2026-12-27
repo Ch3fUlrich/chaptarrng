@@ -39,7 +39,7 @@ history grouped from conventional commits.
 - Plan series reading order and share confirmed gaps from your browser. Source checkouts include local audiobook review, blind samples and EPUB chapter alignment tools.
 - Search Newznab with German transliterations and series-title or episode-number variants. Recognize releases that use the series as the author when the title or episode supplies matching evidence.
 - Track wanted ebook and audiobook versions by language and apply language checks to each wanted row.
-- Set download budgets for unattended grabs, review batch outcomes, and preview the budget with dry-run mode.
+- Set rolling 24-hour, per-run, and active queue limits for unattended grabs. Review batch outcomes and preview the budget with dry-run mode. [@Josh-Archer](https://github.com/Josh-Archer) suggested [unattended grab budgets upstream](https://github.com/Chaptarr/chaptarr/issues/77), and ChaptarrNG independently integrated these limits.
 - See readable and listenable files, formats, and languages on the book index and details page.
 
 #### Fixed

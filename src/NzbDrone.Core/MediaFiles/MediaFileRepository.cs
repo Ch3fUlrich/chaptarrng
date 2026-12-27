@@ -140,7 +140,7 @@ namespace NzbDrone.Core.MediaFiles
             }
 
             var uniqueBookIds = bookIds.Distinct().ToArray();
-            var displayEditions = new Dictionary<int, Edition>();
+            var displayEditions = new Dictionary<int, DisplayEdition>();
 
             List<BookFile> QueryForBookIds(int[] chunkBookIds)
             {
@@ -152,7 +152,7 @@ namespace NzbDrone.Core.MediaFiles
                 {
                     var sql = builder.Select(SqlBuilderExtensions.BookFileDisplayColumns())
                         .Select("\"Editions\".\"Id\", \"Editions\".\"BookId\"").AddSelectTemplate(typeof(BookFile));
-                    return _database.Query<BookFile, Edition, BookFile>(sql.RawSql, (file, edition) =>
+                    return _database.Query<BookFile, DisplayEdition, BookFile>(sql.RawSql, (file, edition) =>
                     {
                         // Only keys cross the join. Share the key-only model, never deserialize
                         // edition documents (especially Chapters) once for every audio part.
@@ -161,7 +161,6 @@ namespace NzbDrone.Core.MediaFiles
                             if (!displayEditions.TryGetValue(edition.Id, out var shared))
                             {
                                 shared = edition;
-                                shared.MarkDisplayProjection();
                                 displayEditions.Add(edition.Id, shared);
                             }
 

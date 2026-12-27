@@ -12,6 +12,8 @@ The [review through upstream commit 35445a54](docs/maintainers/UPSTREAM_DEVELOP_
 
 ## Additional shipped adaptations
 
+- [@Josh-Archer](https://github.com/Josh-Archer) suggested unattended grab budgets and queue limits in [upstream issue #77](https://github.com/Chaptarr/chaptarr/issues/77). ChaptarrNG independently integrated a rolling 24-hour grab limit, per-run and queue limits, and batch reports with a dry-run mode.
+
 - Search and download ebooks and audiobooks through Soulseek with slskd. [@olnir](https://github.com/olnir) suggested [slskd support in an upstream feature request](https://github.com/Chaptarr/chaptarr/issues/138). ChaptarrNG independently integrated the indexer, download client, language matching and delay-profile fallback.
 - Exclude library and edit timestamps from edition matching, retain saved tags after a failed grouped manual import read, and limit Retry Match writes to match status. [@robertlordhood](https://github.com/robertlordhood) contributed the [timestamp filter](https://github.com/Chaptarr/chaptarr/commit/a38c87a592e3a44e09708c554165981158d2dd3c), [tag preservation](https://github.com/Chaptarr/chaptarr/commit/03740d3e0b962c7e416da2c977ddb4703483a95e), and [retry write changes](https://github.com/Chaptarr/chaptarr/commit/a0ae2109520098eb09f06f8a4665766244de46ad) to upstream Chaptarr. ChaptarrNG independently adapted them for its matching and remote-search tracking.
 
@@ -301,12 +303,15 @@ The audit reviewed these records and found them inapplicable to ChaptarrNG.
 
 - [PR #282](https://github.com/Chaptarr/chaptarr/pull/282) — “Point Docker instructions at the develop image tag,” opened upstream by [@bhoffman20](https://github.com/bhoffman20). Historical audit status: **not-applicable-fork-specific**.
 
+## Upstream proposal prepared
+
+- The remaining refusal handling from [upstream issue #77](https://github.com/Chaptarr/chaptarr/issues/77), suggested upstream by [@Josh-Archer](https://github.com/Josh-Archer), has a separate candidate based on upstream develop. It applies indexer backoff during an active automatic grab batch and includes indexer failures in the consecutive-failure limit. The candidate awaits test execution and upstream review.
+
 ## Not yet reviewed or implemented
 
 These upstream records were captured by the fork audit but had not yet received an implementation review. They are credited as upstream ideas, not shipped features.
 
 - [issue #76](https://github.com/Chaptarr/chaptarr/issues/76) — “\[FEATURE\] Add import-list dry-run preview and per-list sync history,” opened upstream by [@Josh-Archer](https://github.com/Josh-Archer). Historical audit status: **unreviewed**.
-- [issue #77](https://github.com/Chaptarr/chaptarr/issues/77) — “\[FEATURE\] Add controlled unattended grab budgets and queue limits,” opened upstream by [@Josh-Archer](https://github.com/Josh-Archer). Historical audit status: **unreviewed**.
 - [issue #78](https://github.com/Chaptarr/chaptarr/issues/78) — “\[FEATURE\] Add configurable PostgreSQL TLS certificate verification,” opened upstream by [@Josh-Archer](https://github.com/Josh-Archer). Historical audit status: **unreviewed**.
 - [issue #79](https://github.com/Chaptarr/chaptarr/issues/79) — “\[FEATURE\] Add PostgreSQL database backup and verified restore support,” opened upstream by [@Josh-Archer](https://github.com/Josh-Archer). Historical audit status: **unreviewed**.
 - [issue #80](https://github.com/Chaptarr/chaptarr/issues/80) — “\[FEATURE\] Add a read-only Readarr and Bookshelf migration assistant,” opened upstream by [@Josh-Archer](https://github.com/Josh-Archer). Historical audit status: **unreviewed**.
