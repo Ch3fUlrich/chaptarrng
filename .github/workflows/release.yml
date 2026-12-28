@@ -17,10 +17,10 @@ on:
         options:
           - publish
       runner_pool:
-        description: Use private Linux x64 JIT by default; select hosted only when the private route is unavailable
+        description: Use hosted Linux because the broker currently marks main-ref release dispatches with release_tag as an input automatic or untagged
         required: true
         type: choice
-        default: private
+        default: public
         options:
           - public
           - private

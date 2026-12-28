@@ -405,7 +405,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
                         f"{workflow_path}: {line}",
                     )
 
-    def test_release_builders_default_to_private_jit_without_changing_gates(self) -> None:
+    def test_manual_release_uses_hosted_linux_when_broker_does_not_admit_dispatch(self) -> None:
         release = (WORKFLOW.parent / "release.yml").read_text(encoding="utf-8")
         docker = (WORKFLOW.parent / "docker-publish.yml").read_text(encoding="utf-8")
         distribution = (WORKFLOW.parent / "release-distribution.yml").read_text(encoding="utf-8")
@@ -425,7 +425,10 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             self.assertIn('"group":"ng-shared-main-jit"', source)
             self.assertIn("inputs.runner_pool == 'private'", source)
             self.assertIn("inputs.runner_pool == 'public'", source)
-            self.assertIn("default: private", event_block(source, "workflow_dispatch"))
+        self.assertIn("automatic or untagged", release)
+        self.assertIn("release_tag as an input", release)
+        self.assertIn("default: public", event_block(release, "workflow_dispatch"))
+        self.assertIn("default: private", event_block(distribution, "workflow_dispatch"))
         for name in ("platform-runtime-packs", "standalone-assets", "rpm-source"):
             job = job_block(release, name)
             self.assertIn('"group":"ng-shared-main-jit"', job, name)
@@ -676,7 +679,8 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIsNotNone(pool_input, "runner_pool")
         self.assertIn("          - public", pool_input.group("body"))
         self.assertIn("          - private", pool_input.group("body"))
-        self.assertIn("default: private", pool_input.group("body"))
+        self.assertIn("default: public", pool_input.group("body"))
+        self.assertIn("automatic or untagged", pool_input.group("body"))
         for field in ("macos_runner_pool", "windows_runner_pool"):
             input_match = re.search(
                 rf"(?ms)^      {field}:\n(?P<body>.*?)(?=^      [A-Za-z0-9_-]+:|\Z)",
