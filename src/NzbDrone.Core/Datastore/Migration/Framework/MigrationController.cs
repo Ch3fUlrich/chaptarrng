@@ -424,7 +424,16 @@ namespace NzbDrone.Core.Datastore.Migration.Framework
             using (var source = new SqliteConnection(connectionString))
             {
                 source.Open();
-                BookshelfDatabaseImporter.ValidateSourceBackup(source);
+                var sourceVersion = BookshelfDatabaseImporter.ValidateSourceBackup(source);
+                if (!RequiresBookshelfSourceUpgrade(sourceVersion))
+                {
+                    // Schema 158 is already the end of the bundled BookshelfNG chain.
+                    // Validate its complete shape and avoid running the maintenance-only
+                    // migration runner against a source that has nothing left to upgrade.
+                    BookshelfDatabaseImporter.ValidateSourceSchema(source);
+                    _logger.Debug("BookshelfNG source schema {0} is current; skipping source migrations", sourceVersion);
+                    return;
+                }
             }
 
             var serviceProvider = new ServiceCollection()
@@ -465,6 +474,11 @@ namespace NzbDrone.Core.Datastore.Migration.Framework
                     MigrationContext.Current = null;
                 }
             }
+        }
+
+        internal static bool RequiresBookshelfSourceUpgrade(int sourceVersion)
+        {
+            return sourceVersion < BookshelfNGCompatibilityProfile.LatestSupportedSourceSchemaVersion;
         }
 
         public void MigrateBookshelfSource(string connectionString, DatabaseType databaseType)
