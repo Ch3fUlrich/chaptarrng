@@ -35,7 +35,7 @@ namespace NzbDrone.Core.MediaFiles
     /// This service ONLY discovers files and passes them to ImportOrchestrator.
     /// It does NOT make import decisions or modify the library.
     /// </summary>
-    public class DiskScanService : IDiskScanService, IExecute<RescanFoldersCommand>
+    public partial class DiskScanService : IDiskScanService, IExecute<RescanFoldersCommand>
     {
         public static readonly Regex ExcludedSubFoldersRegex = new Regex(@"(?:\\|\/|^)(?:extras|@eadir|extrafanart|plex versions|\.[^\\/]+)(?:\\|\/)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         public static readonly Regex ExcludedFilesRegex = new Regex(@"^\._|^Thumbs\.db$|^\.DS_store$|\.partial~$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -158,6 +158,13 @@ namespace NzbDrone.Core.MediaFiles
                 if (rootFolder == null)
                 {
                     _logger.Error("Not scanning {0}, it's not a subdirectory of a defined root folder", folder);
+                    continue;
+                }
+
+                if (_diskProvider.FolderExists(rootFolder.Path) &&
+                    ShelfMountSafety.IsEmptyWithTrackedFiles(rootFolder.Path, _diskProvider, _mediaFileService))
+                {
+                    _logger.Warn("Skipping scan of {0}: root folder {1} is empty but has tracked files. Check that the shelf is mounted.", folder, rootFolder.Path);
                     continue;
                 }
 
@@ -1094,56 +1101,6 @@ namespace NzbDrone.Core.MediaFiles
                 mediaType,
                 _logger,
                 "[DISK-SCAN]");
-        }
-
-        // IDiskScanService implementation
-        public void Scan(Author author)
-        {
-            _logger.Debug("[DISK-SCAN] Scanning author: {0}", author.Name);
-
-            var folders = new List<string>();
-            if (!string.IsNullOrWhiteSpace(author.Path))
-            {
-                folders.Add(author.Path);
-            }
-            if (!string.IsNullOrWhiteSpace(author.AudiobookRootFolderPath))
-            {
-                folders.Add(author.AudiobookRootFolderPath);
-            }
-            if (!string.IsNullOrWhiteSpace(author.EbookRootFolderPath))
-            {
-                folders.Add(author.EbookRootFolderPath);
-            }
-
-            if (_configService?.AudiobookShelfRoutingMode == AudiobookShelfRoutingMode.Enforce)
-            {
-                // Stored file paths are evidence of this author's actual scan scope, even when
-                // the naming configuration or shelf assignments have changed since import.
-                var directories = _mediaFileService.GetMappedFilePathEvidenceByAuthor(author.Id, "audiobook")
-                    .Select(file => Path.GetDirectoryName(file.Path))
-                    .Where(path => path.IsNotNullOrWhiteSpace())
-                    .Distinct(PathEqualityComparer.Instance)
-                    .OrderBy(path => path.Length);
-                foreach (var directory in directories)
-                {
-                    if (folders.Any(path => path.PathEquals(directory) || path.IsParentPath(directory)))
-                    {
-                        continue;
-                    }
-
-                    var root = _rootFolderService.GetBestRootFolder(directory);
-                    if (root != null && root.Path.IsParentPath(directory) &&
-                        !ExcludedSubFoldersRegex.IsMatch(root.Path.GetRelativePath(directory) + Path.DirectorySeparatorChar))
-                    {
-                        folders.Add(directory);
-                    }
-                }
-            }
-
-            if (folders.Any())
-            {
-                ProcessFolders(folders.Distinct().ToList(), CancellationToken.None);
-            }
         }
 
         public void ScanRootFolder(string path, AuthorScanMode mode = AuthorScanMode.All, CancellationToken cancellationToken = default)

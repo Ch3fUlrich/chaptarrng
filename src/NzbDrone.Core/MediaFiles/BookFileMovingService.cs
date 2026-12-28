@@ -60,7 +60,7 @@ namespace NzbDrone.Core.MediaFiles
         }
     }
 
-    public class BookFileMovingService : IMoveBookFiles
+    public partial class BookFileMovingService : IMoveBookFiles
     {
         // "CD1", "CD 01", "Disc 2", "Disk 03": a disc of one book rather than a book of its own.
         private static readonly Regex DiscFolderRegex = new(@"^(cd|dis[ck])\s*\d{1,3}$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -80,6 +80,7 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IConfigService _configService;
         private readonly IFileMutationSafetyService _fileMutationSafetyService;
         private readonly Logger _logger;
+        private readonly IMediaFileService _mediaFileService;
 
         public BookFileMovingService(IEditionService editionService,
                                       IUpdateBookFileService updateBookFileService,
@@ -95,7 +96,8 @@ namespace NzbDrone.Core.MediaFiles
                                       IEventAggregator eventAggregator,
                                       IConfigService configService,
                                       IFileMutationSafetyService fileMutationSafetyService,
-                                      Logger logger)
+                                      Logger logger,
+                                      IMediaFileService mediaFileService = null)
         {
             _editionService = editionService;
             _updateBookFileService = updateBookFileService;
@@ -112,6 +114,7 @@ namespace NzbDrone.Core.MediaFiles
             _configService = configService;
             _fileMutationSafetyService = fileMutationSafetyService;
             _logger = logger;
+            _mediaFileService = mediaFileService;
         }
 
         public BookFileMovePlan GetOrganizeDestination(BookFile bookFile, Author author, bool moveToCanonicalAuthorFolder, RenameBatchContext renameBatchContext = null)
@@ -296,66 +299,6 @@ namespace NzbDrone.Core.MediaFiles
         /// Null means "use normal naming": not a library conversion, sources that do not form one
         /// book folder, or a folder that is not strictly inside the author's root folder.
         /// </summary>
-        private static string GetLibraryConversionFolder(LocalBook localBook, BookFile bookFile)
-        {
-            if (localBook?.IsLibraryConversion != true)
-            {
-                return null;
-            }
-
-            var sourceFolders = (localBook.GeneratedConversionSourcePaths ?? new List<string>())
-                .Where(path => path.IsNotNullOrWhiteSpace())
-                .Select(Path.GetDirectoryName)
-                .Where(folder => folder.IsNotNullOrWhiteSpace())
-                .Distinct(PathEqualityComparer.Instance)
-                .ToList();
-
-            if (sourceFolders.Count == 0)
-            {
-                return null;
-            }
-
-            string bookFolder;
-
-            if (sourceFolders.Count == 1)
-            {
-                bookFolder = sourceFolders[0];
-            }
-            else
-            {
-                // Disc subfolders only: every source folder must be a disc-named direct child of
-                // one parent, which is how Audiobookshelf and most players read a single book laid
-                // out as CD1/CD2. Anything else, such as files spread across sibling book folders,
-                // falls back to naming rather than climbing to the author folder.
-                if (!sourceFolders.All(folder => DiscFolderRegex.IsMatch(Path.GetFileName(folder) ?? string.Empty)))
-                {
-                    return null;
-                }
-
-                var parents = sourceFolders
-                    .Select(Path.GetDirectoryName)
-                    .Distinct(PathEqualityComparer.Instance)
-                    .ToList();
-
-                if (parents.Count != 1 || parents[0].IsNullOrWhiteSpace())
-                {
-                    return null;
-                }
-
-                bookFolder = parents[0];
-            }
-
-            var rootFolder = localBook.AudiobookShelfRoot ?? localBook.Author?.GetRootFolderForQuality(bookFile?.Quality?.Quality);
-
-            // Never write outside the library, and never loose into the root folder itself.
-            if (rootFolder.IsNullOrWhiteSpace() || !rootFolder.IsParentPath(bookFolder))
-            {
-                return null;
-            }
-
-            return bookFolder;
-        }
-
         private string GetImportDestinationPath(BookFile bookFile, LocalBook localBook, out List<string> replicaPaths)
         {
             replicaPaths = null;
@@ -364,9 +307,9 @@ namespace NzbDrone.Core.MediaFiles
             var extension = Path.GetExtension(localBook.Path);
             var fileNameOnly = Path.GetFileName(newFileName) + extension;
             var shelfRoot = localBook.AudiobookShelfRoot;
-            if (shelfRoot != null && !_diskProvider.FolderExists(shelfRoot))
+            if (shelfRoot != null)
             {
-                throw new RootFolderNotFoundException($"Root folder '{shelfRoot}' was not found.");
+                ShelfMountSafety.RequireAvailable(shelfRoot, _diskProvider, _mediaFileService);
             }
 
             // A library conversion changes a book's format, not where it lives. Tools that sit on
