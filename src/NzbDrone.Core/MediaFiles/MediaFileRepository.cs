@@ -35,7 +35,7 @@ namespace NzbDrone.Core.MediaFiles
         void UnlinkFilesByEdition(int editionId);
     }
 
-    public class MediaFileRepository : BasicRepository<BookFile>, IMediaFileRepository
+    public partial class MediaFileRepository : BasicRepository<BookFile>, IMediaFileRepository
     {
         public MediaFileRepository(IMainDatabase database, IEventAggregator eventAggregator)
             : base(database, eventAggregator)
@@ -488,53 +488,6 @@ namespace NzbDrone.Core.MediaFiles
                 {
                     // best-effort
                 }
-                throw;
-            }
-        }
-
-        public void ReplaceMany(List<BookFile> filesToAdd, List<BookFile> filesToDelete)
-        {
-            filesToAdd ??= new List<BookFile>();
-            filesToDelete ??= new List<BookFile>();
-
-            if (filesToAdd.Any(file => file == null || file.Id != 0))
-            {
-                throw new System.InvalidOperationException("Replacement inserts require new BookFile rows with Id 0");
-            }
-
-            var deletedIds = filesToDelete
-                .Where(file => file?.Id > 0)
-                .Select(file => file.Id)
-                .Distinct()
-                .ToList();
-
-            using var conn = _database.OpenConnection();
-            using var transaction = conn.BeginTransaction();
-
-            try
-            {
-                DeleteMany(deletedIds, conn, transaction);
-                InsertMany(filesToAdd, conn, transaction);
-                transaction.Commit();
-            }
-            catch
-            {
-                try
-                {
-                    transaction.Rollback();
-                }
-                catch
-                {
-                    // The original persistence exception is the useful failure.
-                }
-
-                // InsertMany assigns generated IDs before the caller commits. A rolled-back
-                // replacement must remain retryable as a set of new rows.
-                foreach (var file in filesToAdd)
-                {
-                    file.Id = 0;
-                }
-
                 throw;
             }
         }

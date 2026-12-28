@@ -90,7 +90,7 @@ namespace NzbDrone.Core.MediaFiles
         List<BookFile> GetFilesByAuthorAndMediaType(int authorId, string mediaType);
     }
 
-    public class MediaFileService : IMediaFileService,
+    public partial class MediaFileService : IMediaFileService,
         IHandle<AuthorMovedEvent>,
         IHandle<AuthorDeletedEvent>,
         IHandleAsync<BookDeletedEvent>,
@@ -131,43 +131,6 @@ namespace NzbDrone.Core.MediaFiles
             _eventAggregator.PublishEvent(new BookFilesAddedEvent(bookFiles));
             __evtSw.Stop();
             _logger.Debug("[IMPORT-TIMING] StepE2 Publish BookFilesAddedEvent x{0} elapsed={1}ms", bookFiles.Count, __evtSw.ElapsedMilliseconds);
-        }
-
-        public void ReplaceMany(List<BookFile> bookFiles, List<BookFile> replacedFiles, DeleteMediaFileReason reason)
-        {
-            bookFiles ??= new List<BookFile>();
-            replacedFiles ??= new List<BookFile>();
-
-            var eventBookFiles = HydrateForDeleteEvents(replacedFiles);
-
-            _mediaFileRepository.ReplaceMany(bookFiles, replacedFiles);
-            PurgeIngestQueueEntries(replacedFiles);
-
-            foreach (var replacedFile in eventBookFiles)
-            {
-                try
-                {
-                    _eventAggregator.PublishEvent(new BookFileDeletedEvent(replacedFile, reason));
-                }
-                catch (Exception ex)
-                {
-                    // Persistence has committed. Never report an atomic replacement as failed
-                    // (and trigger disk rollback) because a downstream observer failed.
-                    _logger.Error(ex, "Failed publishing BookFileDeletedEvent after committed replacement for {0}", replacedFile.Path);
-                }
-            }
-
-            if (bookFiles.Count > 0)
-            {
-                try
-                {
-                    _eventAggregator.PublishEvent(new BookFilesAddedEvent(bookFiles));
-                }
-                catch (Exception ex)
-                {
-                    _logger.Error(ex, "Failed publishing BookFilesAddedEvent after committed replacement of {0} files", bookFiles.Count);
-                }
-            }
         }
 
         public void Update(BookFile bookFile)

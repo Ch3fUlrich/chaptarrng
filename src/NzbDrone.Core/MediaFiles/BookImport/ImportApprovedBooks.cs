@@ -47,7 +47,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
     /// ImportApprovedBooks is responsible ONLY for importing approved files to existing library items.
     /// It does NOT create authors, books, or series. Files must be matched to existing items.
     /// </summary>
-    public class ImportApprovedBooks : IImportApprovedBooks
+    public partial class ImportApprovedBooks : IImportApprovedBooks
     {
         internal const string AudiobookShelfHoldPrefix = "Audiobook shelf undecided: ";
         public const string AdditionalCopyDestinationOccupiedRejectionPrefix = "Additional physical copy cannot be imported because the managed destination is already occupied";
@@ -63,6 +63,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         private sealed class PendingFileCommit
         {
             public BookFile BookFile { get; init; }
+            public Edition ImportedEdition { get; set; }
             public LocalBook LocalBook { get; init; }
             public Author Author { get; init; }
             public string SourcePath { get; init; }
@@ -93,6 +94,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         // of a batch sees the first file's freshly written destination as an "old file to replace".
         internal sealed class BookImportBatchState
         {
+            public bool RequireCompleteUpgrade { get; init; }
             public Action<LocalBook, Book, Edition> LogShelfRouting { get; set; }
             public HashSet<string> ProtectedDestinationPaths { get; } = new(StringComparer.OrdinalIgnoreCase);
             public HashSet<int> ProtectedFileIds { get; } = new();
@@ -383,6 +385,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 }
 
                 var hasRejectedTrackedDownloadDecisions = downloadClientItem != null && decisions.Any(c => !c.Approved);
+
+                var booksWithRejectedParts = importResults
+                    .Select(result => result.ImportDecision.Item?.Book?.Id ?? 0)
+                    .Where(id => id > 0)
+                    .ToHashSet();
 
                 // Group matched files by book
                 var bookGroups = matchedDecisions
@@ -734,7 +741,14 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     // Collect all BookFile objects for this book to batch insert them
                     var bookFilesToAdd = new List<BookFile>();
                     var pendingFileCommits = new List<PendingFileCommit>();
-                    var batchState = new BookImportBatchState();
+                    var batchState = new BookImportBatchState
+                    {
+                        RequireCompleteUpgrade = replaceExisting && newBookInstance == null && existingFiles.Count > 0 &&
+                            (bookDecisions.Count > 1 || booksWithRejectedParts.Contains(book.Id))
+                    };
+                    var firstTrackEvent = trackImportedEvents.Count;
+                    var firstBookEvent = importedBookEventContexts.Count;
+                    var firstConversionEvent = bookFileConvertedEvents.Count;
                     var bookImportResults = new List<ImportResult>();
                     // Track all successfully imported book files (including ones already present in the DB)
                     // so BookImportedEvent accurately reflects the work performed.
@@ -827,9 +841,9 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
                             // Only add to batch insert if it's a new file (ID == 0)
                             // Orphaned files that were relinked already have an ID and were updated
-                            if (bookFile.Id == 0)
+                            if (bookFile.Id == 0 || pendingFileCommit is { DatabaseCommitted: false })
                             {
-                                // Collect the file for batch insertion
+                                // Collect inserts and deferred updates for the same transaction
                                 bookFilesToAdd.Add(bookFile);
                             }
                         }
@@ -849,6 +863,15 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                         importResults.Add(failedResult);
                         bookImportResults.Add(failedResult);
                     }
+                }
+
+                if (RollbackFailedBookUpgrade(batchState, pendingFileCommits, bookImportResults, importResults,
+                    booksWithRejectedParts.Contains(book.Id)))
+                {
+                    trackImportedEvents.RemoveRange(firstTrackEvent, trackImportedEvents.Count - firstTrackEvent);
+                    importedBookEventContexts.RemoveRange(firstBookEvent, importedBookEventContexts.Count - firstBookEvent);
+                    bookFileConvertedEvents.RemoveRange(firstConversionEvent, bookFileConvertedEvents.Count - firstConversionEvent);
+                    continue;
                 }
 
                 // Batch insert all files for this book at once
@@ -1918,20 +1941,9 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                             }
                         }
 
-                        // Import extras (best-effort; do not fail the core import if extras post-processing fails)
-                        var extrasStopwatch = Stopwatch.StartNew();
-                        try
+                        if (pendingFileCommit == null || pendingFileCommit.DatabaseCommitted)
                         {
-                            _extraService.ImportTrack(localBook, bookFile, copyOnly);
-                        }
-                        catch (Exception ex)
-                        {
-                            _logger.Warn(ex, "[CLEAN-IMPORT] Failed to import extras for: {0}", localBook.Path);
-                        }
-                        finally
-                        {
-                            extrasStopwatch.Stop();
-                            _logger.Debug("[PERFORMANCE] Extras import took {0}ms", extrasStopwatch.ElapsedMilliseconds);
+                            ImportCommittedExtras(localBook, bookFile, copyOnly);
                         }
                     }
                 }
@@ -1962,39 +1974,13 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     }
                 }
 
-                // The imported file's edition is the persisted display/search truth for this book row.
-                // Manual-pin conflicts are handled before this point by routing the import to a separate
-                // book instance, so never leave "file edition" and "monitored edition" divergent here.
-                if (!edition.Monitored || edition.Id != localBook.Edition.Id)
+                if (pendingFileCommit == null || pendingFileCommit.DatabaseCommitted)
                 {
-                    if (edition.Id != localBook.Edition.Id)
-                    {
-                        _logger.Debug("[EDITION-IMPORT] Edition was switched during import, updating monitored status");
-                        _logger.Debug("[EDITION-IMPORT]   Previous edition ID: {0}", localBook.Edition.Id);
-                        _logger.Debug("[EDITION-IMPORT]   New edition ID: {0}", edition.Id);
-                    }
-                    else
-                    {
-                        _logger.Debug("[EDITION-IMPORT] Edition {0} has file but is not monitored, fixing monitoring status", edition.Id);
-                    }
-
-                    // SetMonitored handles everything: marks the passed edition as monitored
-                    // and automatically unmonitors all other editions for this book.
-                    // NOTE: The old loop was buggy - calling SetMonitored(e) for editions that should
-                    // become UNmonitored would actually make them monitored (last call wins).
-                    try
-                    {
-                        _editionService.SetMonitored(edition, false); // false = automatic during import, not manual selection
-                        _logger.Debug("[EDITION-IMPORT] Monitored edition successfully updated to edition {0} which has the file", edition.Id);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.Warn(ex, "[EDITION-IMPORT] Failed to update monitored edition for book {0}", book.Id);
-                    }
+                    EnsureImportedEditionMonitored(edition, localBook, book);
                 }
                 else
                 {
-                    _logger.Debug("[EDITION-IMPORT] Edition {0} is already monitored and has the file, no change needed", edition.Id);
+                    pendingFileCommit.ImportedEdition = edition;
                 }
 
                 if (publishBookFileAddedEventAfterMonitoring)
@@ -4360,9 +4346,12 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 }
 
                 bookFile.DurationSeconds ??= existingAtDestination.DurationSeconds;
-                _mediaFileService.Update(bookFile);
                 batchState?.AdoptedFileIds.Add(existingAtDestination.Id);
-                pendingFileCommit.DatabaseCommitted = true;
+                if (batchState?.RequireCompleteUpgrade != true)
+                {
+                    _mediaFileService.Update(bookFile);
+                    pendingFileCommit.DatabaseCommitted = true;
+                }
 
                 return bookFile;
             }
@@ -4371,186 +4360,6 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         {
             // File.Move refuses to overwrite a colliding entry. Stay on the same volume for rollback.
             return ImportStagingPath.Create(originalPath, "upgrade");
-        }
-
-        private void FinalizePendingFileCommits(IEnumerable<PendingFileCommit> pendingFileCommits)
-        {
-            var stopwatch = Stopwatch.StartNew();
-            var finalized = 0;
-
-            foreach (var commit in pendingFileCommits ?? Enumerable.Empty<PendingFileCommit>())
-            {
-                foreach (var (oldFile, backupPath) in commit.StagedReplacements)
-                {
-                    try
-                    {
-                        if (!File.Exists(backupPath))
-                        {
-                            continue;
-                        }
-
-                        var subfolder = string.Empty;
-                        try
-                        {
-                            var rootFolderPath = commit.LocalBook.AudiobookShelfRoot ??
-                                commit.Author?.GetRootFolderForQuality(commit.LocalBook.Quality.Quality);
-                            var oldFileDirectory = Path.GetDirectoryName(backupPath);
-
-                            if (!string.IsNullOrWhiteSpace(rootFolderPath) && !string.IsNullOrWhiteSpace(oldFileDirectory))
-                            {
-                                subfolder = rootFolderPath.GetRelativePath(oldFileDirectory);
-                            }
-                        }
-                        catch
-                        {
-                            subfolder = string.Empty;
-                        }
-
-                        _recycleBinProvider.DeleteFile(backupPath, subfolder);
-                        finalized++;
-                    }
-                    catch (Exception ex)
-                    {
-                        // The database now points at the new file. Retaining a clearly-named
-                        // backup is safer than turning cleanup trouble into a false import failure.
-                        _logger.Error(ex, "[CLEAN-IMPORT] New BookFile committed, but old backup could not be recycled and was retained: {0}", backupPath);
-                    }
-                }
-            }
-
-            stopwatch.Stop();
-            if (finalized > 0)
-            {
-                _logger.Debug("[PERFORMANCE] Finalized {0} committed upgrade backups in {1}ms", finalized, stopwatch.ElapsedMilliseconds);
-            }
-        }
-
-        private void WriteTagsForCommittedFiles(IEnumerable<PendingFileCommit> pendingFileCommits)
-        {
-            foreach (var commit in (pendingFileCommits ?? Enumerable.Empty<PendingFileCommit>()).Where(commit => !commit.DatabaseCommitted))
-            {
-                TryWriteTags(commit.BookFile, true, "TRANSFER");
-            }
-        }
-
-        private void RollbackPendingFileCommits(IEnumerable<PendingFileCommit> pendingFileCommits)
-        {
-            foreach (var commit in (pendingFileCommits ?? Enumerable.Empty<PendingFileCommit>()).Reverse())
-            {
-                RollbackPendingFileCommit(commit);
-            }
-        }
-
-        private void RollbackPendingFileCommit(PendingFileCommit pendingFileCommit)
-        {
-            if (pendingFileCommit == null || pendingFileCommit.DatabaseCommitted)
-            {
-                return;
-            }
-
-            var destinationCleared = RollbackTransferredFile(pendingFileCommit);
-            RollbackStagedReplacements(
-                pendingFileCommit.StagedReplacements,
-                destinationCleared ? null : pendingFileCommit.DestinationPath);
-
-            if (!destinationCleared && _diskProvider != null)
-            {
-                // The failed transfer still exists at its destination and could not be
-                // returned without overwriting a newly occupied source path. Keep that
-                // real file visible to the user instead of leaving it row-less.
-                BookImportUnmappedFileHelper.TryEnsureUnmapped(
-                    _mediaFileService,
-                    _diskProvider,
-                    pendingFileCommit.DestinationPath,
-                    _logger,
-                    "[CLEAN-IMPORT-ROLLBACK]",
-                    pendingFileCommit.BookFile?.AllTags,
-                    pendingFileCommit.BookFile?.DurationSeconds);
-            }
-        }
-
-        private bool RollbackTransferredFile(PendingFileCommit pendingFileCommit)
-        {
-            var sourcePath = pendingFileCommit.SourcePath;
-            var destinationPath = pendingFileCommit.DestinationPath;
-            if (sourcePath.IsNullOrWhiteSpace() ||
-                destinationPath.IsNullOrWhiteSpace() ||
-                sourcePath.PathEquals(destinationPath) ||
-                !File.Exists(destinationPath))
-            {
-                return true;
-            }
-
-            try
-            {
-                if (pendingFileCommit.CopyOnly)
-                {
-                    File.Delete(destinationPath);
-                }
-                else
-                {
-                    var sourceDirectory = Path.GetDirectoryName(sourcePath);
-                    if (sourceDirectory.IsNotNullOrWhiteSpace())
-                    {
-                        Directory.CreateDirectory(sourceDirectory);
-                    }
-
-                    if (File.Exists(sourcePath))
-                    {
-                        _logger.Error("[CLEAN-IMPORT] Cannot move failed import back because the original source path is occupied. Retaining destination for recovery: {0}", destinationPath);
-                        return false;
-                    }
-
-                    File.Move(destinationPath, sourcePath);
-                }
-
-                return !File.Exists(destinationPath);
-            }
-            catch (Exception ex)
-            {
-                _logger.Error(ex, "[CLEAN-IMPORT] Failed to reverse transferred file after database failure: {0} -> {1}", destinationPath, sourcePath);
-                return false;
-            }
-        }
-
-        private void RollbackStagedReplacements(
-            List<(BookFile OldFile, string BackupPath)> stagedReplacements,
-            string blockedDestinationPath = null)
-        {
-            if (stagedReplacements == null || stagedReplacements.Count == 0)
-            {
-                return;
-            }
-
-            for (var i = stagedReplacements.Count - 1; i >= 0; i--)
-            {
-                var (oldFile, backupPath) = stagedReplacements[i];
-                try
-                {
-                    if (oldFile == null || string.IsNullOrWhiteSpace(oldFile.Path) || string.IsNullOrWhiteSpace(backupPath))
-                    {
-                        continue;
-                    }
-
-                    if (!File.Exists(backupPath))
-                    {
-                        continue;
-                    }
-
-                    if (blockedDestinationPath.IsNotNullOrWhiteSpace() && oldFile.Path.PathEquals(blockedDestinationPath))
-                    {
-                        _logger.Error("[CLEAN-IMPORT] Retaining staged backup because the failed destination could not be cleared: {0}", backupPath);
-                        continue;
-                    }
-
-                    // Overwrite any partially transferred file at the original path.
-                    File.Move(backupPath, oldFile.Path, true);
-                }
-                catch (Exception ex)
-                {
-                    _logger.Warn(ex, "[CLEAN-IMPORT] Failed to rollback staged replacement: {0} -> {1}", backupPath, oldFile?.Path);
-                }
-            }
         }
 
         private void TryWriteTags(BookFile bookFile, bool newDownload, string route)

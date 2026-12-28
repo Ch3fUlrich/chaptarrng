@@ -39,7 +39,7 @@ namespace NzbDrone.Core.Datastore
         PagingSpec<TModel> GetPaged(PagingSpec<TModel> pagingSpec);
     }
 
-    public class BasicRepository<TModel> : IBasicRepository<TModel>
+    public partial class BasicRepository<TModel> : IBasicRepository<TModel>
         where TModel : ModelBase, new()
     {
         private readonly IEventAggregator _eventAggregator;
@@ -913,7 +913,7 @@ namespace NzbDrone.Core.Datastore
             return sb.ToString();
         }
 
-        private void UpdateFields(IDbConnection connection, IDbTransaction transaction, TModel model, List<PropertyInfo> propertiesToUpdate)
+        private int UpdateFields(IDbConnection connection, IDbTransaction transaction, TModel model, List<PropertyInfo> propertiesToUpdate)
         {
             if (model is NzbDrone.Core.MediaFiles.BookFile file)
             {
@@ -922,7 +922,7 @@ namespace NzbDrone.Core.Datastore
 
             if (propertiesToUpdate.Count == 0)
             {
-                return;
+                return 0;
             }
 
             var sql = propertiesToUpdate == _properties ? _updateSql : GetUpdateSql(propertiesToUpdate);
@@ -931,7 +931,7 @@ namespace NzbDrone.Core.Datastore
 
             try
             {
-                connection.Execute(sql, model, transaction: transaction);
+                return connection.Execute(sql, model, transaction: transaction);
             }
             catch (Exception e)
             {
