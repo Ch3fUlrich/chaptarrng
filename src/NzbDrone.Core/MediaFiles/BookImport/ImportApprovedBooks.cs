@@ -1801,10 +1801,9 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                                     continue;
                                 }
 
-                                var backupPath = GetUniqueUpgradeBackupPath(oldFile.Path);
                                 try
                                 {
-                                    File.Move(oldFile.Path, backupPath);
+                                    var backupPath = UpgradeBackupRecovery.Stage(oldFile.Path);
                                     stagedReplacements.Add((oldFile, backupPath));
                                     if (oldFile.Id > 0)
                                     {

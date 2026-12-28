@@ -88,7 +88,7 @@ namespace NzbDrone.Core.MediaFiles
                 // A tracked row is only still present when its path resolves to the same file the
                 // write layer could safely mutate. Loose Unicode recovery may find a renamed file,
                 // but must not keep the stale row alive forever.
-                if (_diskProvider.FileExistsCanonical(file.Path))
+                if (_diskProvider.FileExistsCanonical(file.Path) || UpgradeBackupRecovery.IsActive(file.Path))
                 {
                     _logger.Debug("File still exists on disk, skipping deletion: {0}", file.Path);
                     stillPresent.Add(file);

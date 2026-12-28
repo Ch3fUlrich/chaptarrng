@@ -94,6 +94,10 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                         // backup is safer than turning cleanup trouble into a false import failure.
                         _logger.Error(ex, "[CLEAN-IMPORT] New BookFile committed, but old backup could not be recycled and was retained: {0}", backupPath);
                     }
+                    finally
+                    {
+                        UpgradeBackupRecovery.Finish(oldFile.Path, backupPath);
+                    }
                 }
             }
 
@@ -242,6 +246,13 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 catch (Exception ex)
                 {
                     _logger.Warn(ex, "[CLEAN-IMPORT] Failed to rollback staged replacement: {0} -> {1}", backupPath, oldFile?.Path);
+                }
+                finally
+                {
+                    if (oldFile?.Path != null && backupPath != null)
+                    {
+                        UpgradeBackupRecovery.Finish(oldFile.Path, backupPath);
+                    }
                 }
             }
         }

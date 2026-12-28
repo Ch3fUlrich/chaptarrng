@@ -194,6 +194,7 @@ namespace NzbDrone.Core.MediaFiles
 
                 try
                 {
+                    var backupsResolved = UpgradeBackupRecovery.RestoreBeforeScan(folder, _logger);
                     // Process this folder using ImportOrchestrator
                     // This follows the 12-step workflow from the import bible
                     // Get command ID from context for progress tracking
@@ -217,9 +218,9 @@ namespace NzbDrone.Core.MediaFiles
                     LogMemorySnapshot("Disk scan folder after inventory reconciliation {0}/{1}: {2}", processedFolders + 1, folders.Count, folder);
 
                     // Only clean after a complete enumeration. Import results are not a safe substitute for the full scan list.
-                    if (!result.CleanupSafe)
+                    if (!backupsResolved || !result.CleanupSafe)
                     {
-                        _logger.Warn("Skipping scan cleanup for {0} because file enumeration did not complete safely", folder);
+                        _logger.Warn("Skipping scan cleanup for {0} because upgrade backups or file enumeration could not be resolved safely", folder);
                     }
                     else if (!result.ScannedFilePaths.Any())
                     {

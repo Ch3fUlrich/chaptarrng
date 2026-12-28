@@ -85,9 +85,9 @@ namespace NzbDrone.Core.MediaFiles
             }
             else
             {
-                var fileInfo = new FileInfo(path);
+                var fileName = UpgradeBackupRecovery.OriginalName(path) ?? Path.GetFileName(path);
                 var destinationFolder = Path.Combine(recyclingBin, subfolder);
-                var destination = Path.Combine(destinationFolder, fileInfo.Name);
+                var destination = Path.Combine(destinationFolder, fileName);
 
                 try
                 {
@@ -96,22 +96,15 @@ namespace NzbDrone.Core.MediaFiles
                 }
                 catch (IOException e)
                 {
-                    _logger.Error(e, "Unable to create the folder '{0}' in the recycling bin for the file '{1}'", destinationFolder, fileInfo.Name);
-                    throw new RecycleBinException($"Unable to create the folder '{destinationFolder}' in the recycling bin for the file '{fileInfo.Name}'", e);
+                    _logger.Error(e, "Unable to create the folder '{0}' in the recycling bin for the file '{1}'", destinationFolder, fileName);
+                    throw new RecycleBinException($"Unable to create the folder '{destinationFolder}' in the recycling bin for the file '{fileName}'", e);
                 }
 
                 var index = 1;
-                while (_diskProvider.FileExists(destination))
+                while (_diskProvider.FileExists(destination) || _diskProvider.FolderExists(destination))
                 {
                     index++;
-                    if (fileInfo.Extension.IsNullOrWhiteSpace())
-                    {
-                        destination = Path.Combine(destinationFolder, fileInfo.Name + "_" + index);
-                    }
-                    else
-                    {
-                        destination = Path.Combine(destinationFolder, Path.GetFileNameWithoutExtension(fileInfo.Name) + "_" + index + fileInfo.Extension);
-                    }
+                    destination = Path.Combine(destinationFolder, ImportStagingPath.AddSuffixBeforeExtension(fileName, $"_{index}"));
                 }
 
                 try

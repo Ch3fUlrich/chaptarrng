@@ -11,7 +11,14 @@ namespace NzbDrone.Core.MediaFiles
         public static string Create(string originalPath, string operation)
         {
             var suffix = $".chaptarr-{operation}~{Guid.NewGuid():N}";
-            var name = Path.GetFileName(originalPath);
+            return Path.Combine(Path.GetDirectoryName(originalPath) ?? string.Empty, FitName(Path.GetFileName(originalPath), suffix));
+        }
+
+        public static string AddSuffixBeforeExtension(string fileName, string suffix) =>
+            FitName(Path.GetFileNameWithoutExtension(fileName), suffix + Path.GetExtension(fileName));
+
+        private static string FitName(string name, string suffix)
+        {
             var budget = 255 - suffix.Length;
             var length = 0;
             foreach (var rune in name.EnumerateRunes())
@@ -25,7 +32,7 @@ namespace NzbDrone.Core.MediaFiles
                 length += rune.Utf16SequenceLength;
             }
 
-            return Path.Combine(Path.GetDirectoryName(originalPath) ?? string.Empty, name[..length] + suffix);
+            return name[..length] + suffix;
         }
     }
 }
