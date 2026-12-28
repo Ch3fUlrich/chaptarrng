@@ -49,12 +49,6 @@ namespace NzbDrone.Core.Books
             int? total = null,
             Action persistMove = null)
         {
-            if (!_diskProvider.FolderExists(sourcePath))
-            {
-                _logger.Debug("Folder '{0}' for '{1}' does not exist, not moving.", sourcePath, author.Name);
-                return false;
-            }
-
             if (index != null && total != null)
             {
                 _logger.ProgressInfo("Moving {0} from '{1}' to '{2}' ({3}/{4})", author.Name, sourcePath, destinationPath, index + 1, total);
@@ -72,6 +66,13 @@ namespace NzbDrone.Core.Books
 
             try
             {
+                if (string.IsNullOrWhiteSpace(sourcePath) || !_diskProvider.FolderExists(sourcePath))
+                {
+                    persistMove?.Invoke();
+                    _logger.Debug("Saved new folder for '{0}'; previous folder '{1}' does not exist.", author.Name, sourcePath);
+                    return true;
+                }
+
                 if (_diskProvider.FolderExists(destinationPath) || _diskProvider.FileExists(destinationPath))
                 {
                     throw new IOException($"Destination '{destinationPath}' already exists. Choose a new author folder.");
@@ -88,7 +89,7 @@ namespace NzbDrone.Core.Books
                 _eventAggregator.PublishEvent(new AuthorMovedEvent(author, sourcePath, destinationPath));
                 return true;
             }
-            catch (IOException ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FileAlreadyExistsException)
             {
                 _logger.Error(ex, "Unable to move author from '{0}' to '{1}'. {2}", sourcePath, destinationPath, ex.Message);
 

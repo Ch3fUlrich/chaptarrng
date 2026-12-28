@@ -44,7 +44,7 @@ namespace NzbDrone.Common.Disk
             return Path.Combine(realParentPath, Path.GetFileName(normalizedPath));
         }
 
-        private TransferMode TransferFolder(string sourcePath, string targetPath, TransferMode mode, bool overwrite)
+        public TransferMode TransferFolder(string sourcePath, string targetPath, TransferMode mode)
         {
             Ensure.That(sourcePath, () => sourcePath).IsValidPath(PathValidationType.CurrentOs);
             Ensure.That(targetPath, () => targetPath).IsValidPath(PathValidationType.CurrentOs);
@@ -53,11 +53,6 @@ namespace NzbDrone.Common.Disk
             targetPath = ResolveRealParentPath(targetPath);
 
             _logger.Debug("{0} Directory [{1}] > [{2}]", mode, sourcePath, targetPath);
-            if (!overwrite)
-            {
-                RequireNewFolderDestination(targetPath);
-            }
-
             if (sourcePath == targetPath)
             {
                 throw new IOException(string.Format("Source and destination can't be the same {0}", sourcePath));
@@ -113,7 +108,7 @@ namespace NzbDrone.Common.Disk
                     continue;
                 }
 
-                result &= TransferFolder(subDir.FullName, Path.Combine(targetPath, subDir.Name), mode, overwrite);
+                result &= TransferFolder(subDir.FullName, Path.Combine(targetPath, subDir.Name), mode);
             }
 
             foreach (var sourceFile in _diskProvider.GetFileInfos(sourcePath))
@@ -125,7 +120,7 @@ namespace NzbDrone.Common.Disk
 
                 var destFile = Path.Combine(targetPath, sourceFile.Name);
 
-                result &= overwrite ? TransferFile(sourceFile.FullName, destFile, mode, true) : MoveAuthorFile(sourceFile.FullName, destFile);
+                result &= TransferFile(sourceFile.FullName, destFile, mode, true);
             }
 
             if (mode.HasFlag(TransferMode.Move))

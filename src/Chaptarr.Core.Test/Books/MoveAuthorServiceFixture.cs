@@ -146,5 +146,31 @@ namespace Chaptarr.Core.Test.Books
 
             _authorService.Verify(service => service.UpdateAuthor(_author), Times.Once);
         }
+
+        [Test]
+        public void a_missing_source_still_saves_the_new_root_and_both_format_paths()
+        {
+            _author.Path = _sourcePath;
+            _diskProvider.Setup(provider => provider.FolderExists(_sourcePath)).Returns(false);
+            var newRoot = Path.GetDirectoryName(_destinationPath);
+
+            _service.Execute(new MoveAuthorCommand
+            {
+                AuthorId = _author.Id,
+                SourcePath = _sourcePath,
+                DestinationPath = _destinationPath,
+                AudiobookRootFolderPath = newRoot,
+                EbookRootFolderPath = newRoot
+            });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(_author.Path, Is.EqualTo(_destinationPath));
+                Assert.That(_author.AudiobookRootFolderPath, Is.EqualTo(newRoot));
+                Assert.That(_author.EbookRootFolderPath, Is.EqualTo(newRoot));
+                Assert.That(_author.EbookPath, Is.EqualTo(Path.Combine(_destinationPath, "ebooks")));
+            });
+            _diskTransferService.Verify(service => service.MoveFolderToNewPath(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        }
     }
 }

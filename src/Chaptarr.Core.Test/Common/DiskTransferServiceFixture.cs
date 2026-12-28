@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Abstractions;
+using System.Linq;
+using Moq;
 using NLog;
 using NLog.Config;
 using NLog.Targets;
@@ -157,6 +159,48 @@ namespace Chaptarr.Core.Test.Common
             Assert.That(File.ReadAllText(Path.Combine(target, "book.m4b")), Is.EqualTo("selected"));
             Assert.That(Directory.GetFiles(target, "*", SearchOption.AllDirectories), Has.Length.EqualTo(1));
             Assert.That(File.ReadAllText(Path.Combine(sibling, "unrelated.m4b")), Is.EqualTo("sibling"));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void new_author_folder_move_checks_space_and_rolls_back_partial_transfers(bool enoughSpace)
+        {
+            var source = Directory.CreateDirectory(Path.Combine(_tempDir, "source")).FullName;
+            var target = Path.Combine(_tempDir, "target");
+            foreach (var name in new[] { "1.m4b", "2.m4b" })
+            {
+                File.WriteAllText(Path.Combine(source, name), name);
+            }
+
+            var disk = new Mock<IDiskProvider>();
+            var fs = new FileSystem();
+            disk.Setup(x => x.FolderExists(It.IsAny<string>())).Returns((string path) => Directory.Exists(path));
+            disk.Setup(x => x.FileExists(It.IsAny<string>())).Returns((string path) => File.Exists(path));
+            disk.Setup(x => x.GetFileInfos(source, false)).Returns(() => fs.DirectoryInfo.New(source).GetFiles().OrderBy(file => file.Name).ToList());
+            disk.Setup(x => x.GetDirectoryInfos(source)).Returns(new List<IDirectoryInfo>());
+            disk.Setup(x => x.GetAvailableSpace(It.IsAny<string>())).Returns(enoughSpace ? 100L : 0L);
+            disk.Setup(x => x.CreateFolder(It.IsAny<string>())).Callback((string path) => Directory.CreateDirectory(path));
+            disk.Setup(x => x.DeleteFolder(It.IsAny<string>(), It.IsAny<bool>()))
+                .Callback((string path, bool recursive) => Directory.Delete(path, recursive));
+            disk.Setup(x => x.MoveFile(It.IsAny<string>(), It.IsAny<string>(), false))
+                .Callback((string from, string to, bool _) =>
+                {
+                    if (from == Path.Combine(source, "2.m4b"))
+                    {
+                        throw new IOException("example transfer failure");
+                    }
+
+                    File.Move(from, to);
+                });
+
+            var subject = new DiskTransferService(disk.Object, LogManager.GetCurrentClassLogger());
+
+            Assert.Throws<IOException>(() => subject.MoveFolderToNewPath(source, target));
+            Assert.That(Directory.GetFiles(source), Has.Length.EqualTo(2));
+            if (!enoughSpace)
+            {
+                disk.Verify(x => x.MoveFile(It.IsAny<string>(), It.IsAny<string>(), false), Times.Never);
+            }
         }
 
         private static MemoryTarget ConfigureLogging()
