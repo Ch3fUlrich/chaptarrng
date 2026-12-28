@@ -1261,7 +1261,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     edition = _editionService.GetEdition(edition.Id) ?? edition;
                 }
 
-                var decision = DecideAudiobookShelf(routing, representative, book, edition, author, existingFiles);
+                var languageEvidence = transfers.Where(file => !file.HasManualImportDestination).DefaultIfEmpty(representative);
+                var decision = routing.Decide(book, edition, author, AudiobookShelfLanguage.ForImport(languageEvidence, book, author), existingFiles);
                 return (decision, automatic != null && decision?.Shelf != null ? routing.GetDestinationConflict(decision) : null);
             });
 
@@ -1292,16 +1293,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         private static AudiobookShelfDecision DecideAudiobookShelf(AudiobookShelfRouting routing, LocalBook audiobook, Book book,
             Edition edition, Author author, List<BookFile> existingFiles)
         {
-            var parsed = audiobook.DownloadClientBookInfo ?? audiobook.FolderTrackInfo;
-            var releaseLanguages = ReleaseLanguageSpecification.GetDetectedReleaseLanguages(new RemoteBook
-            {
-                Author = author,
-                Books = new List<Book> { book },
-                ParsedBookInfo = parsed,
-                Release = new ReleaseInfo { Title = parsed?.ReleaseTitle }
-            });
-
-            return routing.Decide(book, edition, author, releaseLanguages, existingFiles);
+            return routing.Decide(book, edition, author, AudiobookShelfLanguage.ForImport(new[] { audiobook }, book, author), existingFiles);
         }
 
         private void LogAudiobookShelf(AudiobookShelfDecision shelf, Book book, Author author)

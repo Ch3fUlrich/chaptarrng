@@ -35,16 +35,48 @@ namespace Chaptarr.Core.Test.Download
         {
             var book = new Book { TitleSlug = Book.BuildWantedSlug("starfall", BookMediaType.Audiobook, language, 1),
                 LanguageCode = language, AddOptions = new AddBookOptions { AddType = BookAddType.Manual } };
-            var decision = Routing().Decide(book, new Edition { Language = "en" }, new Author { AudiobookRootFolderPath = _english.Path }, new[] { "eng" }, null);
+            var decision = Routing().Decide(book, null, new Author { AudiobookRootFolderPath = _english.Path }, null, null);
             Assert.That((decision.Language, decision.Audience, decision.Source), Is.EqualTo((expected, "adult", "wanted-version")));
             Assert.That(decision.UndecidedReason, Is.EqualTo(expected == "?" ? "language" : null));
         }
 
-        [TestCase("eng", "deu", "de", "en", "edition")]
+        [Test]
+        public void explicit_release_language_conflicting_with_the_matched_edition_holds()
+        {
+            var book = new Book { Title = "Cloud Orchard", LanguageCode = "en" };
+            var author = new Author { AudiobookRootFolderPath = _english.Path };
+            var files = new List<BookFile> { new() { Path = Path.Combine(_english.Path, "Example.m4b"), MediaType = "audiobook" } };
+
+            var decision = Routing().Decide(book, new Edition { Language = "eng" }, author, new[] { "deu" }, files);
+
+            Assert.That(decision.Shelf, Is.Null);
+            Assert.That(decision.UndecidedReason, Is.EqualTo("language conflict"));
+        }
+
+        [Test]
+        public void file_tags_on_a_later_part_conflict_with_the_matched_edition()
+        {
+            var book = new Book { Title = "Cloud Orchard", LanguageCode = "en" };
+            var author = new Author { AudiobookRootFolderPath = _english.Path };
+            var files = new[]
+            {
+                new LocalBook { Path = "Part 1.m4b" },
+                new LocalBook { Path = "Part 2.m4b", RawTags = new RawFileTags { AllTags = new() { ["TLAN"] = new() { "deu" } } } }
+            };
+
+            var languages = AudiobookShelfLanguage.ForImport(files, book, author);
+            var decision = Routing().Decide(book, new Edition { Language = "en" }, author, languages, null);
+
+            Assert.That(decision.Shelf, Is.Null);
+            Assert.That(decision.UndecidedReason, Is.EqualTo("language conflict"));
+        }
+
+        [TestCase("eng", "deu", "de", "?", "language conflict")]
+        [TestCase("deu", "deu", "en", "de", "release")]
         [TestCase(null, "deu", "eng", "de", "release")]
         [TestCase(null, null, "eng", "en", "metadata")]
         [TestCase(null, null, null, "?", "unknown")]
-        public void ordinary_row_uses_edition_then_release_then_metadata(string edition, string release, string metadata, string language, string source)
+        public void ordinary_row_checks_release_before_edition_and_metadata(string edition, string release, string metadata, string language, string source)
         {
             var decision = Routing().Decide(new Book { LanguageCode = metadata }, new Edition { Language = edition },
                 new Author(), release == null ? null : new[] { release }, null);

@@ -162,7 +162,7 @@ namespace NzbDrone.Core.Download
         }
     }
 
-    public sealed partial class AudiobookShelfRouting
+    public sealed class AudiobookShelfRouting
     {
         public const string DefaultKidsGenrePattern = @"\b(?:children|kids|juvenile|middle[ -]grade|picture[ -]books?|kinderbuch|kinderbücher|kinder\s*-\s*und\s+jugend(?:buch|bücher)?|jugendbuch|jugendbücher)\b";
 
@@ -188,7 +188,13 @@ namespace NzbDrone.Core.Download
             }
 
             var existing = _audience.GetBookShelves(existingFiles);
-            var (language, source) = GetLanguage(book, edition, releaseLanguages);
+            var (language, source) = AudiobookShelfLanguage.Decide(book, edition, releaseLanguages);
+            if (releaseLanguages?.Count > 0 && (language == "?" || existing.Any(shelf => shelf.Language != language)))
+            {
+                var reason = source == "language conflict" || language != "?" ? "language conflict" : "language";
+                return new AudiobookShelfDecision(null, "?", "?", source, reason);
+            }
+
             if (existing.Count > 1)
             {
                 return new AudiobookShelfDecision(null, language, "?", source, "multiple existing shelves");
@@ -251,35 +257,6 @@ namespace NzbDrone.Core.Download
             var edition = book.Editions?.FirstOrDefault(candidate => candidate?.Monitored == true);
             return Decide(book, edition, remote.Author, ReleaseLanguageSpecification.GetDetectedReleaseLanguages(remote), book.BookFiles);
         }
-
-        private static (string Language, string Source) GetLanguage(Book book, Edition edition, IReadOnlyCollection<string> releaseLanguages)
-        {
-            if (book.IsWantedVariantRow() && !string.IsNullOrWhiteSpace(book.LanguageCode))
-            {
-                return (Normalize(book.LanguageCode), "wanted-version");
-            }
-
-            if (!string.IsNullOrWhiteSpace(edition?.Language))
-            {
-                return (Normalize(edition.Language), "edition");
-            }
-
-            if (releaseLanguages?.Count > 0)
-            {
-                var codes = releaseLanguages.Select(Normalize).Distinct().Take(2).ToList();
-                return (codes.Count == 1 ? codes[0] : "?", "release");
-            }
-
-            var metadata = string.IsNullOrWhiteSpace(book.LanguageCode) ? book.LanguageName : book.LanguageCode;
-            return (Normalize(metadata), string.IsNullOrWhiteSpace(metadata) ? "unknown" : "metadata");
-        }
-
-        private static string Normalize(string language) => language?.Trim().ToLowerInvariant() switch
-        {
-            "de" or "deu" or "ger" or "german" or "deutsch" => "de",
-            "en" or "eng" or "english" => "en",
-            _ => "?"
-        };
 
         private static bool HasTag(RootFolder root, int? tag) => tag is int id &&
             (root.DefaultTags?.Contains(id) == true || root.GetAudiobookSettings()?.Tags?.Contains(id) == true);

@@ -11,3 +11,5 @@ Audience is decided in this order:
 5. For an author without tracked audiobook files, the assigned audiobook root supplies the audience if it is a configured shelf. Otherwise the audience is unknown.
 
 For a new adult novel without genre metadata, an author's established adult shelves or the assigned adult audiobook root supplies the evidence. Unknown audience holds the audiobook in Enforce mode. Log Only shows the decision without changing placement.
+
+Language is checked independently. The indexer's release language, release and file names, and embedded language tags supply language evidence. Conflicting explicit languages, or an explicit language that disagrees with the matched edition, wanted version, or existing shelf, hold the audiobook. Edition and book metadata are used when the release and files supply no language.

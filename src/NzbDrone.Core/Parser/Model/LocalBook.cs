@@ -24,6 +24,7 @@ namespace NzbDrone.Core.Parser.Model
         public RawFileTags RawTags { get; set; }
         public ParsedBookInfo FolderTrackInfo { get; set; }
         public ParsedBookInfo DownloadClientBookInfo { get; set; }
+        internal IReadOnlyCollection<string> DetectedReleaseLanguages { get; set; }
         public List<string> AcoustIdResults { get; set; }
         public Author Author { get; set; }
         public Book Book { get; set; }
