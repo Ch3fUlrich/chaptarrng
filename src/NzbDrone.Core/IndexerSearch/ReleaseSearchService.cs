@@ -6,6 +6,7 @@ using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Core.Books;
+using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Books.Calibre;
 using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Indexers;
@@ -36,6 +37,7 @@ namespace NzbDrone.Core.IndexerSearch
         private readonly ISeriesBookLinkService _seriesBookLinkService;
         private readonly IMakeDownloadDecision _makeDownloadDecision;
         private readonly Logger _logger;
+        private readonly IConfigService _configService;
 
         public ReleaseSearchService(IIndexerFactory indexerFactory,
                                 IBookService bookService,
@@ -44,7 +46,8 @@ namespace NzbDrone.Core.IndexerSearch
                                 IMakeDownloadDecision makeDownloadDecision,
                                 Logger logger,
                                 ISeriesService seriesService = null,
-                                ISeriesBookLinkService seriesBookLinkService = null)
+                                ISeriesBookLinkService seriesBookLinkService = null,
+                                IConfigService configService = null)
         {
             _indexerFactory = indexerFactory;
             _bookService = bookService;
@@ -53,6 +56,7 @@ namespace NzbDrone.Core.IndexerSearch
             _seriesBookLinkService = seriesBookLinkService;
             _makeDownloadDecision = makeDownloadDecision;
             _logger = logger;
+            _configService = configService;
         }
 
         public async Task<List<DownloadDecision>> BookSearch(int bookId, bool missingOnly, bool userInvokedSearch, bool interactiveSearch, bool allowUnmonitored = false)
@@ -405,8 +409,6 @@ namespace NzbDrone.Core.IndexerSearch
                 spec.Author?.AudiobookQualityProfileId.HasValue == true ? $"SET ('{spec.Author.AudiobookQualityProfile?.Value?.Name ?? "Unknown"}')" : "NULL");
             _logger.Debug("  - Author.EbookQualityProfile: {0}",
                 spec.Author?.EbookQualityProfileId.HasValue == true ? $"SET ('{spec.Author.EbookQualityProfile?.Value?.Name ?? "Unknown"}')" : "NULL");
-            _logger.Debug("  - UserInvokedSearch: {0}", spec.UserInvokedSearch);
-            _logger.Debug("  - InteractiveSearch: {0}", spec.InteractiveSearch);
 
             return spec;
         }
@@ -523,12 +525,10 @@ namespace NzbDrone.Core.IndexerSearch
                 }
             }
 
-            if (indexers.Any())
+            if (indexers.Any() && (criteriaBase.InteractiveSearch || _configService?.GrabBudgetEnabled != true || !_configService.GrabBudgetDryRun))
             {
                 var lastSearchTime = DateTime.UtcNow;
-                _logger.Debug("Setting last search time to: {0}", lastSearchTime);
-
-                criteriaBase.Books.ForEach(a => a.LastSearchTime = lastSearchTime);
+                criteriaBase.Books.ForEach(book => book.LastSearchTime = lastSearchTime);
                 _bookService.UpdateLastSearchTime(criteriaBase.Books);
             }
 

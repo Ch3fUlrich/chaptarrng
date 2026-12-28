@@ -220,6 +220,17 @@ namespace Chaptarr.Core.Test.IndexerSearch
         }
 
         [Test]
+        public void dry_run_searches_without_consuming_retry_attempts()
+        {
+            _config.SetupGet(c => c.GrabBudgetDryRun).Returns(true);
+
+            var result = _subject.Run(null);
+
+            Assert.That(result.Searched, Is.EqualTo(4));
+            _attempts.Verify(a => a.RecordAttempt(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<bool>()), Times.Never);
+        }
+
+        [Test]
         public void dry_run_counts_would_grabs_across_book_searches()
         {
             _config.SetupGet(c => c.GrabBudgetDryRun).Returns(true);
@@ -315,7 +326,7 @@ namespace Chaptarr.Core.Test.IndexerSearch
 
         [TestCase(false)]
         [TestCase(true)]
-        public void search_errors_still_count_as_attempts_and_abort_after_three_in_a_row(bool dryRun)
+        public void search_errors_abort_after_three_and_only_live_search_counts_attempts(bool dryRun)
         {
             _config.SetupGet(c => c.GrabBudgetDryRun).Returns(dryRun);
             _search.Setup(s => s.BookSearch(It.IsAny<Book>(), It.IsAny<List<Book>>(), false, false, false, false))
@@ -323,7 +334,7 @@ namespace Chaptarr.Core.Test.IndexerSearch
 
             var result = _subject.Run(null);
 
-            _attempts.Verify(a => a.RecordAttempt(It.IsAny<int>(), It.IsAny<DateTime>(), false), Times.Exactly(3));
+            _attempts.Verify(a => a.RecordAttempt(It.IsAny<int>(), It.IsAny<DateTime>(), false), Times.Exactly(dryRun ? 0 : 3));
             _budget.Verify(b => b.RecordBatch(0, 0, 0, GrabBudgetStopReason.None, It.IsAny<DateTime?>(), result.Message),
                 Times.Exactly(dryRun ? 1 : 0));
         }

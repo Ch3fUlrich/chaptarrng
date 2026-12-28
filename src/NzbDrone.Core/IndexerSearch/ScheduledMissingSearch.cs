@@ -83,7 +83,8 @@ namespace NzbDrone.Core.IndexerSearch
             }
 
             result.Ran = true;
-            var batchDetails = _configService.GrabBudgetDryRun ? new GrabBudgetDetails() : null;
+            var dryRun = _configService.GrabBudgetDryRun;
+            var batchDetails = dryRun ? new GrabBudgetDetails() : null;
 
             var targets = _bookService.GetMissingBookSearchTargets(mediaType, null);
             var missingIds = targets.Select(target => target.BookId).ToHashSet();
@@ -194,8 +195,10 @@ namespace NzbDrone.Core.IndexerSearch
                     errors++;
                 }
 
-                // A failed download can become missing again, so a grab still consumes an attempt.
-                _attempts.RecordAttempt(item.BookId, DateTime.UtcNow, restart);
+                if (!dryRun && !_configService.GrabBudgetDryRun)
+                {
+                    _attempts.RecordAttempt(item.BookId, DateTime.UtcNow, restart);
+                }
 
                 if (processed?.Budget is { Allowed: false } budget && budget.StopReason != GrabBudgetStopReason.IndexerCooldown)
                 {
