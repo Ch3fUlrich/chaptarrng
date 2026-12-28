@@ -61,7 +61,6 @@ namespace NzbDrone.Core.Indexers.DirectDownload
 
             var hasAlternateTitle = !string.IsNullOrWhiteSpace(searchCriteria?.SearchTitleOverride);
             var request = BuildProbeRequest(
-                searchCriteria?.Author?.Name,
                 searchCriteria?.SearchTitleOverride ?? searchCriteria?.BookTitle,
                 hasAlternateTitle ? null : searchCriteria?.BookIsbn);
             return await ProbeAsync(request);
@@ -87,7 +86,6 @@ namespace NzbDrone.Core.Indexers.DirectDownload
                     .FirstOrDefault();
 
                 var request = BuildProbeRequest(
-                    searchCriteria.Author?.Name,
                     NzbDrone.Core.IndexerSearch.ReleaseSearchService.GetSearchBookTitle(book, selectedEdition),
                     NzbDrone.Core.IndexerSearch.ReleaseSearchService.GetSearchBookIsbn(book, selectedEdition));
 
@@ -203,7 +201,7 @@ namespace NzbDrone.Core.Indexers.DirectDownload
             }
         }
 
-        private DirectDownloadProbeRequest BuildProbeRequest(string author, string title, string isbn)
+        private DirectDownloadProbeRequest BuildProbeRequest(string title, string isbn)
         {
             if (Definition?.Settings is not DirectDownloadSettings settings)
             {
@@ -222,7 +220,6 @@ namespace NzbDrone.Core.Indexers.DirectDownload
                 SearchUrlTemplates = DirectDownloadSettings.NormalizeSearchUrlTemplates(settings.SearchUrlTemplates),
                 FlareSolverrUrl = settings.FlareSolverrUrl,
                 ApiKey = settings.ApiKey,
-                Author = author,
                 Title = title,
                 Isbn = isbn,
                 RequestTimeout = ProbeTimeout,

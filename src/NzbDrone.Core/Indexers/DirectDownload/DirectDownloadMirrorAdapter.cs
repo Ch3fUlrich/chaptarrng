@@ -74,6 +74,7 @@ namespace NzbDrone.Core.Indexers.DirectDownload
                     }
 
                     var title = GetText(infoLink.Groups["content"].Value);
+                    var sourceAuthor = GetText(cells[1].Groups["cell"].Value);
                     var extension = GetText(cells[7].Groups["cell"].Value).ToLowerInvariant();
                     if (!DirectDownloadReleaseFactory.AllowedExtensions.Contains(extension))
                     {
@@ -92,7 +93,7 @@ namespace NzbDrone.Core.Indexers.DirectDownload
                     }
 
                     releases.Add(DirectDownloadReleaseFactory.Create(
-                        request.Author,
+                        sourceAuthor,
                         title,
                         extension,
                         ParseSizeBytes(GetText(cells[6].Groups["cell"].Value)),

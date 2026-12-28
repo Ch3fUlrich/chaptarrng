@@ -70,7 +70,7 @@ namespace NzbDrone.Core.Indexers.DirectDownload
         };
 
         public static ReleaseInfo Create(
-            string author,
+            string sourceAuthor,
             string bookTitle,
             string extension,
             long size,
@@ -81,16 +81,16 @@ namespace NzbDrone.Core.Indexers.DirectDownload
             DirectDownloadSourceFamily family)
         {
             var normalizedIsbn = DirectDownloadSearchTerms.NormalizeIsbn(isbn);
-            var normalizedTitle = string.IsNullOrWhiteSpace(author)
+            var normalizedTitle = string.IsNullOrWhiteSpace(sourceAuthor)
                 ? $"{bookTitle} [{extension}]"
-                : $"{author} - {bookTitle} [{extension}]";
+                : $"{sourceAuthor} - {bookTitle} [{extension}]";
             var stableKey = $"{family}|{downloadUrl}|{infoUrl}|{normalizedTitle}|{normalizedIsbn}";
 
             return new ReleaseInfo
             {
                 Guid = $"Direct-{family}-{stableKey.SHA256Hash().Substring(0, 24)}",
                 Title = normalizedTitle,
-                Author = author,
+                Author = sourceAuthor,
                 Book = bookTitle,
                 Isbn = normalizedIsbn,
                 Size = size,

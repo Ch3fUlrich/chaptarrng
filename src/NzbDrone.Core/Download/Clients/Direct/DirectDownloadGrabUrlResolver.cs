@@ -31,6 +31,9 @@ namespace NzbDrone.Core.Download.Clients.Direct
         private static readonly Regex DetailPageAaDownloadLinkRegex = new(
             @"href=""(?<href>(?:/slow_download/|/fast_download/)[^""]+)""",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex MirrorGetDownloadLinkRegex = new(
+            @"<a\b[^>]*\bhref\s*=\s*(?:""(?<href>[^""]+)""|'(?<href>[^']+)')[^>]*>(?:\s|<[^>]+>)*GET(?:\s|<[^>]+>)*</a>",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.Singleline | RegexOptions.NonBacktracking);
         private static readonly string[] DdosChallengeMarkers = new[]
         {
             "DDoS-Guard", "DDoS Protection", "challenge-platform",
@@ -510,32 +513,20 @@ namespace NzbDrone.Core.Download.Clients.Direct
                     return null;
                 }
 
-                // Look for a GET link pattern (common in mirror pages)
-                var getLinkMatch = System.Text.RegularExpressions.Regex.Match(
-                    content,
-                    @"href=""(?<href>[^""]+)""[^>]*>(?:\s*)GET(?:\s*)</a>",
-                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                // Mirror pages can wrap the GET label in heading or other inline tags.
+                var getLinkMatch = MirrorGetDownloadLinkRegex.Match(content);
 
                 if (!getLinkMatch.Success)
                 {
                     return null;
                 }
 
-                var href = getLinkMatch.Groups["href"].Value;
-                var resolved = new Uri(mirrorUri, href).AbsoluteUri;
-
-                if (!Uri.TryCreate(resolved, UriKind.Absolute, out var resolvedUri))
-                {
-                    return null;
-                }
-
-                if (!string.Equals(resolvedUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) &&
-                    !string.Equals(resolvedUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-                {
-                    return null;
-                }
-
-                return resolvedUri.AbsoluteUri;
+                var href = HttpUtility.HtmlDecode(getLinkMatch.Groups["href"].Value).Trim();
+                var resolvedUri = new Uri(mirrorUri, href);
+                return DirectDownloadUrlSafety.ValidateAbsoluteHttpOrHttpsUri(
+                    resolvedUri,
+                    resolvedUri.AbsoluteUri,
+                    ResolveTimeout).AbsoluteUri;
             }
             catch
             {

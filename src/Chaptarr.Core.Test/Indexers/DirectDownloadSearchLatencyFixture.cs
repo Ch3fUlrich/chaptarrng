@@ -9,6 +9,7 @@ using NzbDrone.Core.Books;
 using NzbDrone.Core.Download.Clients.Direct;
 using NzbDrone.Core.IndexerSearch.Definitions;
 using NzbDrone.Core.Indexers.DirectDownload;
+using NzbDrone.Core.Parser;
 
 namespace Chaptarr.Core.Test.Indexers
 {
@@ -351,6 +352,74 @@ namespace Chaptarr.Core.Test.Indexers
         }
 
         [Test]
+        public async Task grab_time_resolver_should_resolve_mirror_get_link_wrapped_in_heading_markup()
+        {
+            var transport = new DirectDownloadTestHttp();
+            transport.AddRoute(
+                url => url == "https://203.0.113.25/mirror1",
+                request => Task.FromResult(DirectDownloadSourceProbeFixtureSupport.BuildResponse(
+                    request,
+                    System.Net.HttpStatusCode.OK,
+                    "<a href=\"/get/book.epub?key=one&amp;path=two\"><h2>GET</h2></a>",
+                    "text/html; charset=utf-8")));
+
+            var resolver = new DirectDownloadGrabUrlResolver(transport.CreateClient());
+
+            var resolved = await resolver.TryResolveAsync(
+                "https://203.0.113.25/mirror1",
+                null,
+                "MirrorIndex");
+
+            Assert.That(resolved, Is.EqualTo("https://203.0.113.25/get/book.epub?key=one&path=two"));
+        }
+
+        [Test]
+        public async Task mirror_search_should_use_source_author_and_reject_wrong_author_identity()
+        {
+            var transport = new DirectDownloadTestHttp();
+            transport.AddRoute(
+                url => url.StartsWith("https://203.0.113.25/index.php", StringComparison.Ordinal),
+                request => Task.FromResult(DirectDownloadSourceProbeFixtureSupport.BuildResponse(
+                    request,
+                    System.Net.HttpStatusCode.OK,
+                    "<table><tr><td><a href=\"/edition.php?id=123\">Mountain to Mountain: A Journey of Adventure and Activism for the Women of Afghanistan</a></td>" +
+                    "<td>Sahar Delijani</td><td>Publisher</td><td>2020</td><td>300</td><td>English</td><td>1 MB</td><td>EPUB</td>" +
+                    "<td><a href=\"/mirror1\">Mirror</a></td></tr></table>",
+                    "text/html; charset=utf-8")));
+
+            var probeService = new DirectDownloadSourceProbeService(transport.CreateClient(), LogManager.GetCurrentClassLogger());
+            var provider = BuildIndexer(probeService, "https://203.0.113.25", null);
+            var releases = await provider.Fetch(new BookSearchCriteria
+            {
+                Author = new Author { Name = "Kristin Hannah" },
+                Books = new List<Book> { new() { MediaType = BookMediaType.Ebook } },
+                BookTitle = "The Women"
+            });
+
+            Assert.That(releases, Is.Not.Empty);
+            var release = releases[0];
+            Assert.That(release.Author, Is.EqualTo("Sahar Delijani"));
+            Assert.That(release.Title, Does.StartWith("Sahar Delijani - "));
+            Assert.That(release.Title, Does.Not.Contain("Kristin Hannah"));
+
+            var targetAuthor = new Author { Name = "Kristin Hannah" };
+            var targetBook = new Book
+            {
+                Title = "The Women",
+                Author = targetAuthor,
+                Editions = new List<Edition> { new() { Title = "The Women", Monitored = true } }
+            };
+            var match = ReleaseTitleMatchScorer.FindBestMatch(
+                release.Title,
+                targetAuthor.Name,
+                new[] { targetBook },
+                release.Author,
+                new[] { targetBook });
+
+            Assert.That(match?.IsMatch == true, Is.False);
+        }
+
+        [Test]
         public async Task grab_time_resolver_should_return_original_url_for_unknown_source()
         {
             var transport = new DirectDownloadTestHttp();
@@ -408,10 +477,9 @@ namespace Chaptarr.Core.Test.Indexers
                 request =>
                 {
                     var rows = string.Join("", Enumerable.Range(1, count).Select(i =>
-                        $"<tr><td><a href=\"ignored\">x</a>" +
-                        $"<a href=\"book/index.php?md5={i}\">Book {i}</a></td>" +
+                        $"<tr><td><a href=\"book/index.php?md5={i}\">Book {i}</a></td>" +
                         $"<td>Author</td><td>Publisher</td><td>2020</td>" +
-                        $"<td>English</td><td>300</td><td>1 MB</td><td>EPUB</td>" +
+                        $"<td>300</td><td>English</td><td>1 MB</td><td>EPUB</td>" +
                         $"<td><a href=\"/mirror{i}\">Mirror {i}</a></td></tr>"));
 
                     return Task.FromResult(DirectDownloadSourceProbeFixtureSupport.BuildResponse(

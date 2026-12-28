@@ -66,7 +66,7 @@ namespace NzbDrone.Core.Indexers.DirectDownload
                     var infoUri = new Uri(baseUri, $"md5/{md5}");
 
                     releases.Add(DirectDownloadReleaseFactory.Create(
-                        request.Author,
+                        null,
                         title,
                         extension,
                         ParseSizeBytes(meta),
