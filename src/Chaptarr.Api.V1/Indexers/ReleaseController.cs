@@ -187,14 +187,14 @@ namespace Chaptarr.Api.V1.Indexers
                 }
                 else
                 {
-                    var interactiveBudget = _grabBudgetService?.CheckInteractive(_queueService?.GetQueue()?.Count ?? 0);
-                    if (interactiveBudget != null && !interactiveBudget.Allowed)
+                    var (interactiveBudget, slot) = _grabBudgetService?.ReserveGrab(0, _queueService?.GetQueue()?.Count ?? 0, interactive: true) ?? (null, null);
+                    using var reservation = slot;
+                    if (interactiveBudget is { Allowed: false })
                     {
                         throw new NzbDroneClientException(HttpStatusCode.TooManyRequests, interactiveBudget.Reason);
                     }
-
                     await _downloadService.DownloadReport(remoteBook, release.DownloadClientId);
-                    _grabBudgetService?.RecordInteractiveGrab();
+                    reservation?.Complete();
                 }
             }
             catch (ExistingTorrentFoundException ex)

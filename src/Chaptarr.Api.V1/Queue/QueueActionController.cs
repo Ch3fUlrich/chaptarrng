@@ -33,14 +33,15 @@ namespace Chaptarr.Api.V1.Queue
         // Manual grab of a pending release: same interactive budget rule as the release grab endpoint.
         private async Task GrabPending(NzbDrone.Core.Parser.Model.RemoteBook remoteBook)
         {
-            var budget = _grabBudgetService?.CheckInteractive(_queueService?.GetQueue()?.Count ?? 0);
+            var (budget, slot) = _grabBudgetService?.ReserveGrab(0, _queueService?.GetQueue()?.Count ?? 0, interactive: true) ?? (null, null);
+            using var reservation = slot;
             if (budget != null && !budget.Allowed)
             {
                 throw new NzbDroneClientException(HttpStatusCode.TooManyRequests, budget.Reason);
             }
 
             await _downloadService.DownloadReport(remoteBook, null);
-            _grabBudgetService?.RecordInteractiveGrab();
+            reservation?.Complete();
         }
 
         [HttpPost("grab/{id:int}")]

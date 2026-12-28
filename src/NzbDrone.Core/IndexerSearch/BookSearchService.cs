@@ -57,13 +57,17 @@ namespace NzbDrone.Core.IndexerSearch
             };
         }
 
-        private async Task<int> SearchForBooks(IEnumerable<Book> books, bool userInvokedSearch, HashSet<int> searchedBookIds = null, List<Book> authorCatalog = null)
+        private async Task<int> SearchForBooks(IEnumerable<Book> books, bool userInvokedSearch, GrabCommandRun run, HashSet<int> searchedBookIds, List<Book> authorCatalog)
         {
             var downloadedCount = 0;
-            searchedBookIds ??= new HashSet<int>();
 
             foreach (var book in books.Where(b => b?.Id > 0).OrderBy(a => a.LastSearchTime ?? DateTime.MinValue))
             {
+                if (run.Stopped)
+                {
+                    break;
+                }
+
                 if (!searchedBookIds.Add(book.Id))
                 {
                     _logger.Debug("Skipping duplicate search request for book: [{0}]", book);
@@ -82,9 +86,7 @@ namespace NzbDrone.Core.IndexerSearch
                     continue;
                 }
 
-                var processed = await _processDownloadDecisions.ProcessDecisions(decisions);
-
-                downloadedCount += processed.Grabbed.Count;
+                downloadedCount += await run.Process(decisions);
             }
 
             return downloadedCount;
@@ -163,15 +165,19 @@ namespace NzbDrone.Core.IndexerSearch
 
             var allowUnmonitored = message.Trigger == CommandTrigger.Manual && bookIds.Count == 1;
 
-            foreach (var bookId in bookIds)
+            var run = BeginGrabRun();
+            foreach (var bookId in bookIds.TakeWhile(_ => !run.Stopped))
             {
                 var userInvokedSearch = message.Trigger == CommandTrigger.Manual;
                 var decisions = _releaseSearchService.BookSearch(bookId, false, userInvokedSearch, false, allowUnmonitored).GetAwaiter().GetResult();
-                var processed = _processDownloadDecisions.ProcessDecisions(decisions).GetAwaiter().GetResult();
+                var grabbed = run.Process(decisions).GetAwaiter().GetResult();
 
-                _logger.ProgressInfo("Book search completed. {0} reports downloaded.", processed.Grabbed.Count);
+                _logger.ProgressInfo("Book search completed. {0} reports downloaded.", grabbed);
             }
         }
+
+        private GrabCommandRun BeginGrabRun() =>
+            new(_processDownloadDecisions, _queueService?.GetQueue()?.Count ?? 0);
 
         public void Execute(MissingBookSearchCommand message)
         {
@@ -190,10 +196,11 @@ namespace NzbDrone.Core.IndexerSearch
             var totalDownloaded = 0;
             var userInvokedSearch = message.Trigger == CommandTrigger.Manual;
             var searchedBookIds = new HashSet<int>();
+            var run = BeginGrabRun();
 
             _logger.ProgressInfo("Performing missing search...");
 
-            foreach (var authorTargets in targets.GroupBy(target => target.AuthorId).OrderBy(group => group.Key))
+            foreach (var authorTargets in targets.GroupBy(target => target.AuthorId).OrderBy(group => group.Key).TakeWhile(_ => !run.Stopped))
             {
                 var targetBookIds = GetCurrentSearchTargetIds(
                     authorTargets, _bookService.GetMissingBookSearchTargets(requestedMediaType, authorTargets.Key), GetQueuedBookIds(_queueService.GetQueue()));
@@ -211,7 +218,7 @@ namespace NzbDrone.Core.IndexerSearch
                 var missing = authorBooks.Where(book => book != null && targetBookIds.Contains(book.Id)).ToList();
                 missing = missing.Where(book => HasSearchProfile(book, _logger)).ToList();
                 totalBooks += missing.Count;
-                totalDownloaded += SearchForBooks(missing, userInvokedSearch, searchedBookIds, authorBooks).GetAwaiter().GetResult();
+                totalDownloaded += SearchForBooks(missing, userInvokedSearch, run, searchedBookIds, authorBooks).GetAwaiter().GetResult();
             }
 
             _logger.ProgressInfo("Completed search for {0} books. {1} reports downloaded.", totalBooks, totalDownloaded);
@@ -227,10 +234,11 @@ namespace NzbDrone.Core.IndexerSearch
             var totalDownloaded = 0;
             var userInvokedSearch = message.Trigger == CommandTrigger.Manual;
             var searchedBookIds = new HashSet<int>();
+            var run = BeginGrabRun();
 
             _logger.ProgressInfo("Performing cutoff unmet search...");
 
-            foreach (var authorTargets in targets.GroupBy(target => target.AuthorId).OrderBy(group => group.Key))
+            foreach (var authorTargets in targets.GroupBy(target => target.AuthorId).OrderBy(group => group.Key).TakeWhile(_ => !run.Stopped))
             {
                 var targetBookIds = GetCurrentSearchTargetIds(
                     authorTargets, _bookCutoffService.GetCutoffUnmetSearchTargets(qualitiesBelowCutoff, requestedMediaType, authorTargets.Key), GetQueuedBookIds(_queueService.GetQueue()));
@@ -249,7 +257,7 @@ namespace NzbDrone.Core.IndexerSearch
                 var cutoffUnmet = authorBooks.Where(book => book != null && targetBookIds.Contains(book.Id)).ToList();
                 cutoffUnmet = cutoffUnmet.Where(book => HasSearchProfile(book, _logger)).ToList();
                 totalBooks += cutoffUnmet.Count;
-                totalDownloaded += SearchForBooks(cutoffUnmet, userInvokedSearch, searchedBookIds, authorBooks).GetAwaiter().GetResult();
+                totalDownloaded += SearchForBooks(cutoffUnmet, userInvokedSearch, run, searchedBookIds, authorBooks).GetAwaiter().GetResult();
             }
 
             _logger.ProgressInfo("Completed cutoff unmet search for {0} books. {1} reports downloaded.", totalBooks, totalDownloaded);

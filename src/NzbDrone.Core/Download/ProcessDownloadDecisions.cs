@@ -19,6 +19,7 @@ namespace NzbDrone.Core.Download
     public interface IProcessDownloadDecisions
     {
         Task<ProcessedDecisions> ProcessDecisions(List<DownloadDecision> decisions);
+        Task<ProcessedDecisions> ProcessCommandDecisions(List<DownloadDecision> decisions, ScheduledGrabBudget run);
         Task<ProcessedDecisionResult> ProcessDecision(DownloadDecision decision, int? downloadClientId);
     }
 
@@ -29,7 +30,7 @@ namespace NzbDrone.Core.Download
         Task<ProcessedDecisions> ProcessScheduledDecisions(List<DownloadDecision> decisions, ScheduledGrabBudget run);
     }
 
-    public class ProcessDownloadDecisions : IProcessDownloadDecisions, IProcessScheduledDownloadDecisions
+    public partial class ProcessDownloadDecisions : IProcessDownloadDecisions, IProcessScheduledDownloadDecisions
     {
         private readonly IDownloadService _downloadService;
         private readonly IPrioritizeDownloadDecision _prioritizeDownloadDecision;
@@ -41,6 +42,7 @@ namespace NzbDrone.Core.Download
         private readonly IQueueService _queueService;
         private readonly IIndexerStatusService _indexerStatusService;
         private readonly IAudiobookShelfRouter _shelfRouter;
+        private readonly AutomaticGrabClaims _bookClaims = new();
 
         // Result of the most recently completed call; diagnostic only. Decisions inside a call use a local copy.
         public GrabBudgetResult GrabBudgetResult { get; private set; } = GrabBudgetResult.Allow();
@@ -73,13 +75,18 @@ namespace NzbDrone.Core.Download
             return ProcessDecisions(decisions, null);
         }
 
-        public Task<ProcessedDecisions> ProcessScheduledDecisions(List<DownloadDecision> decisions, ScheduledGrabBudget run)
+        public Task<ProcessedDecisions> ProcessCommandDecisions(List<DownloadDecision> decisions, ScheduledGrabBudget run)
         {
-            ArgumentNullException.ThrowIfNull(run);
             return ProcessDecisions(decisions, run);
         }
 
-        private async Task<ProcessedDecisions> ProcessDecisions(List<DownloadDecision> decisions, ScheduledGrabBudget run)
+        public Task<ProcessedDecisions> ProcessScheduledDecisions(List<DownloadDecision> decisions, ScheduledGrabBudget run)
+        {
+            ArgumentNullException.ThrowIfNull(run);
+            return ProcessDecisions(decisions, run, scheduled: true);
+        }
+
+        private async Task<ProcessedDecisions> ProcessDecisions(List<DownloadDecision> decisions, ScheduledGrabBudget run, bool scheduled = false)
         {
             // Run-local: this class is a singleton and RSS sync and search commands call it concurrently.
             var budgetResult = GrabBudgetResult.Allow();
@@ -118,7 +125,7 @@ namespace NzbDrone.Core.Download
 
             for (var index = 0; index < prioritizedDecisions.Count; index++)
             {
-                if (run != null && (!budgetEnabled || !IsGrabBudgetEnabled()))
+                if (scheduled && (!budgetEnabled || !IsGrabBudgetEnabled()))
                 {
                     budgetResult = GrabBudgetResult.Block(GrabBudgetStopReason.None, "The grab budget was disabled during scheduled missing search.");
                     break;
@@ -152,11 +159,25 @@ namespace NzbDrone.Core.Download
                     continue;
                 }
 
+                if (ShouldHoldShelf(shelfRouting, report.RemoteBook))
+                {
+                    skippedCount++;
+                    batchDetails?.Add($"[skipped: undecided shelf] {report.RemoteBook.Release.Title}");
+                    continue;
+                }
+
+                using var bookClaim = isDryRun ? null : ClaimBooks(report, legacyBookIds);
+                if (!isDryRun && bookClaim == null)
+                {
+                    continue;
+                }
+
+                var simulatedGrabs = isDryRun ? wouldGrabCount + (run?.WouldGrab ?? 0) : 0;
+                var (budget, reservation) = PrepareGrab(budgetEnabled, isDryRun,
+                    (run?.Grabbed ?? 0) + grabbed.Count + simulatedGrabs, queueSnapshot + grabbed.Count + simulatedGrabs, simulatedGrabs);
+                using var budgetReservation = reservation;
                 if (budgetEnabled)
                 {
-                    var simulatedGrabs = isDryRun ? wouldGrabCount + (run?.WouldGrab ?? 0) : 0;
-                    var effectiveGrabbedCount = (run?.Grabbed ?? 0) + grabbed.Count + simulatedGrabs;
-                    var budget = _grabBudgetService.CheckBudget(effectiveGrabbedCount, queueSnapshot + grabbed.Count + simulatedGrabs, additionalDailyGrabs: simulatedGrabs);
 
                     if (!budget.Allowed)
                     {
@@ -229,11 +250,8 @@ namespace NzbDrone.Core.Download
                             grabbed.Add(report);
                             consecutiveFailures = 0;
 
-                            if (budgetEnabled)
-                            {
-                                _grabBudgetService.RecordGrab();
-                            }
-
+                            budgetReservation?.Complete();
+                            bookClaim.Complete();
                             break;
                         }
 
@@ -307,7 +325,7 @@ namespace NzbDrone.Core.Download
             }
 
             // ScheduledMissingSearch records the summary for the whole run.
-            if (run == null && budgetEnabled && decisions != null && decisions.Any())
+            if (!scheduled && budgetEnabled && decisions != null && decisions.Any())
             {
                 _grabBudgetService.RecordBatch(isDryRun ? wouldGrabCount : grabbed.Count, skippedCount, failedCount, budgetResult.StopReason, runStartedAt,
                     batchDetails?.Format());
@@ -319,85 +337,8 @@ namespace NzbDrone.Core.Download
             {
                 WouldGrabCount = wouldGrabCount,
                 Budget = budgetResult,
-                BatchDetails = run != null ? batchDetails : null
+                BatchDetails = scheduled ? batchDetails : null
             };
-        }
-
-        public async Task<ProcessedDecisionResult> ProcessDecision(DownloadDecision decision, int? downloadClientId)
-        {
-            GrabBudgetResult = GrabBudgetResult.Allow();
-
-            if (decision == null)
-            {
-                return ProcessedDecisionResult.Skipped;
-            }
-
-            if (!IsQualifiedReport(decision))
-            {
-                return ProcessedDecisionResult.Rejected;
-            }
-
-            // Indexer pushes are unattended and share the budget with search and RSS runs.
-            var budgetEnabled = IsGrabBudgetEnabled();
-            var isDryRun = budgetEnabled && _configService.GrabBudgetDryRun;
-            var shelfRouting = new AudiobookShelfRoutingBatch(_shelfRouter, _logger);
-            if (decision.TemporarilyRejected)
-            {
-                if (isDryRun)
-                {
-                    return ProcessedDecisionResult.Skipped;
-                }
-
-                _pendingReleaseService.Add(decision, PendingReleaseReason.Delay);
-
-                return ProcessedDecisionResult.Pending;
-            }
-
-            if (budgetEnabled)
-            {
-                var startedAt = DateTime.UtcNow;
-                var budget = _grabBudgetService.CheckBudget(0, GetActiveQueueCount());
-                if (budget.Allowed && GetCooldownIndexerIds().Contains(decision.RemoteBook.Release?.IndexerId ?? 0))
-                {
-                    budget = GrabBudgetResult.Block(GrabBudgetStopReason.IndexerCooldown, "The indexer is on cooldown.");
-                }
-
-                if (!budget.Allowed)
-                {
-                    GrabBudgetResult = budget;
-                    _logger.Info("Grab budget exhausted ({0}): {1} Skipping pushed release.", budget.StopReason, budget.Reason);
-                }
-
-                if (isDryRun)
-                {
-                    var detail = budget.Allowed ? "[would grab]" : $"[skipped: {budget.StopReason}]";
-                    var detailSuffix = budget.Allowed ? shelfRouting.GrabSuffixes(decision.RemoteBook, includeDetail: true).Detail : null;
-                    _grabBudgetService.RecordBatch(budget.Allowed ? 1 : 0, budget.Allowed ? 0 : 1, 0,
-                        budget.StopReason, startedAt, $"{detail} {decision.RemoteBook.Release?.Title}{detailSuffix}");
-                }
-
-                if (!budget.Allowed || isDryRun)
-                {
-                    return ProcessedDecisionResult.Skipped;
-                }
-            }
-
-            var result = await ProcessDecisionInternal(decision, shelfRouting, downloadClientId);
-
-            if (result == ProcessedDecisionResult.Pending)
-            {
-                _pendingReleaseService.Add(decision, PendingReleaseReason.Delay);
-            }
-            else if (result == ProcessedDecisionResult.Failed)
-            {
-                _pendingReleaseService.Add(decision, PendingReleaseReason.DownloadClientUnavailable);
-            }
-            else if (result == ProcessedDecisionResult.Grabbed && IsGrabBudgetEnabled())
-            {
-                _grabBudgetService.RecordGrab();
-            }
-
-            return result;
         }
 
         internal List<DownloadDecision> GetQualifiedReports(IEnumerable<DownloadDecision> decisions)

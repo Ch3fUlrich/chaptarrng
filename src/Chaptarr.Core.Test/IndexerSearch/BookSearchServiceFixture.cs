@@ -384,6 +384,9 @@ namespace Chaptarr.Core.Test.IndexerSearch
                 return Task.FromResult(new ProcessedDecisions(new List<DownloadDecision>(), new List<DownloadDecision>(), new List<DownloadDecision>()));
             }
 
+            public Task<ProcessedDecisions> ProcessCommandDecisions(List<DownloadDecision> decisions, ScheduledGrabBudget run)
+                => ProcessDecisions(decisions);
+
             public Task<ProcessedDecisionResult> ProcessDecision(DownloadDecision decision, int? downloadClientId)
             {
                 return Task.FromResult(ProcessedDecisionResult.Skipped);

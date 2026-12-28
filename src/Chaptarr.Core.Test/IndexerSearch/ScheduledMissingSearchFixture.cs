@@ -21,7 +21,7 @@ using QueueItem = NzbDrone.Core.Queue.Queue;
 namespace Chaptarr.Core.Test.IndexerSearch
 {
     [TestFixture]
-    public class ScheduledMissingSearchFixture
+    public partial class ScheduledMissingSearchFixture
     {
         private Mock<ISearchForReleases> _search;
         private Mock<IBookService> _books;
@@ -78,6 +78,7 @@ namespace Chaptarr.Core.Test.IndexerSearch
             _config.SetupGet(c => c.MissingSearchCooldownHours).Returns(24);
             _config.SetupGet(c => c.MissingSearchMaxAttempts).Returns(5);
             _budget.Setup(b => b.CheckBudget(It.IsAny<int>(), It.IsAny<int>(), null, It.IsAny<int>())).Returns(GrabBudgetResult.Allow());
+            _budget.Setup(b => b.ReserveGrab(It.IsAny<int>(), It.IsAny<int>(), false)).Returns((GrabBudgetResult.Allow(), null));
 
             _subject = new ScheduledMissingSearch(_search.Object, _books.Object, _queue.Object, _process.Object,
                 _budget.Object, _config.Object, _attempts.Object, LogManager.GetLogger("ScheduledMissingSearchFixture"));
@@ -140,9 +141,20 @@ namespace Chaptarr.Core.Test.IndexerSearch
                 });
 
             var additionalDailyGrabs = dryRun ? 1 : 0;
-            _budget.SetupSequence(b => b.CheckBudget(1, 1, null, additionalDailyGrabs))
-                .Returns(GrabBudgetResult.Allow())
-                .Returns(GrabBudgetResult.Block(GrabBudgetStopReason.MaxPerRunReached, "limit"));
+            if (dryRun)
+            {
+                _budget.SetupSequence(b => b.CheckBudget(1, 1, null, additionalDailyGrabs))
+                    .Returns(GrabBudgetResult.Allow())
+                    .Returns(GrabBudgetResult.Block(GrabBudgetStopReason.MaxPerRunReached, "limit"));
+            }
+            else
+            {
+                _budget.Setup(b => b.ReserveGrab(0, 0, false)).Returns((GrabBudgetResult.Allow(), null));
+                _budget.Setup(b => b.ReserveGrab(1, 1, false))
+                    .Returns((GrabBudgetResult.Block(GrabBudgetStopReason.MaxPerRunReached, "limit"), null));
+                _budget.SetupSequence(b => b.CheckBudget(1, 1, null, 0))
+                    .Returns(GrabBudgetResult.Allow());
+            }
 
             var logger = LogManager.GetCurrentClassLogger();
             var process = new ProcessDownloadDecisions(downloads.Object, prior.Object, null,
@@ -345,7 +357,7 @@ namespace Chaptarr.Core.Test.IndexerSearch
             var scheduled = new Mock<IScheduledMissingSearch>();
             scheduled.Setup(s => s.Run(It.IsAny<BookMediaType?>())).Returns(new ScheduledMissingSearchResult());
             var interactiveProcess = new Mock<IProcessDownloadDecisions>();
-            interactiveProcess.Setup(p => p.ProcessDecisions(It.IsAny<List<DownloadDecision>>()))
+            interactiveProcess.Setup(p => p.ProcessCommandDecisions(It.IsAny<List<DownloadDecision>>(), It.IsAny<ScheduledGrabBudget>()))
                 .ReturnsAsync(new ProcessedDecisions(new(), new(), new()));
             var service = new BookSearchService(_search.Object, _books.Object, null, _queue.Object, interactiveProcess.Object,
                 LogManager.GetLogger("x"), scheduled.Object);
@@ -356,7 +368,7 @@ namespace Chaptarr.Core.Test.IndexerSearch
             service.Execute(new MissingBookSearchCommand(10) { Trigger = CommandTrigger.Scheduled });
             service.Execute(new MissingBookSearchCommand { Trigger = CommandTrigger.Manual });
             scheduled.Verify(s => s.Run(It.IsAny<BookMediaType?>()), Times.Once);
-            interactiveProcess.Verify(p => p.ProcessDecisions(It.IsAny<List<DownloadDecision>>()), Times.Exactly(6));
+            interactiveProcess.Verify(p => p.ProcessCommandDecisions(It.IsAny<List<DownloadDecision>>(), It.IsAny<ScheduledGrabBudget>()), Times.Exactly(6));
         }
     }
 }

@@ -199,6 +199,7 @@ namespace Chaptarr.Core.Test.Download
             var router = new AudiobookShelfRouter(config.Object, roots.Object, tags.Object, logger);
             var budget = new Mock<IGrabBudgetService>();
             budget.Setup(x => x.CheckBudget(It.IsAny<int>(), It.IsAny<int>(), null, It.IsAny<int>())).Returns(GrabBudgetResult.Allow());
+            budget.Setup(x => x.ReserveGrab(It.IsAny<int>(), It.IsAny<int>(), false)).Returns((GrabBudgetResult.Allow(), null));
             var downloads = new RecordingDownloadService();
             var subject = new ProcessDownloadDecisions(downloads, new IdentityPrioritizer(), new NoopPendingReleaseService(),
                 config.Object, null, logger, budget.Object, shelfRouter: router);

@@ -21,7 +21,7 @@ using QueueItem = NzbDrone.Core.Queue.Queue;
 namespace Chaptarr.Core.Test.Download
 {
     [TestFixture]
-    public class GrabBudgetFixture
+    public partial class GrabBudgetFixture
     {
         private static readonly DateTime Now = new DateTime(2026, 10, 9, 12, 0, 0, DateTimeKind.Utc);
 
@@ -376,7 +376,7 @@ namespace Chaptarr.Core.Test.Download
             Assert.That(subject.GrabBudgetResult.StopReason, Is.EqualTo(GrabBudgetStopReason.None));
             Assert.That(subject.GrabBudgetResult.Allowed, Is.True);
 
-            await subject.ProcessDecisions(decisions1);
+            await subject.ProcessDecisions(BuildDecisions(2, BookMediaType.Audiobook, Quality.MP3, startId: 16100));
             Assert.That(subject.GrabBudgetResult.StopReason, Is.EqualTo(GrabBudgetStopReason.MaxPerRunReached));
 
             var interactiveDecision = BuildDecisions(1, BookMediaType.Ebook, Quality.EPUB, startId: 17000).Single();
@@ -1011,40 +1011,6 @@ namespace Chaptarr.Core.Test.Download
                 proxy.GrabBudgetMaxConsecutiveFailures = maxConsecutiveFailures;
                 proxy.GrabBudgetDryRun = dryRun;
                 return service;
-            }
-        }
-
-        public class InMemoryGrabBudgetLogRepository : DispatchProxy
-        {
-            public List<GrabBudgetLog> Store { get; } = new();
-            private int _nextId;
-
-            protected override object Invoke(MethodInfo targetMethod, object[] args)
-            {
-                switch (targetMethod?.Name)
-                {
-                    case "Insert":
-                        var model = (GrabBudgetLog)args[0];
-                        model.Id = ++_nextId;
-                        Store.Add(model);
-                        return model;
-                    case "Since":
-                        var cutoff = (DateTime)args[0];
-                        return Store.Where(r => r.GrabbedAt >= cutoff).ToList();
-                    case "DeleteBefore":
-                        var before = (DateTime)args[0];
-                        Store.RemoveAll(r => r.GrabbedAt < before);
-                        return null;
-                    case "All":
-                        return Store.ToList();
-                    default: throw new NotImplementedException($"Test repository does not implement {targetMethod?.Name}");
-                }
-            }
-
-            public static InMemoryGrabBudgetLogRepository Create()
-            {
-                // Returns the proxy as its concrete stub type so tests can inspect Store.
-                return (InMemoryGrabBudgetLogRepository)DispatchProxy.Create<IGrabBudgetLogRepository, InMemoryGrabBudgetLogRepository>();
             }
         }
 

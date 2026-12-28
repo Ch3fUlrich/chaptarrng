@@ -9,6 +9,7 @@ namespace NzbDrone.Core.Download.GrabBudget
     {
         int GrabsInLastDay(DateTime utcNow);
         void RecordGrab(DateTime? grabbedAt = null);
+        (GrabBudgetResult Budget, GrabBudgetReservation Reservation) ReserveGrab(int grabbedThisRun, int activeQueueCount, bool interactive = false);
         void Prune(DateTime? utcNow = null);
         GrabBudgetResult CheckBudget(int grabbedThisRun, int activeQueueCount, DateTime? utcNow = null, int additionalDailyGrabs = 0);
         void RecordBatch(int grabbed, int skipped, int failed, GrabBudgetStopReason stopReason, DateTime? startedAt = null, string details = null);
@@ -21,7 +22,7 @@ namespace NzbDrone.Core.Download.GrabBudget
         void SetDryRun(bool dryRun);
     }
 
-    public class GrabBudgetService : IGrabBudgetService
+    public partial class GrabBudgetService : IGrabBudgetService
     {
         public static readonly TimeSpan RollingWindow = TimeSpan.FromHours(24);
         public static readonly TimeSpan BatchRetentionWindow = TimeSpan.FromDays(30);
@@ -54,8 +55,11 @@ namespace NzbDrone.Core.Download.GrabBudget
         {
             var at = grabbedAt ?? _clock.UtcNow;
 
-            _repository.Insert(new GrabBudgetLog { GrabbedAt = at });
-            Prune(at);
+            lock (ReservationLock)
+            {
+                _repository.Insert(new GrabBudgetLog { GrabbedAt = at });
+                Prune(at);
+            }
         }
 
         public void Prune(DateTime? utcNow = null)
