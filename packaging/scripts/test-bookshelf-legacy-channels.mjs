@@ -916,10 +916,13 @@ test('Linux and Windows VM jobs execute package-specific migration-choice checks
   assert.match(read('packaging/scripts/test-bookshelfng-aur-choice.sh'), /ask-headless\.log[\s\S]*?No terminal is available/);
 });
 
-test('AUR choice acceptance uses a pinned offline container and a real host PTY', () => {
+test('AUR and RPM acceptance use pinned Fedora images and the AUR test uses a real host PTY', () => {
   const aurTest = read('packaging/scripts/test-bookshelfng-aur-choice.sh');
+  const rpmTest = read('packaging/scripts/test-build-bookshelfng-rpm-bridge.sh');
 
-  assert.match(aurTest, /test_image="public\.ecr\.aws\/docker\/library\/fedora:44@sha256:[a-f0-9]{64}"/);
+  const fedoraImage = /test_image="docker\.io\/library\/fedora:44@sha256:[a-f0-9]{64}"/;
+  assert.match(aurTest, fedoraImage);
+  assert.match(rpmTest, fedoraImage);
   assert.match(aurTest, /"--network", "none"/);
   assert.match(aurTest, /pty\.openpty\(\)/);
   assert.match(aurTest, /prompt_count != 2/);

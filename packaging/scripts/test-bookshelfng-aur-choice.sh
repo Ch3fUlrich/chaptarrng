@@ -2,7 +2,8 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
-test_image="public.ecr.aws/docker/library/fedora:44@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80"
+# Use the pinned official Docker Hub image; ECR Public's transfer cap blocked CI pulls.
+test_image="docker.io/library/fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e"
 task_root="${TASK_SCRATCH_DIR:-}"
 if [[ -n "$task_root" ]]; then
   if [[ -e "$task_root" ]]; then
