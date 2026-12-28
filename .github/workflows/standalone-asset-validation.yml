@@ -8,13 +8,13 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: Admit this workflow to the private JIT broker
+        description: Run trusted Linux x64 validation on public hosted runners by default
         required: true
         type: choice
         options:
           - ci
       runner_pool:
-        description: Select compatible GitHub-hosted or private JIT runners
+        description: Use public hosted runners by default; select private JIT only for a required private capability
         required: true
         type: choice
         default: public
@@ -30,6 +30,14 @@ on:
         description: Optional trusted archive run with matching successful runtime-pack producer
         required: false
         type: string
+      arm64_runner_pool:
+        description: Use hosted ARM64 because no private ARM64 runner is currently available
+        required: true
+        type: choice
+        default: public
+        options:
+          - public
+          - private
 permissions:
   contents: read
 
@@ -52,6 +60,7 @@ jobs:
       (
         true
       )
+    timeout-minutes: 60
     runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-verify-runtime-pack-install"]}}', github.run_id)) }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -82,6 +91,7 @@ jobs:
         github.event_name != 'pull_request'
       )
     name: Build frontend once
+    timeout-minutes: 60
     runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-frontend"]}}', github.run_id)) }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -226,6 +236,7 @@ jobs:
       )
     name: Build and verify ${{ matrix.rid }} archive
     needs: [frontend, extra-platform-runtimes]
+    timeout-minutes: 360
     runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-extra-standalone"]}}', github.run_id, strategy.job-index)) }}
     strategy:
       fail-fast: false
@@ -315,6 +326,7 @@ jobs:
       )
     name: Build and verify ${{ matrix.rid }} archive
     needs: frontend
+    timeout-minutes: 360
     runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-standalone"]}}', github.run_id, strategy.job-index)) }}
     strategy:
       fail-fast: false
@@ -428,7 +440,12 @@ jobs:
     needs: [standalone, extra-standalone]
     if: inputs.installed_handoff
     timeout-minutes: 30
-    runs-on: ${{ inputs.runner_pool == 'public' && matrix.runner || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","{0}","ng-shared-main-chaptarrng","ng-main-run-{1}","gha-{1}-installed-linux-{2}"]}}', matrix.arch, github.run_id, strategy.job-index)) }}
+    runs-on: >-
+      ${{ matrix.arch == 'x64' && inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-installed-linux-{1}"]}}', github.run_id, strategy.job-index)) ||
+          matrix.arch == 'arm64' && inputs.arm64_runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","arm64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-installed-linux-{1}"]}}', github.run_id, strategy.job-index)) ||
+          matrix.runner }}
     strategy:
       fail-fast: false
       matrix:

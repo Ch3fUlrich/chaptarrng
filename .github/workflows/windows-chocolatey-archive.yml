@@ -24,6 +24,8 @@ jobs:
   archive:
     if: github.ref == 'refs/heads/main'
     name: Build and check the Windows release ZIP
+    # This workflow is not broker-admitted, so keep the compatible Linux
+    # archive build on hosted runners.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
@@ -72,6 +74,7 @@ jobs:
   installed:
     needs: archive
     name: Install and migrate the Windows release ZIP
+    # No compatible private Windows runner is currently registered.
     runs-on: windows-2025
     timeout-minutes: 40
     env:

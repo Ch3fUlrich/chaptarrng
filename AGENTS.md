@@ -1,10 +1,13 @@
-## Runner policy — owner directive, 2026-11-03
+## Runner policy — owner directive, updated 2026-12-24
 
-Public GitHub-hosted runner minutes are available again. Compatible
-GitHub-hosted runners are authorized for trusted build, test, scan, packaging,
-and release jobs; private ephemeral JIT remains available but is no longer
-mandatory. Choose the runner OS and architecture to match each job. Use an
-explicit route when a workflow offers both pools; do not add a silent fallback.
+Trusted build, test, scan, packaging, and release jobs default to private
+ephemeral JIT on compatible, authorized runner routes. Use public
+GitHub-hosted runners only when the private pool lacks the required native
+platform or the workflow is not admitted by the broker. Record that reason in
+the workflow and keep route selection explicit; never silently fall back.
+Release and trusted build dispatches default to private JIT for Linux x64.
+Native platform lanes without available private capacity may select their
+matching hosted runner.
 
 Keep untrusted pull-request code on an isolated disposable VM-backed runner
 with no secrets, minimal read access, and restricted egress. Do not widen
@@ -30,7 +33,7 @@ supported existing CodeQL workflows active. Do not enable paid CodeQL scanning
 on private repositories. GitHub Code Quality is separate and unchanged. Audit
 public repositories for visibility, supported languages, and CodeQL
 configuration, then verify each change. Other build, test, scan, packaging, and
-release work follows the public-hosted-first runner policy above.
+release work follows the private-JIT-first routing policy above.
 
 ## Security scan acceptance
 

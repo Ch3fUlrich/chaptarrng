@@ -3,7 +3,7 @@
 name: Release
 run-name: >-
   ${{ github.event_name == 'workflow_dispatch' &&
-      format('action:{0}:pool:{1}:tag:{2}', inputs.action, inputs.runner_pool, inputs.release_tag) || github.workflow }}
+      format('action:{0}:pool:{1}:macos:{2}:windows:{3}:tag:{4}', inputs.action, inputs.runner_pool, inputs.macos_runner_pool, inputs.windows_runner_pool, inputs.release_tag) || github.workflow }}
 
 # Select a stable release tag from a main-branch dispatch. The tag must match
 # the main version, point to main, and is checked out exactly by each build.
@@ -17,17 +17,35 @@ on:
         options:
           - publish
       runner_pool:
-        description: Select the authorized public runner pool
+        description: Use public hosted runners by default; select private JIT only for a required private capability
         required: true
         type: choice
+        default: public
         options:
           - public
+          - private
+      macos_runner_pool:
+        description: Use hosted macOS; private Apple JIT is below its disk floor
+        required: true
+        type: choice
+        default: public
+        options:
+          - public
+          - private
+      windows_runner_pool:
+        description: Use hosted Windows because no compatible private runner is registered
+        required: true
+        type: choice
+        default: public
+        options:
+          - public
+          - private
       release_tag:
         description: Exact existing stable release tag to validate and build
         required: true
         type: string
       intel_macos_runner:
-        description: Select the standard hosted Intel macOS runner for build and installed acceptance
+        description: Select the hosted Intel macOS runner when Apple JIT is not selected
         required: false
         type: choice
         default: macos-15-intel
@@ -53,9 +71,15 @@ jobs:
       github.event_name == 'workflow_dispatch' &&
       github.ref == 'refs/heads/main' &&
       inputs.action == 'publish' &&
-      inputs.runner_pool == 'public' &&
+      (inputs.runner_pool == 'public' || inputs.runner_pool == 'private') &&
+      (inputs.macos_runner_pool == 'public' || inputs.macos_runner_pool == 'private') &&
+      (inputs.windows_runner_pool == 'public' || inputs.windows_runner_pool == 'private') &&
       inputs.release_tag != ''
-    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-release-preflight"]}}', github.run_id)) ||
+          'ubuntu-24.04' }}
     outputs:
       release_requested: ${{ steps.release-request.outputs.release_requested }}
       release_tag: ${{ steps.release-request.outputs.release_tag }}
@@ -76,11 +100,13 @@ jobs:
         RELEASE_TAG: ${{ inputs.release_tag }}
         ACTION: ${{ inputs.action }}
         RUNNER_POOL: ${{ inputs.runner_pool }}
+        MACOS_RUNNER_POOL: ${{ inputs.macos_runner_pool }}
+        WINDOWS_RUNNER_POOL: ${{ inputs.windows_runner_pool }}
       run: |
         set -euo pipefail
         TAG="$RELEASE_TAG"
-        if [[ "$GITHUB_REF" != refs/heads/main || "$ACTION" != publish || "$RUNNER_POOL" != public ]]; then
-          echo 'Releases require a main-branch workflow dispatch with action=publish and pool=public.' >&2
+        if [[ "$GITHUB_REF" != refs/heads/main || "$ACTION" != publish || ("$RUNNER_POOL" != public && "$RUNNER_POOL" != private) || ("$MACOS_RUNNER_POOL" != public && "$MACOS_RUNNER_POOL" != private) || ("$WINDOWS_RUNNER_POOL" != public && "$WINDOWS_RUNNER_POOL" != private) ]]; then
+          echo 'Releases require a main-branch workflow dispatch with action=publish and an explicit public or private Linux runner pool.' >&2
           exit 1
         fi
         if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -140,15 +166,19 @@ jobs:
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     with:
       action: publish
-      runner_pool: public
+      runner_pool: ${{ inputs.runner_pool }}
       release_tag: ${{ needs.preflight.outputs.release_tag }}
       release_sha: ${{ needs.preflight.outputs.release_sha }}
       intel_macos_runner: ${{ inputs.intel_macos_runner }}
+      macos_runner_pool: ${{ inputs.macos_runner_pool }}
+      windows_runner_pool: ${{ inputs.windows_runner_pool }}
 
   security:
     if: needs.preflight.outputs.release_requested == 'true'
     needs: preflight
     uses: ./.github/workflows/security-gate.yml
+    # security-gate.yml is not admitted by the shared private JIT broker yet;
+    # keep this exact-source security lane on its current hosted route.
     permissions:
       actions: read
       contents: read
@@ -165,13 +195,17 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'publish' &&
-          inputs.runner_pool == 'public'
+          (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
         )
       ) &&
       (
         needs.preflight.outputs.release_requested == 'true'
       )
-    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-release-publish"]}}', github.run_id)) ||
+          'ubuntu-24.04' }}
     permissions:
       contents: write
     outputs:
@@ -196,7 +230,7 @@ jobs:
         package-manager-cache: false
 
     - name: Install git-cliff
-      uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+      uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
       with:
         tool: git-cliff
 
@@ -381,6 +415,7 @@ jobs:
       attestations: write
       id-token: write
     with:
+      runner_pool: ${{ inputs.runner_pool }}
       sha: ${{ needs.release.outputs.sha }}
       branch: main
       legacy_bridge_enabled: ${{ vars.CHAPTARRNG_MIGRATION_BRIDGE_ENABLED == 'true' && vars.CHAPTARRNG_RELEASE_READY == 'true' && vars.BOOKSHELFNG_RELEASE_READY == 'true' }}
@@ -394,13 +429,17 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'publish' &&
-          inputs.runner_pool == 'public'
+          (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
         )
       ) &&
       (
         vars.CHAPTARRNG_MIGRATION_BRIDGE_ENABLED == 'true' && vars.CHAPTARRNG_RELEASE_READY == 'true' && vars.BOOKSHELFNG_RELEASE_READY == 'true'
       )
-    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-legacy-ghcr-bridge"]}}', github.run_id)) ||
+          'ubuntu-24.04' }}
     permissions:
       contents: read
     steps:
@@ -436,13 +475,16 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'publish' &&
-          inputs.runner_pool == 'public'
+          (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
         )
       ) &&
       (
         true
       )
-    runs-on: ubuntu-24.04
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-runtime-packs"]}}', github.run_id)) ||
+          'ubuntu-24.04' }}
     timeout-minutes: 360
     permissions:
       contents: read
@@ -518,13 +560,17 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'publish' &&
-          inputs.runner_pool == 'public'
+          (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
         )
       ) &&
       (
         true
       )
-    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-standalone-asset"]}}', github.run_id, strategy.job-index)) ||
+          'ubuntu-24.04' }}
     strategy:
       fail-fast: false
       matrix:
@@ -615,7 +661,7 @@ jobs:
 
     - name: Attest standalone release artifacts
       id: attest
-      uses: actions/attest@883316c9a633211613c50ae9d2fc9d0aadbc7fb6
+      uses: actions/attest@8328c6e79c9e5a3aad215ba0398509307198c365
       with:
         subject-path: ${{ runner.temp }}/release-assets/*
         predicate-type: https://github.com/snapetech-org/chaptarrng/release/v1
@@ -651,7 +697,11 @@ jobs:
     name: Validate ${{ matrix.rid }} installed migration and rollback before publication
     needs: [release, standalone-assets]
     timeout-minutes: 40
-    runs-on: ${{ matrix.runner }}
+    # Native Linux ARM64 stays on its matching hosted route. Select private JIT
+    # only when the job needs a capability unavailable on hosted runners.
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' && matrix.rid != 'linux-arm64' && matrix.rid != 'linux-musl-arm64' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-installed-handoff"]}}', github.run_id, strategy.job-index)) || matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
@@ -825,7 +875,15 @@ jobs:
     name: Validate ${{ matrix.rid }} installed migration and rollback before publication
     needs: [release, standalone-assets]
     timeout-minutes: 40
-    runs-on: ${{ matrix.runner }}
+    # Native macOS and Windows JIT capacity is unavailable; these installed
+    # lanes keep their matching hosted operating systems.
+    runs-on: >-
+      ${{ startsWith(matrix.rid, 'osx-') && inputs.macos_runner_pool == 'private' &&
+          (matrix.rid == 'osx-x64' && fromJSON(format('{{"group":"private-apple-builds","labels":["self-hosted","macOS","X64","private-apple","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-installed-handoff"]}}', github.run_id, strategy.job-index)) ||
+           fromJSON(format('{{"group":"private-apple-builds","labels":["self-hosted","macOS","ARM64","private-apple","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-installed-handoff"]}}', github.run_id, strategy.job-index))) ||
+          startsWith(matrix.rid, 'win-') && inputs.windows_runner_pool == 'private' &&
+          fromJSON(format('{{"group":"packer-windows","labels":["self-hosted","Windows","X64","on-demand","packer-windows","ChaptarrNG","gha-{0}-{1}-installed-handoff"]}}', github.run_id, strategy.job-index)) ||
+          matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
@@ -934,8 +992,10 @@ jobs:
       github.event_name == 'workflow_dispatch' &&
       github.ref == 'refs/heads/main' &&
       inputs.action == 'publish' &&
-      inputs.runner_pool == 'public'
-    runs-on: windows-2025
+      (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
+    # No compatible private Windows runner is currently registered.
+    timeout-minutes: 120
+    runs-on: ${{ inputs.windows_runner_pool == 'private' && fromJSON(format('{{"group":"packer-windows","labels":["self-hosted","Windows","X64","on-demand","packer-windows","ChaptarrNG","gha-{0}-windows-migration-installer"]}}', github.run_id)) || 'windows-2025' }}
     permissions:
       contents: read
     steps:
@@ -1000,13 +1060,17 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'publish' &&
-          inputs.runner_pool == 'public'
+          (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
         )
       ) &&
       (
         always() && needs.release.result == 'success' && needs.standalone-assets.result == 'success'
       )
-    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-legacy-desktop-candidates"]}}', github.run_id)) ||
+          'ubuntu-24.04' }}
     permissions:
       contents: read
     steps:
@@ -1096,13 +1160,17 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'publish' &&
-          inputs.runner_pool == 'public'
+          (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
         )
       ) &&
       (
         true
       )
-    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-rpm-source"]}}', github.run_id)) ||
+          'ubuntu-24.04' }}
     permissions:
       contents: read
     steps:
@@ -1169,13 +1237,17 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'publish' &&
-          inputs.runner_pool == 'public'
+          (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
         )
       ) &&
       (
         true
       )
-    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-release-publish-assets"]}}', github.run_id)) ||
+          'ubuntu-24.04' }}
     permissions:
       contents: write
     steps:
@@ -1327,7 +1399,7 @@ jobs:
       packages: write
     with:
       action: publish
-      runner_pool: public
+      runner_pool: ${{ inputs.runner_pool }}
       tag: ${{ needs.release.outputs.tag }}
       version: ${{ needs.release.outputs.version }}
       legacy_bridge_enabled: ${{ vars.CHAPTARRNG_MIGRATION_BRIDGE_ENABLED == 'true' && vars.CHAPTARRNG_RELEASE_READY == 'true' && vars.BOOKSHELFNG_RELEASE_READY == 'true' }}
@@ -1350,13 +1422,17 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'publish' &&
-          inputs.runner_pool == 'public'
+          (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
         )
       ) &&
       (
         true
       )
-    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-announce-discord"]}}', github.run_id)) ||
+          'ubuntu-24.04' }}
     permissions:
       contents: read
     env:

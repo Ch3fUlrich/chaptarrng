@@ -1,11 +1,11 @@
-FROM public.ecr.aws/docker/library/alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS packages
+FROM mirror.gcr.io/library/alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS packages
 
 RUN apk upgrade --no-cache \
     && apk add --no-cache python3 py3-pip \
     && python3 -m pip install --no-cache-dir --no-compile --no-deps \
         --target /opt/chaptarr-python msgpack==1.2.4 urllib3==2.8.0
 
-FROM public.ecr.aws/docker/library/alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM mirror.gcr.io/library/alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 
 RUN apk upgrade --no-cache \
     && apk add --no-cache python3

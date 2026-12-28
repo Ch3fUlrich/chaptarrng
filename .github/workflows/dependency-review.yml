@@ -9,6 +9,9 @@ permissions:
 
 jobs:
   dependency-review:
+    # Run untrusted pull-request metadata on an isolated hosted runner with no
+    # private-runner credentials or secrets.
+    timeout-minutes: 20
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository

@@ -12,7 +12,7 @@ on:
         options:
           - ci
       runner_pool:
-        description: Select compatible GitHub-hosted or private JIT runners
+        description: Use hosted because this workflow is not admitted by the private JIT broker
         required: true
         type: choice
         default: public

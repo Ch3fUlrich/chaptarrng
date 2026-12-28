@@ -242,7 +242,7 @@ test('macOS installed handoff acceptance supports hosted and private runners wit
   assert.doesNotMatch(workflow, /upload-artifact|gh release (create|upload)|docker push/);
 });
 
-test('Helm handoff workflow supports hosted and private runners for its pinned Ruby contract', () => {
+test('Helm handoff workflow defaults to hosted runners for its pinned Ruby contract', () => {
   const workflow = read('.github/workflows/helm-handoff.yml');
   const installedHandoff = read('scripts/test_bookshelfng_helm_install_handoff.sh');
 
@@ -712,7 +712,7 @@ test('release pins Cloudron and Compose candidates to the built standard image d
   assert.ok(publishJob.includes('tar -tzf "$RUNNER_TEMP/release-assets/$container_candidates"'));
 });
 
-test('Linux release jobs install the checksum-pinned ChaptarrNG GitHub CLI action before using it', () => {
+test('Linux release jobs install the checksum-pinned ChaptarrNG GitHub CLI action on the selected runner', () => {
   const action = 'uses: ./.github/actions/setup-github-cli';
   const release = read('.github/workflows/release.yml');
   const distribution = read('.github/workflows/release-distribution.yml');
@@ -724,8 +724,9 @@ test('Linux release jobs install the checksum-pinned ChaptarrNG GitHub CLI actio
 
   for (const name of ['release', 'dispatch-legacy-ghcr', 'publish-release']) {
     const job = readWorkflowJob(release, name);
-    assert.match(job, /runs-on: ubuntu-24\.04/);
-    assert.ok(job.includes(action), `${name} installs the pinned GitHub CLI on its public runner`);
+    assert.ok(job.includes('ng-shared-main-jit'), `${name} supports the private Linux JIT route`);
+    assert.match(job, /ubuntu-24\.04/, `${name} keeps the explicit hosted Linux route`);
+    assert.ok(job.includes(action), `${name} installs the pinned GitHub CLI on its selected runner`);
     assert.ok(job.indexOf(action) < job.search(/gh release|dispatch-ghcr-release-bridge\.sh/),
       `${name} installs the CLI before the first use`);
     if (name === 'dispatch-legacy-ghcr') {
@@ -737,8 +738,9 @@ test('Linux release jobs install the checksum-pinned ChaptarrNG GitHub CLI actio
 
   for (const name of ['release-target', 'build-legacy-ppa', 'build-aur']) {
     const job = readWorkflowJob(distribution, name);
-    assert.match(job, /runs-on: ubuntu-24\.04/);
-    assert.ok(job.includes(action), `${name} installs the pinned GitHub CLI on its public runner`);
+    assert.ok(job.includes('ng-shared-main-jit'), `${name} supports the private Linux JIT route`);
+    assert.match(job, /ubuntu-24\.04/, `${name} keeps the explicit hosted Linux route`);
+    assert.ok(job.includes(action), `${name} installs the pinned GitHub CLI on its selected runner`);
     assert.ok(job.indexOf(action) < job.search(/gh release/), `${name} installs the CLI before release operations`);
   }
 });

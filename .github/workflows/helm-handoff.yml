@@ -12,7 +12,7 @@ on:
         options:
           - ci
       runner_pool:
-        description: Select compatible GitHub-hosted or private JIT runners
+        description: Use public hosted runners by default; select private JIT only for a required private capability
         required: true
         type: choice
         default: public
@@ -81,7 +81,7 @@ jobs:
           sudo install -d -m 0755 -o "$(id -u)" -g "$(id -g)" /opt/hostedtoolcache
           test -w /opt/hostedtoolcache
 
-      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: "3.4"
 

@@ -18,6 +18,8 @@ permissions:
 jobs:
   docker-remote-mapping:
     name: Source build and actual HTTP/SQLite mapping proof
+    # This workflow is not broker-admitted yet; keep this trusted regression on
+    # the current hosted route until the broker policy is rolled out.
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:

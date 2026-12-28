@@ -13,6 +13,7 @@ jobs:
       github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name &&
       github.event.pull_request.base.repo.full_name == 'snapetech-org/chaptarrng' &&
       github.event.pull_request.base.ref == 'main'
+    # Untrusted fork metadata stays on an isolated public runner with no secrets.
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

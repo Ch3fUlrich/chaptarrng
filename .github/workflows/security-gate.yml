@@ -29,6 +29,9 @@ concurrency:
   group: security-gate-${{ github.event.pull_request.number || inputs.ref || github.ref }}
   cancel-in-progress: true
 jobs:
+  # This workflow is not admitted by the shared private JIT broker. Keep the
+  # trusted main/tag security lanes hosted until a reviewed broker rollout;
+  # untrusted pull-request scans remain isolated hosted jobs.
   status-pending:
     name: Start exact source status
     if: >-
@@ -45,6 +48,7 @@ jobs:
           github.workflow_ref == format('{0}/.github/workflows/release.yml@refs/heads/main', github.repository)
         )
       )
+    timeout-minutes: 15
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -458,6 +462,7 @@ jobs:
           )
         )
       )
+    timeout-minutes: 15
     runs-on: ubuntu-24.04
     permissions:
       actions: read

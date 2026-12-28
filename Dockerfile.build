@@ -1,7 +1,7 @@
 # syntax=mirror.gcr.io/docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 
 ###### node stage ######
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0.101-resolute@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS node
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0.101-resolute@sha256:2a660309f71c98a08ed4f643fa97af262918c1ceb692121c05b08ad9b5e36e01 AS node
 ARG BUILDARCH
 COPY packaging/scripts/patch-npm-picomatch.sh /tmp/patch-npm-picomatch.sh
 RUN set -eux; \
@@ -31,7 +31,7 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 RUN npx --yes playwright@1.64.1 install --no-shell chromium
 
 ###### mp4v2 stage ######
-FROM public.ecr.aws/docker/library/alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS mp4v2
+FROM mirror.gcr.io/library/alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS mp4v2
 RUN set -eux; \
     apk upgrade --no-cache; \
     apk add --no-cache libstdc++ libgcc; \
@@ -50,7 +50,7 @@ RUN set -eux; \
     /usr/local/bin/mp4tags --version
 
 ###### hardened media and sandbox tools stage ######
-FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute@sha256:ec42ae2b180bd5ac1bb71d9aa746edacde13428a75ebc4d859917742a63edc30 AS hardened-tools
+FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute@sha256:5cc5fe85eb117efd296c76547c44d24ff2aea1e90000a881f0a1c15748efda60 AS hardened-tools
 ARG M4B_TOOL_URL=https://github.com/sandreas/m4b-tool/releases/download/v0.5.2/m4b-tool.phar
 ARG M4B_TOOL_SHA256=a3ea9b81a4e8ce10ecc85c1fc712c982ba2622f2ed0318fb558dadfad4a590fa
 RUN --mount=type=bind,source=packaging/scripts/update-ubuntu-index.sh,target=/tmp/update-index.sh \
@@ -64,7 +64,7 @@ COPY packaging/scripts/build-hardened-expat-package.sh /tmp/build-hardened-expat
 RUN bash /tmp/build-hardened-expat-package.sh && rm /tmp/build-hardened-expat-package.sh
 
 ###### deps stage ######
-FROM mcr.microsoft.com/dotnet/sdk:11.0.101-resolute@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS deps
+FROM mcr.microsoft.com/dotnet/sdk:11.0.101-resolute@sha256:2a660309f71c98a08ed4f643fa97af262918c1ceb692121c05b08ad9b5e36e01 AS deps
 WORKDIR /src
 RUN --mount=type=bind,source=packaging/scripts/update-ubuntu-index.sh,target=/tmp/update-index.sh \
     sh /tmp/update-index.sh && apt-get upgrade -y && apt-get purge -y wget \
@@ -135,7 +135,7 @@ RUN mkdir -p /app/UI && cp -r _output/UI/* /app/UI/
 RUN test -s /app/UI/index.html
 
 ###### runtime stage ######
-FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute@sha256:ec42ae2b180bd5ac1bb71d9aa746edacde13428a75ebc4d859917742a63edc30
+FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute@sha256:5cc5fe85eb117efd296c76547c44d24ff2aea1e90000a881f0a1c15748efda60
 RUN dotnet --list-runtimes | grep -Fq 'Microsoft.NETCore.App 11.0.1' \
     && dotnet --list-runtimes | grep -Fq 'Microsoft.AspNetCore.App 11.0.1'
 # Copy Playwright Chromium from the browser stage

@@ -4,13 +4,13 @@
     "net11.0": {
       "Microsoft.SourceLink.GitHub": {
         "type": "Direct",
-        "requested": "[11.0.100, )",
-        "resolved": "11.0.100",
-        "contentHash": "aBHHGAxLog2OC1nbXyCFyfy1lG9qwYO/COBPc/5cJEqbXpiznmz+wxLU+TVrI+2LzQYFSKpn7pk+RHtx9eHe9w==",
+        "requested": "[11.0.101, )",
+        "resolved": "11.0.101",
+        "contentHash": "aqhKYJCF8l4BERVGF1KhFJCvMWcVA+dPfbpW0gFShT+x4BMz7E4EHw5krNCKxeymboL1qaeAKzezAxjtH4P5cA==",
         "dependencies": {
-          "Microsoft.Build.Tasks.Git": "11.0.100",
-          "Microsoft.SourceLink.Common": "11.0.100",
-          "System.IO.Hashing": "11.0.0"
+          "Microsoft.Build.Tasks.Git": "11.0.101",
+          "Microsoft.SourceLink.Common": "11.0.101",
+          "System.IO.Hashing": "11.0.1"
         }
       },
       "BouncyCastle.Cryptography": {
@@ -22,6 +22,11 @@
         "type": "Transitive",
         "resolved": "3.0.3",
         "contentHash": "ocF4rRKgnmBkblk8RrgRP9YxxeJBvoaoCNLXgmUMgQCjZRw2v6Rtqxt5Kni6/TtbvICeWVN9X/69G5jltUEnbQ=="
+      },
+      "empira.License": {
+        "type": "Transitive",
+        "resolved": "7.0.0",
+        "contentHash": "2jIKI2POPgf0LU7whschdoB2XCicGIbMBIxRdKCCMWC+4cMSRvuJBHSJhEA++G2gaz2jf3YbNkn9f0/lHM1d7Q=="
       },
       "FluentMigrator": {
         "type": "Transitive",
@@ -52,10 +57,10 @@
       },
       "Microsoft.Build.Tasks.Git": {
         "type": "Transitive",
-        "resolved": "11.0.100",
-        "contentHash": "juE7HH7MfWolKodshqdxaJjFK3A4wp/UqMN69sVtBBU2hT2Bs1vwjAy0dwdsIUFlff0jEOqT7qcXQiD8l3+z3A==",
+        "resolved": "11.0.101",
+        "contentHash": "ntJ5XRqvrsom0s78phJ0Na8MQKaLHBXYybf419H//LCYV4qyhgvsnarQQDj4dRgHHnipm5PFQx1VAdF3nk583g==",
         "dependencies": {
-          "System.IO.Hashing": "11.0.0"
+          "System.IO.Hashing": "11.0.1"
         }
       },
       "Microsoft.Data.SqlClient.Extensions.Abstractions": {
@@ -288,8 +293,8 @@
       },
       "Microsoft.SourceLink.Common": {
         "type": "Transitive",
-        "resolved": "11.0.100",
-        "contentHash": "7BbbX7EWxjEEU1Evc5hPF7aoncC/qq0avTgyUQN7fXXexWbfy4PgDFd35U90wdomwBGkn1zaYTW7kdwxiVdtnQ=="
+        "resolved": "11.0.101",
+        "contentHash": "hX+naAch9x372zyVqWz9q4OLfOlEqpLzxnFxrJP4jFVpYjsaSIrzCgOlg0qZ216IZUmT1ky3yvA/w/CUzYNRMw=="
       },
       "Microsoft.SqlServer.Server": {
         "type": "Transitive",
@@ -390,8 +395,8 @@
       },
       "System.IO.Hashing": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "U+Bv2qCYt6eONi+arSP0QIp4uTO6os6uceBsqiAwruZ+Wo2HrRhO/0tj38M9URJtS+4DhAtT3ka2TGNFYsnhyQ=="
+        "resolved": "11.0.1",
+        "contentHash": "ES2UAKbqf2VlwjGDGDj3kosrDEJ9BtEQ45MBmNKZ72wXgGsyyuv+FDORkunOYfWgf14PVbSFzLwaOeBgyXZwTg=="
       },
       "System.Security.Cryptography.ProtectedData": {
         "type": "Transitive",
@@ -405,24 +410,24 @@
       },
       "TestableIO.System.IO.Abstractions": {
         "type": "Transitive",
-        "resolved": "22.3.0",
-        "contentHash": "2dqQ5AEE61NkQ/0F31mhOXYhgzZOtC+RUuJajwYa7gPgZBqJVe9Mc/hnqXEbBSDOxGZ7hYsmULjzK3yqewB3FA==",
+        "resolved": "23.1.1",
+        "contentHash": "Ott70FvlLUs7TShQNxMnRQuoeg6FDHzAj+xDYz/qkXRyqJfbJSg+ztwOsoYY2NeTd0cRGt/wv+Gjuz1SY+Loxw==",
         "dependencies": {
-          "Testably.Abstractions.FileSystem.Interface": "10.4.0"
+          "Testably.Abstractions.FileSystem.Interface": "11.1.0"
         }
       },
       "TestableIO.System.IO.Abstractions.Wrappers": {
         "type": "Transitive",
-        "resolved": "22.3.0",
-        "contentHash": "9TsOEcwIGJXHjkZ/lIpg6KnoRjxpZZ/LpMvNddcXEvmcxWKZdbhSy2UWMpy3oN8klbQ3dcpxbp9AddQk0zE+Kg==",
+        "resolved": "23.1.1",
+        "contentHash": "JxCzAnfAUxLcv+D2sQmuhXlgTffEDrGhL+nUW6jiduvHTzdtAvv5oT4fH/8t9xc6JqGGj9WcF+Uj7OTNuxGyGQ==",
         "dependencies": {
-          "Testably.Abstractions.FileSystem.Interface": "10.4.0"
+          "Testably.Abstractions.FileSystem.Interface": "11.1.0"
         }
       },
       "Testably.Abstractions.FileSystem.Interface": {
         "type": "Transitive",
-        "resolved": "10.4.0",
-        "contentHash": "7G5NzIjs7544Dit0uuvYOOAzD8E4alQS2ENPGT3HV1Ks/1r55O7X4d9g6L273n70IDkgqNdBCmrkWxJLn0xCZA=="
+        "resolved": "11.1.0",
+        "contentHash": "ijeocqwxQWPlcneMvPrPvKbVMTVtqwp3lAOZXuAtMGJFKmzFnFc7W02QsIi8bEZDkpK8ubTz7tLAoSaYVIo7Ng=="
       },
       "chaptarr.api.v1": {
         "type": "Project",
@@ -433,10 +438,10 @@
           "Chaptarr.SignalR": "[1.0.0, )",
           "FluentValidation": "[12.2.0, )",
           "Ical.Net": "[5.2.4, )",
-          "Microsoft.SourceLink.GitHub": "[11.0.100, )",
+          "Microsoft.SourceLink.GitHub": "[11.0.101, )",
           "NLog": "[6.2.2, )",
           "Swashbuckle.AspNetCore.Annotations": "[11.0.1, )",
-          "System.IO.Abstractions": "[22.3.0, )"
+          "System.IO.Abstractions": "[23.1.1, )"
         }
       },
       "chaptarr.common": {
@@ -449,7 +454,7 @@
           "Microsoft.Extensions.Configuration": "[11.0.1, )",
           "Microsoft.Extensions.DependencyInjection": "[11.0.1, )",
           "Microsoft.Extensions.Hosting.WindowsServices": "[11.0.1, )",
-          "Microsoft.SourceLink.GitHub": "[11.0.100, )",
+          "Microsoft.SourceLink.GitHub": "[11.0.101, )",
           "NLog": "[6.2.2, )",
           "NLog.Extensions.Logging": "[6.3.0, )",
           "Newtonsoft.Json": "[13.0.4, )",
@@ -457,7 +462,7 @@
           "Sentry": "[6.13.0, )",
           "SharpZipLib": "[1.4.2, )",
           "System.Configuration.ConfigurationManager": "[11.0.1, )",
-          "System.IO.Abstractions": "[22.3.0, )",
+          "System.IO.Abstractions": "[23.1.1, )",
           "System.ServiceProcess.ServiceController": "[11.0.1, )"
         }
       },
@@ -481,20 +486,20 @@
           "Microsoft.Extensions.Configuration": "[11.0.1, )",
           "Microsoft.Extensions.DependencyInjection": "[11.0.1, )",
           "Microsoft.Extensions.Logging": "[11.0.1, )",
-          "Microsoft.Playwright": "[1.65.2, )",
-          "Microsoft.SourceLink.GitHub": "[11.0.100, )",
+          "Microsoft.Playwright": "[1.66.0, )",
+          "Microsoft.SourceLink.GitHub": "[11.0.101, )",
           "MonoTorrent": "[3.0.2, )",
           "NLog": "[6.2.2, )",
           "NLog.Targets.Syslog": "[7.0.0, )",
           "Newtonsoft.Json": "[13.0.4, )",
           "Npgsql": "[10.0.4, )",
-          "PDFsharp": "[6.5.0, )",
+          "PDFsharp": "[6.5.1, )",
           "Polly": "[8.9.1, )",
           "RestSharp": "[114.1.0, )",
           "SQLitePCLRaw.bundle_e_sqlite3": "[3.0.5, )",
           "SkiaSharp": "[4.159.0, )",
           "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.159.0, )",
-          "System.IO.Abstractions": "[22.3.0, )",
+          "System.IO.Abstractions": "[23.1.1, )",
           "System.Security.Cryptography.Pkcs": "[11.0.1, )",
           "TagLibSharp-Lidarr": "[2.4.0, )"
         }
@@ -503,7 +508,7 @@
         "type": "Project",
         "dependencies": {
           "Chaptarr.Core": "[1.0.0, )",
-          "Microsoft.SourceLink.GitHub": "[11.0.100, )"
+          "Microsoft.SourceLink.GitHub": "[11.0.101, )"
         }
       },
       "chaptarr.host": {
@@ -518,7 +523,7 @@
           "DryIoc.Microsoft.DependencyInjection": "[8.0.0, )",
           "DryIoc.dll": "[6.0.1, )",
           "Microsoft.Extensions.Hosting.WindowsServices": "[11.0.1, )",
-          "Microsoft.SourceLink.GitHub": "[11.0.100, )",
+          "Microsoft.SourceLink.GitHub": "[11.0.101, )",
           "Swashbuckle.AspNetCore.SwaggerGen": "[11.0.1, )"
         }
       },
@@ -531,7 +536,7 @@
           "ImpromptuInterface": "[8.1.0, )",
           "Microsoft.AspNetCore.Authentication.OpenIdConnect": "[11.0.1, )",
           "Microsoft.Data.Sqlite": "[11.0.1, )",
-          "Microsoft.SourceLink.GitHub": "[11.0.100, )",
+          "Microsoft.SourceLink.GitHub": "[11.0.101, )",
           "NLog": "[6.2.2, )"
         }
       },
@@ -541,16 +546,16 @@
           "Chaptarr.Core": "[1.0.0, )",
           "FluentValidation": "[12.2.0, )",
           "Microsoft.Data.Sqlite": "[11.0.1, )",
-          "Microsoft.SourceLink.GitHub": "[11.0.100, )",
+          "Microsoft.SourceLink.GitHub": "[11.0.101, )",
           "NLog": "[6.2.2, )",
-          "System.IO.Abstractions": "[22.3.0, )"
+          "System.IO.Abstractions": "[23.1.1, )"
         }
       },
       "chaptarr.windows": {
         "type": "Project",
         "dependencies": {
           "Chaptarr.Common": "[1.0.0, )",
-          "Microsoft.SourceLink.GitHub": "[11.0.100, )",
+          "Microsoft.SourceLink.GitHub": "[11.0.101, )",
           "NLog": "[6.2.2, )"
         }
       },
@@ -756,9 +761,9 @@
       },
       "Microsoft.Playwright": {
         "type": "CentralTransitive",
-        "requested": "[1.65.2, )",
-        "resolved": "1.65.2",
-        "contentHash": "kbjxVCf6p+ZBILrCq/mW4crhEQ+fNA0FCg9C6YF2RhqZ3l2CsX3eVSx2xd5WFP3FSXUHRMzlrhGEIYd6hkWyLg==",
+        "requested": "[1.66.0, )",
+        "resolved": "1.66.0",
+        "contentHash": "XDuj4zJk3x5wzchcZdH1EYPUNUFALgQSnJTeyCU9Sp0JIqd+dtDh3/CI3zciRHeP+o209i1/M7SMqEjY1FvTnQ==",
         "dependencies": {
           "Microsoft.Bcl.AsyncInterfaces": "6.0.0"
         }
@@ -819,11 +824,12 @@
       },
       "PDFsharp": {
         "type": "CentralTransitive",
-        "requested": "[6.5.0, )",
-        "resolved": "6.5.0",
-        "contentHash": "H9PYxFBvbevuYT5Q/d64MX7YxzEUuhl887fFTwN4By9vAKy9m54yBk5/Pm989KmBbtB2i6cUNa3Gve8loPSYkg==",
+        "requested": "[6.5.1, )",
+        "resolved": "6.5.1",
+        "contentHash": "qKeMhMOBGkE5RODLFATLsH8aeDHgHNvxryHzLxH9cEzMH9j4TJkM2c30L81bJwxfdg235IJlcqzwdE9KZcoYgQ==",
         "dependencies": {
-          "System.Security.Cryptography.Pkcs": "8.0.1"
+          "System.Security.Cryptography.Pkcs": "8.0.2",
+          "empira.License": "7.0.0"
         }
       },
       "Polly": {
@@ -909,12 +915,12 @@
       },
       "System.IO.Abstractions": {
         "type": "CentralTransitive",
-        "requested": "[22.3.0, )",
-        "resolved": "22.3.0",
-        "contentHash": "dHMHwd6rl1CFJvdD9jnahy3ZjU67huvUCNhitH+7mzg8ZfLocc5ZQyKmUQMUJiQdElARWJBw0XQQzP6BCKsglA==",
+        "requested": "[23.1.1, )",
+        "resolved": "23.1.1",
+        "contentHash": "/VPOsO7AtJc3Gxyvy9XS9XL0F3sZZ+jIwkcVtqWugzDQLCKeI3yJbXbZsKniN2N2TC2cYUQLTTaXNE8s0kKUhg==",
         "dependencies": {
-          "TestableIO.System.IO.Abstractions": "22.3.0",
-          "TestableIO.System.IO.Abstractions.Wrappers": "22.3.0"
+          "TestableIO.System.IO.Abstractions": "23.1.1",
+          "TestableIO.System.IO.Abstractions.Wrappers": "23.1.1"
         }
       },
       "System.Security.Cryptography.Pkcs": {

@@ -45,11 +45,13 @@ on:
           - publish
           - retry_chocolatey
       runner_pool:
-        description: Select the authorized public runner pool
+        description: Use public hosted runners by default; select private JIT only for a required private capability
         required: true
         type: choice
+        default: public
         options:
           - public
+          - private
       tag:
         description: Published stable release tag to retry
         required: true
@@ -73,9 +75,13 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       (inputs.action == 'publish' || inputs.action == 'retry_chocolatey') &&
-      inputs.runner_pool == 'public' &&
+      (inputs.runner_pool == 'public' || inputs.runner_pool == 'private') &&
       (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call')
-    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-package-target"]}}', github.run_id)) ||
+          'ubuntu-24.04' }}
     outputs:
       tag: ${{ steps.target.outputs.tag }}
       version: ${{ steps.target.outputs.version }}
@@ -112,8 +118,8 @@ jobs:
         [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]
         [[ "$TAG" == "v${VERSION}" ]]
         [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-        if [[ "$REF" != refs/heads/main || ( "$ACTION" != publish && "$ACTION" != retry_chocolatey ) || "$RUNNER_POOL" != public ]]; then
-          echo 'Package publishing requires action=publish or retry_chocolatey, pool=public, and a main-branch workflow run.' >&2
+        if [[ "$REF" != refs/heads/main || ( "$ACTION" != publish && "$ACTION" != retry_chocolatey ) || ( "$RUNNER_POOL" != public && "$RUNNER_POOL" != private ) ]]; then
+          echo 'Package publishing requires action=publish or retry_chocolatey, an explicit runner pool, and a main-branch workflow run.' >&2
           exit 1
         fi
         if [[ "$ACTION" == retry_chocolatey && "${REQUESTED_LEGACY_BRIDGE,,}" == true ]]; then
@@ -153,13 +159,17 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           (inputs.action == 'publish' || inputs.action == 'retry_chocolatey') &&
-          inputs.runner_pool == 'public'
+          (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
         )
       ) &&
       (
         true
       )
-    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-publisher-credentials"]}}', github.run_id)) ||
+          'ubuntu-24.04' }}
     outputs:
       aur: ${{ steps.check.outputs.aur }}
       copr: ${{ steps.check.outputs.copr }}
@@ -193,7 +203,7 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'publish' &&
-          inputs.runner_pool == 'public'
+          (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
         )
       ) &&
       (
@@ -203,7 +213,11 @@ jobs:
       fail-fast: false
       matrix:
         series: ${{ fromJSON(needs.credentials.outputs.ppa_series) }}
-    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-build-legacy-ppa"]}}', github.run_id, strategy.job-index)) ||
+          'ubuntu-24.04' }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
@@ -257,13 +271,17 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'publish' &&
-          inputs.runner_pool == 'public'
+          (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
         )
       ) &&
       (
         needs.credentials.outputs.ppa == 'true' && needs.release-target.outputs.legacy_bridge_enabled == 'true'
       )
-    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-publish-legacy-ppa"]}}', github.run_id)) ||
+          'ubuntu-24.04' }}
     steps:
     - name: Install the Launchpad upload tool
       run: |
@@ -300,13 +318,17 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'publish' &&
-          inputs.runner_pool == 'public'
+          (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
         )
       ) &&
       (
         true
       )
-    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-build-aur"]}}', github.run_id, strategy.job-index)) ||
+          'ubuntu-24.04' }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
@@ -355,13 +377,17 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'publish' &&
-          inputs.runner_pool == 'public'
+          (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
         )
       ) &&
       (
         needs.credentials.outputs.aur == 'true'
       )
-    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-publish-aur"]}}', github.run_id)) ||
+          'ubuntu-24.04' }}
     steps:
     - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
@@ -434,7 +460,9 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       (inputs.action == 'publish' || inputs.action == 'retry_chocolatey') &&
-      inputs.runner_pool == 'public'
+      (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
+    # No compatible private Windows runner is currently registered.
+    timeout-minutes: 90
     runs-on: windows-2025
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -639,8 +667,10 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       (inputs.action == 'publish' || inputs.action == 'retry_chocolatey') &&
-      inputs.runner_pool == 'public' &&
+      (inputs.runner_pool == 'public' || inputs.runner_pool == 'private') &&
       needs.credentials.outputs.chocolatey == 'true'
+    # No compatible private Windows runner is currently registered.
+    timeout-minutes: 30
     runs-on: windows-2025
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -670,13 +700,17 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'publish' &&
-          inputs.runner_pool == 'public'
+          (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
         )
       ) &&
       (
         needs.credentials.outputs.copr == 'true'
       )
-    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-trigger-copr"]}}', github.run_id)) ||
+          'ubuntu-24.04' }}
     steps:
     - name: Submit verified release tag to the ChaptarrNG COPR webhook
       env:
@@ -706,13 +740,17 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'publish' &&
-          inputs.runner_pool == 'public'
+          (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
         )
       ) &&
       (
         needs.credentials.outputs.bookshelfng_copr == 'true' && needs.release-target.outputs.legacy_bridge_enabled == 'true'
       )
-    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-trigger-legacy-copr"]}}', github.run_id)) ||
+          'ubuntu-24.04' }}
     steps:
     - name: Submit the release tag to the existing bookshelfng COPR package
       env:
@@ -742,13 +780,17 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'publish' &&
-          inputs.runner_pool == 'public'
+          (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
         )
       ) &&
       (
         needs.release-target.outputs.legacy_bridge_enabled == 'true' && vars.CHAPTARRNG_MIGRATION_BRIDGE_ENABLED == 'true' && vars.BOOKSHELFNG_RELEASE_READY == 'true'
       )
-    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-publish-legacy-helm-bridge"]}}', github.run_id)) ||
+          'ubuntu-24.04' }}
     permissions:
       contents: read
       packages: write
@@ -801,9 +843,13 @@ jobs:
       always() &&
       github.ref == 'refs/heads/main' &&
       inputs.action == 'publish' &&
-      inputs.runner_pool == 'public'
+      (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
     needs: [release-target, credentials, build-aur, publish-aur, build-chocolatey, publish-chocolatey, build-legacy-ppa, publish-legacy-ppa, trigger-copr, trigger-legacy-copr, publish-legacy-helm-bridge]
-    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-distribution-summary"]}}', github.run_id)) ||
+          'ubuntu-24.04' }}
     steps:
     - name: Write channel results
       env:

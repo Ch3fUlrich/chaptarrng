@@ -12,7 +12,7 @@ on:
           - inspect
         required: true
       runner_pool:
-        description: Select GitHub-hosted runners by default or private JIT overflow
+        description: Use hosted because this standalone workflow is not admitted by the private JIT broker
         type: choice
         options:
           - public
@@ -49,6 +49,7 @@ jobs:
       (
         github.ref == 'refs/heads/main'
       )
+    timeout-minutes: 15
     runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-announce"]}}', github.run_id)) }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

@@ -1,4 +1,6 @@
 # ng-runner-policy: trusted-hosted-or-private-jit-v1
+# The private Apple route is not broker-admitted yet, and its host is below the
+# disk floor. Keep native hosted macOS as the selected route.
 name: BookshelfNG standalone macOS handoff acceptance
 run-name: ${{ format('action:{0}:pool:{1}:arch:{2}', inputs.action, inputs.runner_pool, inputs.architecture) }}
 
@@ -11,7 +13,7 @@ on:
         type: choice
         options: [ci]
       runner_pool:
-        description: Select compatible GitHub-hosted or private JIT runners
+        description: Use hosted native macOS because private Apple JIT is below its disk floor
         required: true
         type: choice
         default: public

@@ -4,6 +4,9 @@ name: Docker Build and Publish
 on:
   workflow_call:
     inputs:
+      runner_pool:
+        required: true
+        type: string
       sha:
         required: true
         type: string
@@ -32,7 +35,11 @@ env:
 
 jobs:
   require-release-readiness:
-    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-docker-release-readiness"]}}', github.run_id)) ||
+          'ubuntu-24.04' }}
     permissions:
       contents: read
     steps:
@@ -49,7 +56,13 @@ jobs:
 
   build-and-push:
     needs: require-release-readiness
-    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    runs-on: >-
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-docker-publish"]}}', github.run_id)) ||
+          'ubuntu-24.04' }}
+    env:
+      BUILDKIT_EGRESS_PROXY: ${{ inputs.runner_pool == 'private' && 'http://10.0.2.100:3128' || '' }}
     outputs:
       image_digest: ${{ steps.build.outputs.digest }}
     permissions:
@@ -184,11 +197,18 @@ jobs:
         platforms: linux/amd64,linux/arm64,linux/arm/v7
         push: true
         tags: ${{ steps.docker-tags.outputs.tags }}
+        build-args: |
+          HTTP_PROXY=${{ env.BUILDKIT_EGRESS_PROXY }}
+          HTTPS_PROXY=${{ env.BUILDKIT_EGRESS_PROXY }}
+          http_proxy=${{ env.BUILDKIT_EGRESS_PROXY }}
+          https_proxy=${{ env.BUILDKIT_EGRESS_PROXY }}
+          NO_PROXY=localhost,127.0.0.1
+          no_proxy=localhost,127.0.0.1
         labels: |
           org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           org.opencontainers.image.revision=${{ inputs.sha }}
-        cache-from: type=gha
-        cache-to: type=gha,mode=max
+        cache-from: type=gha,scope=bookshelfng-standard
+        cache-to: type=gha,scope=bookshelfng-standard,mode=max
         sbom: generator=mirror.gcr.io/docker/buildkit-syft-scanner:stable-1@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430
         provenance: mode=max
 

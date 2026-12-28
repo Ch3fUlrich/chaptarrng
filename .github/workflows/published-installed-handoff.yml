@@ -19,7 +19,10 @@ concurrency:
 
 jobs:
   preflight:
+    # This published-asset acceptance workflow is not admitted by the private
+    # JIT broker; keep its release evidence check on the current hosted route.
     if: github.ref == 'refs/heads/main'
+    timeout-minutes: 15
     runs-on: ubuntu-24.04
     outputs:
       sha: ${{ steps.release.outputs.sha }}
@@ -52,6 +55,8 @@ jobs:
   installed-linux:
     name: Published ${{ matrix.rid }} installed migration and rollback
     needs: preflight
+    # The workflow is not broker-admitted; this matrix also requires native
+    # ARM64 and x86 acceptance alongside Linux x64.
     timeout-minutes: 40
     runs-on: ${{ matrix.runner }}
     strategy:

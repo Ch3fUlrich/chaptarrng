@@ -12,8 +12,9 @@ concurrency:
 jobs:
   regressions:
     if: github.ref == 'refs/heads/main'
-    # Browser acceptance needs an unprivileged-user-namespace-capable host.
-    # Do not disable Ubuntu 24.04's system-wide AppArmor protections to run it.
+    # Browser acceptance needs Ubuntu 22.04's unprivileged-user-namespace host.
+    # This workflow is not broker-admitted; do not disable Ubuntu 24.04's
+    # system-wide AppArmor protections to force it onto another image.
     runs-on: ubuntu-22.04
     timeout-minutes: 35
     steps:

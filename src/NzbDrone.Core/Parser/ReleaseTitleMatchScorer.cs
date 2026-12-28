@@ -453,7 +453,10 @@ namespace NzbDrone.Core.Parser
             var previousToken = matchedStart > 0 ? releaseTokens[matchedStart - 1] : null;
             var nextToken = matchedEnd + 1 < releaseTokens.Count ? releaseTokens[matchedEnd + 1] : null;
 
-            if (IsAllowedShortTitleNeighbor(nextToken, authorName, context))
+            var unrelatedNeighbors = new[] { previousToken, nextToken }
+                .Where(token => !IsAllowedShortTitleNeighbor(token, authorName, context))
+                .ToArray();
+            if (unrelatedNeighbors.Length == 0)
             {
                 yield break;
             }
@@ -461,7 +464,7 @@ namespace NzbDrone.Core.Parser
             yield return new TitleMatchProblem
             {
                 Code = TitleMatchProblemCode.EmbeddedShortTitle,
-                Value = string.Join(" ", new[] { previousToken, nextToken }.Where(token => !string.IsNullOrWhiteSpace(token)))
+                Value = string.Join(" ", unrelatedNeighbors)
             };
         }
 

@@ -13,7 +13,7 @@ on:
           - publish
         required: true
       runner_pool:
-        description: Select GitHub-hosted runners by default or private JIT overflow
+        description: Use hosted because this standalone publishing workflow is not admitted by the private JIT broker
         type: choice
         options:
           - public

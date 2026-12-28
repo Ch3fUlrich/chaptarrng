@@ -1,4 +1,6 @@
 # ng-runner-policy: trusted-hosted-or-private-jit-v1
+# Private runner groups are described for later use, but this workflow is not
+# admitted by the broker yet. Keep the compatible native hosted route selected.
 name: BookshelfNG retained standalone archive acceptance
 run-name: action:${{ inputs.action }}:pool:${{ inputs.runner_pool }}:archives:${{ inputs.candidate_run_id }}
 on:
@@ -10,7 +12,7 @@ on:
         options: [ci]
         required: true
       runner_pool:
-        description: Explicit native Windows runner pool
+        description: Hosted Windows has no registered JIT host; private Apple is below its disk floor
         type: choice
         options: [public, private]
         default: public
@@ -36,7 +38,7 @@ jobs:
     name: Installed ${{ matrix.rid }} migration and explicit rollback
     if: github.ref == 'refs/heads/main' && inputs.action == 'ci' && inputs.platforms != 'macos' && (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
     timeout-minutes: 30
-    runs-on: ${{ inputs.runner_pool == 'public' && 'windows-2022' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","windows","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-standalone-windows-{1}"]}}', github.run_id, strategy.job-index)) }}
+    runs-on: ${{ inputs.runner_pool == 'public' && 'windows-2022' || fromJSON(format('{{"group":"packer-windows","labels":["self-hosted","Windows","X64","on-demand","packer-windows","ChaptarrNG","gha-{0}-{1}-standalone-windows"]}}', github.run_id, strategy.job-index)) }}
     strategy:
       fail-fast: false
       matrix:
@@ -123,8 +125,10 @@ jobs:
     name: Installed ${{ matrix.rid }} retained archive handoff
     if: github.ref == 'refs/heads/main' && inputs.action == 'ci' && inputs.platforms != 'windows' && (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
     timeout-minutes: 30
-    runs-on: ${{ inputs.runner_pool == 'public' && matrix.runner || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","macos","{0}","ng-shared-main-chaptarrng","ng-main-run-{1}","gha-{1}-standalone-macos-{2}"]}}',
-      matrix.arch, github.run_id, strategy.job-index)) }}
+    runs-on: >-
+      ${{ inputs.runner_pool == 'public' && matrix.runner ||
+          (matrix.arch == 'x64' && fromJSON(format('{{"group":"private-apple-builds","labels":["self-hosted","macOS","X64","private-apple","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-installed-handoff"]}}', github.run_id, strategy.job-index)) ||
+           fromJSON(format('{{"group":"private-apple-builds","labels":["self-hosted","macOS","ARM64","private-apple","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-installed-handoff"]}}', github.run_id, strategy.job-index)) ) }}
     strategy:
       fail-fast: false
       matrix:

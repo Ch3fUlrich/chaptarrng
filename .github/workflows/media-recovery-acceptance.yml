@@ -21,6 +21,8 @@ concurrency:
 jobs:
   recovery:
     if: github.ref == 'refs/heads/main'
+    # This trusted acceptance workflow is not admitted by the private JIT
+    # broker yet; do not queue a runner the broker cannot assign.
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:

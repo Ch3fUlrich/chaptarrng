@@ -360,6 +360,15 @@ run_case 'fresh and migrated installations publish one standard image target' ba
   if grep -Fq "docker-bookshelf-compatibility-defaults.sh" "$4" "$5" "$6"; then exit 1; fi
 ' _ "$repo_root/Dockerfile.cross" "$repo_root/.github/workflows/docker-publish.yml" "$repo_root/.github/workflows/build.yml" "$repo_root/docker-entrypoint.sh" "$repo_root/Dockerfile.build" "$repo_root/Dockerfile.build.optimized"
 
+run_case 'Alpine build inputs use the same digest-pinned public mirror' bash -c '
+  set -euo pipefail
+  expected="mirror.gcr.io/library/alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc"
+  for image_dockerfile in "$@"; do
+    grep -Fq "$expected" "$image_dockerfile"
+    [[ "$(grep -Fc "$expected" "$image_dockerfile")" -eq 1 ]]
+  done
+' _ "$repo_root/Dockerfile.cross" "$repo_root/Dockerfile.build" "$repo_root/Dockerfile.build.optimized"
+
 run_case 'the standard image detects legacy appdata and preserves the saved port' bash -c '
   set -euo pipefail
   legacy_dir="$1/legacy-autodetect"

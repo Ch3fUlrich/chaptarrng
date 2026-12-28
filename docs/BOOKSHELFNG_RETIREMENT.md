@@ -1,24 +1,31 @@
 # BookshelfNG retirement status
 
-## Current status — 2026-11-08 UTC
+## Current status — 2026-12-23 UTC
 
-[ChaptarrNG v0.9.986](https://github.com/snapetech-org/chaptarrng/releases/tag/v0.9.986)
-is public with ten checksummed standalone archives and the standard container
-image. Its [release run](https://github.com/snapetech-org/chaptarrng/actions/runs/42515404591)
-passed native Linux, Windows, macOS, PostgreSQL, Docker, the archive builders
-and final publication. The [package distribution retry](https://github.com/snapetech-org/chaptarrng/actions/runs/42523595619)
-passed ChaptarrNG AUR and Chocolatey publication. The public
-[COPR `0.9.986-1` build](https://copr.fedorainfracloud.org/coprs/slskdn/chaptarrng/build/11288368/)
-also succeeded.
+[ChaptarrNG v0.9.1088](https://github.com/snapetech-org/chaptarrng/releases/tag/v0.9.1088)
+is public. The existing migration qualification and historical channel results
+below remain scoped to their recorded revisions and environments; this newer
+release does not by itself establish fresh installed acceptance for every
+channel, migrate a production installation, or authorize BookshelfNG
+retirement. The standard app release and migration code are available, while
+legacy package bridges remain gated. Keep source backups and follow each
+channel's preview, apply, health, and rollback procedure.
 
-The application and data-migration qualification at `b5c25742` below remains
-the installed and operator-data evidence for the release payload. The later
-release changes are versioning, workflow, packaging and test-harness changes;
-they do not replace that installed acceptance. Legacy BookshelfNG package
-bridges remain disabled, and no production installation was migrated or
-retired by publishing this release. Keep the source backup and use explicit
-preview, apply and rollback for each installation. External catalogs and
-production cutover still require their own channel and operator acceptance.
+Unraid Community Applications currently publishes the BookshelfNG identity
+migration template from this repository at
+[`packaging/legacy/unraid/bookshelfng.xml`](../packaging/legacy/unraid/bookshelfng.xml);
+that listing is intentionally retained. The regular ChaptarrNG template
+[`templates/chaptarrng.xml`](../templates/chaptarrng.xml) is present here but
+was not listed from this repository in CA on 2026-12-23. The separate
+`chaptarrng-unraid` repository has since been deleted. Its cached ChaptarrNG
+listing may remain until the next CA catalog build. Verify both current rows
+resolve to the main repository after that read. CA publication is distinct
+from testing an actual Unraid update and rollback.
+
+At the current repository state, `CHAPTARRNG_RELEASE_READY` and
+`BOOKSHELFNG_RELEASE_READY` are true, while
+`CHAPTARRNG_MIGRATION_BRIDGE_ENABLED` is not enabled. These release gates do
+not imply production cutover or approval to retire BookshelfNG.
 
 Exact published-archive [installed acceptance](https://github.com/snapetech-org/chaptarrng/actions/runs/42524674959)
 passed No, headless Manual, Yes with retained source backup, and forced-failure
@@ -1075,11 +1082,12 @@ runtime feature has been approved for retirement. The old contributor wiki stub 
 ChaptarrNG's guide, and the obsolete Readarr Azure Pipelines definition is
 retired; both paths have explicit dispositions.
 
-Unraid transition PR [#5](https://github.com/snapetech-org/bookshelfng-unraid/pull/5)
-remains draft at `1261a9f8`. Its exact-head build, template, package-sync,
-dependency, release-note, Semgrep, and Trivy checks passed; publication jobs
-were skipped. Real Community Applications update/rollback and representative
-data migration/rollback remain unaccepted. BookshelfNG issue
+The historical Unraid transition PR #5 was draft at `1261a9f8`. Its
+exact-head build, template, package-sync, dependency, release-note, Semgrep,
+and Trivy checks passed; publication jobs were skipped. The
+`bookshelfng-unraid` repository and PR are now deleted. Real Community
+Applications update/rollback and representative data migration/rollback
+remain unaccepted. BookshelfNG issue
 [#144](https://github.com/snapetech-org/bookshelfng/issues/144) was closed by
 the maintainer on 2026-10-22. Its final body still says to keep BookshelfNG in
 service and withholds release and channel authorization until the listed gates
@@ -1649,7 +1657,7 @@ gate.
 | AUR | `chaptarrng-bin 0.9.977-1` is published. | `bookshelfng-bin 0.4.21.71-1` remains public. A local `.977-1` candidate passed isolated pacman upgrade/downgrade, synthetic populated migration/restore, and active systemd service handoff checks. The test used a network-isolated Arch container and a synthetic migration-158 database; representative operator data and host-specific settings remain open. |
 | Fedora COPR | `chaptarrng 0.9.977-1` built successfully for Fedora 43, 44, 45, and Rawhide x86_64. | The BookshelfNG bridge trigger was skipped; current `slskdn/bookshelfng` repo metadata has no packages for Fedora 43, 44, 45, or Rawhide x86_64. A local Fedora 44 RPM transaction upgraded the published `.71` package to a `.977` candidate and downgraded back, preserving config/data canaries. `systemctl` was mocked and RPM dependencies bypassed; live COPR/DNF and real-systemd handoff remain untested. |
 | Chocolatey | The [standard `chaptarrng` package](https://community.chocolatey.org/packages/chaptarrng) `0.9.973` is public (approved October 20); it trails ChaptarrNG `v0.9.977`. A `.977` package is not on the feed. | The [BookshelfNG package identity](https://community.chocolatey.org/packages/bookshelfng) is public at `0.4.21.76` (approved October 26; the final GitHub release is `0.4.21.76`). The bridge is unpublished; a previous `.977` push returned HTTP 403. The source bridge preserves the BookshelfNG service identity, configured data path and NSSM arguments, previews migration, preserves or explicitly accepts provider mode, backs up PostgreSQL sources, checks `/ping`, and restores data and app files on startup failure. It leaves the service stopped if rollback cannot be verified. Update the standard package, resolve publisher authorization, then validate populated SQLite/PostgreSQL conversion, rollback, and the installed old-identity handoff. |
-| Unraid | The ChaptarrNG template is maintained separately. | The legacy-template handoff is in [BookshelfNG Unraid PR #5](https://github.com/snapetech-org/bookshelfng-unraid/pull/5); its XML and settings-preservation check passed, but the Community Applications upgrade and rollback flow has not been tested. Existing installs still need a template update. |
+| Unraid | Historical snapshot from 2026-10-26: the ChaptarrNG template was maintained separately. | Historical note: the draft BookshelfNG Unraid PR #5 later became obsolete when the BookshelfNG-specific repository was deleted. Current catalog state and acceptance limits are recorded at the top of this document and in the migration guide. |
 | StartOS | No ChaptarrNG package update is published. | Synthetic StartOS 0.4.0.3 SDK3 test packages on x86_64 and aarch64 preserved package ID `bookshelfng`, volume IDs `main`, `books`, and `downloads`, mounts `/config`, `/books`, and `/downloads`, and port `8787`. ARM64 passed Manual defer, Console preview/apply, Automatic conversion, `/ping`, SQLite integrity and foreign-key checks, and automatic source rollback after an injected health failure; the source returned to schema 158 and the failed schema-124 target was retained. The ARM64 predecessor is a direct-service wrapper around BookshelfNG Readarr 0.4.21.37, not the public `.71` StartOS package. Official signing, update from `.71`, external repository delivery, and package-manager rollback remain open. |
 | Helm | A same-name compatibility chart is in ChaptarrNG `main`; its versioned publisher targets the existing BookshelfNG OCI chart identity and requires both release-readiness gates, the migration bridge gate, and an explicit bridge request. The publisher has not run during the freeze. | Local build and chart contract checks cover the preserved release, StatefulSet, Service, selectors, port, `/config` mount, PVC, both provider modes, and pinned image. No chart is published; installed PVC upgrade, GitOps sync, and rollback remain open. Existing installs can keep the same chart source after acceptance, while pinned/offline archives need a manual update. |
 | AppImage | ChaptarrNG Linux x64 standalone archives are available. | Source-only launcher candidate keeps desktop ID `com.snapetech.bookshelfng`, `$XDG_DATA_HOME/bookshelfng`, and launches `Chaptarr` with the legacy data path. The current public `.977` archive predates native Hardcover identity handling and is rejected by the candidate staging helper. The rebuilt local `.978` AppImage passed a same-path update, path-preservation, and rollback rehearsal from the checksum-verified public `.71` package using a synthetic schema-158 fixture. Representative-data and live-channel acceptance remain open. |

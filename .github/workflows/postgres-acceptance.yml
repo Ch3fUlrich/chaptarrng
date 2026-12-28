@@ -13,6 +13,8 @@ jobs:
   postgres:
     if: github.ref == 'refs/heads/main'
     name: PostgreSQL ${{ matrix.major }} migration and recovery
+    # This trusted workflow is not admitted by the shared private JIT broker;
+    # keep its hosted Linux service-container acceptance lane explicit.
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:

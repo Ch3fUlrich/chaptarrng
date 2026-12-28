@@ -286,6 +286,38 @@ namespace Chaptarr.Core.Test.Parser
         }
 
         [Test]
+        public void should_reject_short_title_embedded_after_unrelated_release_prefix()
+        {
+            var author = new Author { Name = "Neven Iliev" };
+            var book = new Book { Title = "Jackson", Author = author };
+
+            var result = ReleaseTitleMatchScorer.FindBestMatch(
+                "Michael Jackson Discography [studio albums 1972 - 2010] 320",
+                author.Name,
+                new[] { book },
+                null,
+                new[] { book });
+
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result.IsMatch, Is.False);
+            Assert.That(result.ProblemCode, Is.EqualTo(TitleMatchProblemCode.EmbeddedShortTitle));
+        }
+
+        [TestCase("Neven Iliev Jackson 2024 EPUB")]
+        [TestCase("Jackson by Neven Iliev EPUB")]
+        public void should_allow_short_title_with_author_or_release_metadata_neighbors(string releaseTitle)
+        {
+            var author = new Author { Name = "Neven Iliev" };
+            var book = new Book { Title = "Jackson", Author = author };
+
+            var result = ReleaseTitleMatchScorer.FindBestMatch(
+                releaseTitle, author.Name, new[] { book }, null, new[] { book });
+
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result.IsMatch, Is.True);
+        }
+
+        [Test]
         public void should_allow_author_hint_for_exact_title_only_release()
         {
             var author = new Author { Name = "J. K. Rowling" };

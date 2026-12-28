@@ -48,9 +48,10 @@ for workflow in "$repo_root/.github/workflows/build.yml" \
     rpm_apt_count="$(grep -Fc 'sudo apt-get' <<< "$rpm_job" || true)"
     desktop_apt_count="$(grep -Fc 'sudo apt-get' <<< "$desktop_job" || true)"
     if [[ "$release_apt_count" != "$((rpm_apt_count + desktop_apt_count))" ]] ||
-      ! grep -Fq 'runs-on: ubuntu-24.04' <<< "$rpm_job" ||
+      ! grep -Fq "inputs.runner_pool == 'private'" <<< "$rpm_job" ||
+      ! grep -Fq "'ubuntu-24.04'" <<< "$rpm_job" ||
       ! grep -Fq 'sudo apt-get install --yes --no-install-recommends rpm' <<< "$rpm_job"; then
-      echo 'Release package installation must stay inside hosted RPM or desktop jobs.' >&2
+      echo 'Release package installation must stay inside the explicitly routed RPM or desktop jobs.' >&2
       exit 1
     fi
   fi

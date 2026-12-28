@@ -6,6 +6,16 @@ data directories, and named volumes where the channel allows an in-place
 handoff. They do not publish packages, change external catalogs, or approve
 operator migration.
 
+Unraid is a current published exception to the source-candidate status above:
+the BookshelfNG identity template
+[`unraid/bookshelfng.xml`](unraid/bookshelfng.xml) is listed in Community
+Applications from the main `chaptarrng` repository. It is intentionally kept
+for existing installs. Publication does not establish Unraid-host update or
+rollback acceptance. The separate `chaptarrng-unraid` repository was deleted
+on 2026-12-23; CA may retain its old ChaptarrNG listing until the next catalog
+build. The shared `runbooks/chaptarrng/unraid.md` runbook records the catalog
+verification procedure.
+
 The AppImage and Flatpak launchers now use `desktop/bookshelfng-supervisor.sh`.
 It records first-start state, checks the configured local `/ping` and migrated
 database, and restores the BookshelfNG source data after a failed or interrupted

@@ -70,6 +70,17 @@ chocolatey_publish_script="$repo_root/packaging/scripts/publish-chocolatey-packa
 build_workflow="$repo_root/.github/workflows/build.yml"
 readiness_gate="$repo_root/packaging/scripts/require-release-readiness.sh"
 
+for workflow in "$build_workflow" "$docker_workflow"; do
+  grep -Fq 'cache-from: type=gha,scope=bookshelfng-standard' "$workflow" || {
+    echo "Docker build cache import scope is missing or differs in $workflow." >&2
+    exit 1
+  }
+  grep -Fq 'cache-to: type=gha,scope=bookshelfng-standard,mode=max' "$workflow" || {
+    echo "Docker build cache export scope is missing or differs in $workflow." >&2
+    exit 1
+  }
+done
+
 grep -Fq 'STANDARD_IMAGE: ghcr.io/snapetech-org/chaptarrng' "$docker_workflow"
 grep -Fq 'REGISTRY: ghcr.io' "$docker_workflow"
 grep -Fq 'target: chaptarrng-standard' "$docker_workflow"
