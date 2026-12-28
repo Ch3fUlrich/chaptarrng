@@ -55,7 +55,10 @@ def verify_runtime_pack_reuse(run_id, output, repository):
         raise SystemExit('The source runtime pack producer did not complete successfully')
 
     if run['path'] == '.github/workflows/release.yml':
-        release = re.fullmatch(r'action:publish:pool:public:tag:(v[0-9]+\.[0-9]+\.[0-9]+)', run.get('display_title', ''))
+        release = re.fullmatch(
+            r'action:publish:pool:public:(?:macos:(?:public|private):windows:(?:public|private):)?tag:(v[0-9]+\.[0-9]+\.[0-9]+)',
+            run.get('display_title', ''),
+        )
         if not release:
             raise SystemExit('Release pack source must be a public publish run with an explicit stable tag')
         tag = api(repository, f'git/ref/tags/{release[1]}')['object']

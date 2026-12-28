@@ -77,6 +77,13 @@ class RuntimePackReuseTest(unittest.TestCase):
         self.release_producer()
         self.assertEqual(self.run_verifier()['artifactId'], 42)
 
+    def test_reuses_release_packs_with_current_platform_pool_run_name(self):
+        self.release_producer()
+        self.responses['actions/runs/123']['display_title'] = (
+            'action:publish:pool:public:macos:private:windows:public:tag:v0.9.1052'
+        )
+        self.assertEqual(self.run_verifier()['artifactId'], 42)
+
     def test_rejects_release_packs_when_tag_and_workflow_commit_differ(self):
         self.release_producer()
         self.responses['git/tags/annotated-tag']['object']['sha'] = 'different-sha'
