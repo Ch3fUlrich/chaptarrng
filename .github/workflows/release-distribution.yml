@@ -45,10 +45,10 @@ on:
           - publish
           - retry_chocolatey
       runner_pool:
-        description: Use public hosted runners by default; select private JIT only for a required private capability
+        description: Use private Linux x64 JIT by default; select hosted only when the private route is unavailable
         required: true
         type: choice
-        default: public
+        default: private
         options:
           - public
           - private

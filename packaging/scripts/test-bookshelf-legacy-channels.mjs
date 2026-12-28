@@ -242,11 +242,11 @@ test('macOS installed handoff acceptance supports hosted and private runners wit
   assert.doesNotMatch(workflow, /upload-artifact|gh release (create|upload)|docker push/);
 });
 
-test('Helm handoff workflow defaults to hosted runners for its pinned Ruby contract', () => {
+test('Helm handoff workflow defaults to private JIT for its pinned Ruby contract', () => {
   const workflow = read('.github/workflows/helm-handoff.yml');
   const installedHandoff = read('scripts/test_bookshelfng_helm_install_handoff.sh');
 
-  assert.match(workflow, /default: public[\s\S]*?options:[\s\S]*?- public[\s\S]*?- private/);
+  assert.match(workflow, /default: private[\s\S]*?options:[\s\S]*?- public[\s\S]*?- private/);
   assert.match(workflow, /'ubuntu-24\.04'/);
   assert.match(workflow, /"group":"ng-shared-main-jit"/);
   assert.match(workflow, /RUNNER_POOL: \$\{\{ inputs\.runner_pool \}\}/);

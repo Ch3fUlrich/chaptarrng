@@ -53,6 +53,16 @@ def step_block(source: str, name: str) -> str:
 
 
 class WorkflowRunnerPolicyTests(unittest.TestCase):
+    def test_security_gate_ignores_label_only_pull_request_events(self) -> None:
+        source = (WORKFLOW.parent / "security-gate.yml").read_text(encoding="utf-8")
+        pull_request_target = event_block(source, "pull_request_target")
+
+        self.assertIn(
+            "types: [opened, synchronize, reopened, ready_for_review]",
+            pull_request_target,
+        )
+        self.assertNotIn("labeled", pull_request_target)
+
     def test_all_workflow_jobs_have_explicit_bounded_timeouts(self) -> None:
         workflow_dir = WORKFLOW.parent
         for path in sorted(workflow_dir.glob("*.yml")):
@@ -395,7 +405,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
                         f"{workflow_path}: {line}",
                     )
 
-    def test_release_builders_default_to_public_hosted_without_changing_gates(self) -> None:
+    def test_release_builders_default_to_private_jit_without_changing_gates(self) -> None:
         release = (WORKFLOW.parent / "release.yml").read_text(encoding="utf-8")
         docker = (WORKFLOW.parent / "docker-publish.yml").read_text(encoding="utf-8")
         distribution = (WORKFLOW.parent / "release-distribution.yml").read_text(encoding="utf-8")
@@ -415,7 +425,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             self.assertIn('"group":"ng-shared-main-jit"', source)
             self.assertIn("inputs.runner_pool == 'private'", source)
             self.assertIn("inputs.runner_pool == 'public'", source)
-            self.assertIn("default: public", event_block(source, "workflow_dispatch"))
+            self.assertIn("default: private", event_block(source, "workflow_dispatch"))
         for name in ("platform-runtime-packs", "standalone-assets", "rpm-source"):
             job = job_block(release, name)
             self.assertIn('"group":"ng-shared-main-jit"', job, name)
@@ -526,14 +536,20 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIn("${BOOKSHELFNG_API_CONTRACT_SCRIPT:?", compose)
         self.assertIn("target: /harness/bookshelfng-api-contract.mjs", compose)
 
-    def test_standalone_asset_validation_defaults_to_public_hosted(self) -> None:
+    def test_standalone_asset_validation_defaults_to_private_linux_jit(self) -> None:
         path = WORKFLOW.parent / "standalone-asset-validation.yml"
         source = path.read_text(encoding="utf-8")
         self.assertTrue(
             source.startswith("# ng-runner-policy: trusted-hosted-or-private-jit-v1"),
             path.name,
         )
-        self.assertIn("default: public", event_block(source, "workflow_dispatch"))
+        dispatch = event_block(source, "workflow_dispatch")
+        runner_pool = re.search(
+            r"(?ms)^      runner_pool:\n(?P<body>.*?)(?=^      [A-Za-z0-9_-]+:|\Z)",
+            dispatch,
+        )
+        self.assertIsNotNone(runner_pool, "runner_pool")
+        self.assertIn("default: private", runner_pool.group("body"))
 
         for job_name in (
             "verify-runtime-pack-install",
@@ -614,7 +630,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIn('"macOS","ARM64"', macos)
         self.assertIn("matrix.runner", macos)
 
-    def test_release_workflows_default_to_public_hosted_for_compatible_linux_jobs(self) -> None:
+    def test_release_workflows_default_to_private_jit_for_compatible_linux_jobs(self) -> None:
         build = (WORKFLOW.parent / "build.yml").read_text(encoding="utf-8")
         self.assertTrue(
             build.startswith(
@@ -622,7 +638,12 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             )
         )
         dispatch = event_block(build, "workflow_dispatch")
-        self.assertIn("default: public", dispatch)
+        pool_input = re.search(
+            r"(?ms)^      runner_pool:\n(?P<body>.*?)(?=^      [A-Za-z0-9_-]+:|\Z)",
+            dispatch,
+        )
+        self.assertIsNotNone(pool_input, "runner_pool")
+        self.assertIn("default: private", pool_input.group("body"))
         self.assertIn("inputs.runner_pool == 'private'", job_block(build, "build"))
         self.assertIn("inputs.macos_runner_pool == 'private'", job_block(build, "build"))
         self.assertIn("inputs.windows_runner_pool == 'private'", job_block(build, "build"))
@@ -655,7 +676,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIsNotNone(pool_input, "runner_pool")
         self.assertIn("          - public", pool_input.group("body"))
         self.assertIn("          - private", pool_input.group("body"))
-        self.assertIn("default: public", pool_input.group("body"))
+        self.assertIn("default: private", pool_input.group("body"))
         for field in ("macos_runner_pool", "windows_runner_pool"):
             input_match = re.search(
                 rf"(?ms)^      {field}:\n(?P<body>.*?)(?=^      [A-Za-z0-9_-]+:|\Z)",
@@ -733,7 +754,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         source = (WORKFLOW.parent / "release-distribution.yml").read_text(encoding="utf-8")
         self.assertNotRegex(source, r"(?m)^  push:")
         dispatch = event_block(source, "workflow_dispatch")
-        for field, value in (("action", "publish"), ("runner_pool", "public")):
+        for field, value in (("action", "publish"), ("runner_pool", "private")):
             input_match = re.search(
                 rf"(?ms)^      {field}:\n(?P<body>.*?)(?=^      [A-Za-z0-9_-]+:|\Z)",
                 dispatch,
@@ -742,7 +763,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             self.assertIn("required: true", input_match.group("body"))
             self.assertIn(f"          - {value}", input_match.group("body"))
             if field == "runner_pool":
-                self.assertIn("default: public", input_match.group("body"))
+                self.assertIn("default: private", input_match.group("body"))
                 self.assertIn("          - public", input_match.group("body"))
         call = event_block(source, "workflow_call")
         self.assertIn("action:", call)
@@ -949,8 +970,9 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
                         rf"(?m)^          - {re.escape(option)}$",
                         f"{path.name}: {field}",
                     )
-                if field == "runner_pool":
-                    self.assertIn("default: public", input_body, f"{path.name}: {field}")
+            if field == "runner_pool":
+                default = "public" if path.name in explicit_public_routes else "private"
+                self.assertIn(f"default: {default}", input_body, f"{path.name}: {field}")
 
             run_name = source.split("run-name:", 1)[1].split("\non:", 1)[0]
             self.assertIn("inputs.action", run_name, path.name)
