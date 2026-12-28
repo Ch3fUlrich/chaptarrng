@@ -31,7 +31,7 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 RUN npx --yes playwright@1.64.1 install --no-shell chromium
 
 ###### mp4v2 stage ######
-FROM mirror.gcr.io/library/alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS mp4v2
+FROM mirror.gcr.io/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS mp4v2
 RUN set -eux; \
     apk upgrade --no-cache; \
     apk add --no-cache libstdc++ libgcc; \
