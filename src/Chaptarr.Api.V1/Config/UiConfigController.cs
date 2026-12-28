@@ -4,7 +4,7 @@ using Chaptarr.Http;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 using NzbDrone.Core.Configuration;
-using NzbDrone.Core.Languages;
+using NzbDrone.Core.Localization;
 using NzbDrone.Http.REST.Attributes;
 
 namespace Chaptarr.Api.V1.Config
@@ -14,13 +14,13 @@ namespace Chaptarr.Api.V1.Config
     {
         private readonly IConfigFileProvider _configFileProvider;
 
-        public UiConfigController(IConfigFileProvider configFileProvider, IConfigService configService)
+        public UiConfigController(IConfigFileProvider configFileProvider, IConfigService configService, ILocalizationService localizationService)
             : base(configService)
         {
             _configFileProvider = configFileProvider;
             SharedValidator.RuleFor(c => c.UILanguage).Custom((value, context) =>
             {
-                if (!Language.All.Any(o => o.Id == value))
+                if (!localizationService.IsSupportedUiLanguage(value))
                 {
                     context.AddFailure("Invalid UI Language value");
                 }

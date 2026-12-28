@@ -4168,5 +4168,9 @@
   "provider.field.f1345270f389d": "Search URL templates",
   "provider.field.f58976fe1396bf": "Optional. Add one catalog|URL or mirror|URL template per line. Put {query} where the encoded search term belongs. Each template must use the same origin as a configured URL, and results must match its format. Browser-verification challenges can use the optional FlareSolverr service.",
   "provider.field.fe9b8363486b09": "FlareSolverr URL",
-  "provider.field.f49b40e588f3d5": "Optional FlareSolverr /v1 endpoint. Direct requests run first; origin-scoped cookies follow validated redirects, and 403/503/517 responses or detected browser challenges are retried through this service."
+  "provider.field.f49b40e588f3d5": "Optional FlareSolverr /v1 endpoint. Direct requests run first; origin-scoped cookies follow validated redirects, and 403/503/517 responses or detected browser challenges are retried through this service.",
+  "ui.book.removeEmptyCopy": "पुस्तक की खाली प्रति हटाएँ",
+  "ui.book.removeEmptyCopyFailed": "यह प्रति नहीं हटाई जा सकी। हो सकता है कि ऐप अब इससे जुड़ी फ़ाइलों को ट्रैक कर रहा हो।",
+  "ui.book.removeEmptyCopyMessage": "सिर्फ़ यह प्रति हटाएँ? फ़ाइलें और बाकी प्रतियाँ आपकी लाइब्रेरी में बनी रहेंगी।",
+  "ui.rootFolder.pathChangeHelpTextWarning": "इससे केवल ChaptarrNG में सहेजे गए पथ बदलते हैं। वही फ़ाइलें नए पथ पर पहले से दिखाई देनी चाहिए। इससे डिस्क पर मीडिया अपनी जगह से नहीं हटता।"
 }

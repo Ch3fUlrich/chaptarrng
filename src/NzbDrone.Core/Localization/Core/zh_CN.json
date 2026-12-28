@@ -4168,5 +4168,9 @@
   "provider.field.f1345270f389d": "Search URL templates",
   "provider.field.f58976fe1396bf": "Optional. Add one catalog|URL or mirror|URL template per line. Put {query} where the encoded search term belongs. Each template must use the same origin as a configured URL, and results must match its format. Browser-verification challenges can use the optional FlareSolverr service.",
   "provider.field.fe9b8363486b09": "FlareSolverr URL",
-  "provider.field.f49b40e588f3d5": "Optional FlareSolverr /v1 endpoint. Direct requests run first; origin-scoped cookies follow validated redirects, and 403/503/517 responses or detected browser challenges are retried through this service."
+  "provider.field.f49b40e588f3d5": "Optional FlareSolverr /v1 endpoint. Direct requests run first; origin-scoped cookies follow validated redirects, and 403/503/517 responses or detected browser challenges are retried through this service.",
+  "ui.book.removeEmptyCopy": "移除无文件的副本",
+  "ui.book.removeEmptyCopyFailed": "无法移除此副本。它现在可能已有关联的受跟踪文件。",
+  "ui.book.removeEmptyCopyMessage": "仅移除此副本？文件和其他副本将保留在书库中。",
+  "ui.rootFolder.pathChangeHelpTextWarning": "此操作只会更新 ChaptarrNG 保存的路径，不会移动磁盘上的媒体文件。原有文件必须已能通过新路径访问。"
 }

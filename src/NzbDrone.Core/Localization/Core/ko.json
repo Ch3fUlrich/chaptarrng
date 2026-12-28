@@ -4168,5 +4168,9 @@
   "provider.field.f1345270f389d": "Search URL templates",
   "provider.field.f58976fe1396bf": "Optional. Add one catalog|URL or mirror|URL template per line. Put {query} where the encoded search term belongs. Each template must use the same origin as a configured URL, and results must match its format. Browser-verification challenges can use the optional FlareSolverr service.",
   "provider.field.fe9b8363486b09": "FlareSolverr URL",
-  "provider.field.f49b40e588f3d5": "Optional FlareSolverr /v1 endpoint. Direct requests run first; origin-scoped cookies follow validated redirects, and 403/503/517 responses or detected browser challenges are retried through this service."
+  "provider.field.f49b40e588f3d5": "Optional FlareSolverr /v1 endpoint. Direct requests run first; origin-scoped cookies follow validated redirects, and 403/503/517 responses or detected browser challenges are retried through this service.",
+  "ui.book.removeEmptyCopy": "빈 책 사본 제거",
+  "ui.book.removeEmptyCopyFailed": "이 사본을 제거하지 못했습니다. 이제 추적 중인 파일이 있을 수 있습니다.",
+  "ui.book.removeEmptyCopyMessage": "이 사본만 제거할까요? 파일과 다른 사본은 라이브러리에 그대로 남습니다.",
+  "ui.rootFolder.pathChangeHelpTextWarning": "ChaptarrNG에 저장된 경로만 업데이트합니다. 새 경로에서 이미 동일한 파일에 접근할 수 있어야 하며, 디스크에 있는 미디어 파일은 이동하지 않습니다."
 }

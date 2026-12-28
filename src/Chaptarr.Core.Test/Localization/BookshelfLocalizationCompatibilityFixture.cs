@@ -64,6 +64,23 @@ namespace Chaptarr.Core.Test.Localization
         }
 
         [Test]
+        public void registry_only_ui_locales_should_be_accepted_and_read_as_english_by_predecessor_clients()
+        {
+            File.WriteAllText(Path.Combine(_root, "Localization", "Core", "ui-locales.json"), "{\"locales\":[{\"id\":1003,\"tag\":\"fa\",\"file\":\"fa\"}]}");
+            var config = new Mock<IConfigService>();
+            config.SetupGet(service => service.UILanguage).Returns(1003);
+            var folders = new Mock<IAppFolderInfo>();
+            folders.SetupGet(info => info.StartUpFolder).Returns(_root);
+            var service = new LocalizationService(config.Object, folders.Object, new CacheManager(), LogManager.GetCurrentClassLogger());
+
+            Assert.That(service.IsSupportedUiLanguage(1003), Is.True);
+            Assert.That(service.IsSupportedUiLanguage(31), Is.True);
+            Assert.That(service.IsSupportedUiLanguage(9999), Is.False);
+            Assert.That(service.GetCurrentLocale(), Is.EqualTo("fa"));
+            Assert.That(service.GetBookshelfLocalizationDictionary()["Shared"], Is.EqualTo("Legacy English"));
+        }
+
+        [Test]
         public void language_changes_should_invalidate_native_and_legacy_caches()
         {
             var language = 1;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -23,6 +24,8 @@ namespace NzbDrone.Core.Localization
         Dictionary<string, string> GetBookshelfLocalizationDictionary() => GetLocalizationDictionary();
 
         string GetCurrentLocale();
+
+        bool IsSupportedUiLanguage(int id) => Language.All.Any(language => language.Id == id);
 
         string GetLocalizedString(string phrase);
         string GetLocalizedString(string phrase, Dictionary<string, object> tokens);
@@ -53,6 +56,13 @@ namespace NzbDrone.Core.Localization
             _uiLocales = LoadUiLocaleRegistry(appFolderInfo.StartUpFolder, logger);
         }
 
+        public bool IsSupportedUiLanguage(int id)
+        {
+            // The UI registry adds interface languages (and regional variants) that
+            // are not release languages, so they are absent from Language.All.
+            return _uiLocales.ContainsKey(id) || Language.All.Any(language => language.Id == id);
+        }
+
         public string GetCurrentLocale()
         {
             return GetSetLocale().Tag;
@@ -67,7 +77,9 @@ namespace NzbDrone.Core.Localization
         {
             // Preserve the predecessor's language IDs and regional fallback,
             // independently of the native UI registry's newer locale aliases.
-            var isoLanguage = IsoLanguages.Get((Language)_configService.UILanguage) ?? IsoLanguages.Get(Language.English);
+            // Predecessor clients know only release languages; newer UI locales read as English.
+            var uiLanguage = Language.All.FirstOrDefault(language => language.Id == _configService.UILanguage) ?? Language.English;
+            var isoLanguage = IsoLanguages.Get(uiLanguage) ?? IsoLanguages.Get(Language.English);
             var culture = isoLanguage.TwoLetterCode;
             if (isoLanguage.CountryCode.IsNotNullOrWhiteSpace())
             {

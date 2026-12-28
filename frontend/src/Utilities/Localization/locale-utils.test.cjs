@@ -95,8 +95,8 @@ test('shows only locales with actual non-English catalog values', () => {
   const selectable = getSelectableUiLocales(localeRegistry.locales);
   const hidden = localeRegistry.locales.filter((locale) => !locale.uiSelectable).map((locale) => locale.tag);
 
-  assert.deepEqual(hidden, ['az', 'kk', 'ms', 'uz']);
-  assert.equal(selectable.length, 33);
+  assert.deepEqual(hidden, []);
+  assert.equal(selectable.length, 37);
 
   for (const locale of localeRegistry.locales) {
     assert.equal(typeof locale.englishName, 'string');
