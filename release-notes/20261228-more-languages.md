@@ -6,4 +6,4 @@ action: none
 breaking: false
 ---
 
-The language selector now offers 14 more languages, the first-run setup page is translated, and Arabic lays out right to left. Translations are machine-drafted.
+The interface offers 14 additional languages, the first-run setup page is translated, and Arabic lays out right to left. Language selection now saves for Persian, Ukrainian, Bengali, Malay, and regional variants. New translations are machine-drafted.
