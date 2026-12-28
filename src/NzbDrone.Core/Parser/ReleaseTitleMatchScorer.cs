@@ -490,7 +490,7 @@ namespace NzbDrone.Core.Parser
                 return true;
             }
 
-            return MetadataTokens.Contains(token) ||
+            return (MetadataTokens.Contains(token) || GermanShortTitleMetadata.Contains(token)) ||
                    YearTokenRegex.IsMatch(token) ||
                    token.All(char.IsDigit) ||
                    CompactMetadataCodeRegex.IsMatch(token) ||
