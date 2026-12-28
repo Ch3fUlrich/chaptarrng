@@ -4172,5 +4172,14 @@
   "ui.book.removeEmptyCopy": "Hapus salinan buku kosong",
   "ui.book.removeEmptyCopyFailed": "Salinan ini tidak dapat dihapus. Salinan ini mungkin sudah memiliki berkas yang dilacak.",
   "ui.book.removeEmptyCopyMessage": "Hapus salinan ini saja? Berkas dan salinan lain akan tetap ada di pustaka Anda.",
-  "ui.rootFolder.pathChangeHelpTextWarning": "Perubahan ini hanya memperbarui jalur yang tersimpan di ChaptarrNG. Berkas yang sama harus sudah terlihat di jalur baru; perubahan ini tidak memindahkan media di disk."
+  "ui.rootFolder.pathChangeHelpTextWarning": "Perubahan ini hanya memperbarui jalur yang tersimpan di ChaptarrNG. Berkas yang sama harus sudah terlihat di jalur baru; perubahan ini tidak memindahkan media di disk.",
+  "ui.auth.setup.title": "Siapkan ChaptarrNG",
+  "ui.auth.setup.instructions": "Buka file setup-token di folder data ChaptarrNG Anda. Di Docker, file ini ada di /config/setup-token. Tempel isinya untuk melanjutkan dan membuat akun Anda.",
+  "ui.auth.setup.token": "Token penyiapan",
+  "ui.auth.setup.continue": "Lanjutkan penyiapan",
+  "ui.auth.setup.tokenMismatch": "Token penyiapan tidak cocok. Salin token yang berlaku saat ini, lalu coba lagi.",
+  "ui.auth.provider.continue": "Lanjutkan dengan {provider}",
+  "ui.auth.provider.guide": "Panduan penyiapan {provider}",
+  "ui.auth.provider.guideLabel": "Panduan penyiapan penyedia identitas {provider} (terbuka di tab baru)",
+  "ui.auth.provider.generic": "penyedia identitas"
 }

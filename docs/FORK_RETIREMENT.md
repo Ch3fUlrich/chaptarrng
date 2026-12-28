@@ -44,24 +44,24 @@ the official Chaptarr 0.9.1000 container. We did not import real books.
 ### BookshelfNG
 
 [BookshelfNG](https://github.com/snapetech-org/bookshelfng) has already ended and points its users here, so it has no
-separate list. Most languages in the ChaptarrNG selector are now nearly complete.
-Others lost ground in the move: Finnish was 89% translated in BookshelfNG and is
-27% here.
+separate list. The languages in the ChaptarrNG selector are now nearly
+complete, though mostly as new machine drafts.
 
 ## Languages
 
 | December 28, 2026                 | Chaptarr                          | ChaptarrNG    |
 | --------------------------------- | --------------------------------- | ------------- |
-| English messages                  | 2,367                             | 4,180         |
+| English messages                  | 2,367                             | 4,189         |
 | Languages besides English         | 44                                | 51            |
-| Languages at least 90% translated | 0                                 | 33            |
-| Next best                         | 46% (Finnish, Simplified Chinese) | 27% (Finnish) |
-| Languages with nothing translated | 10                                | 9             |
+| Languages at least 90% translated | 0                                 | 47            |
+| Best of the rest                  | 46% (Finnish, Simplified Chinese) | under 1%      |
+| Languages with nothing translated | 10                                | 0             |
 
-ChaptarrNG has 33 language catalogs at 97% to 99%, covering every choice in its
-language selector. The translations are machine-drafted and not reviewed by
-native speakers. Outside those, Chaptarr is sometimes ahead: Catalan, for
-example, is 45% translated in Chaptarr and 26% in ChaptarrNG.
+ChaptarrNG has 47 language catalogs at 97% to 99%. The other four are regional
+variants (Latin American Spanish, Canadian French, European Portuguese and
+Simplified Chinese script) that hold only differences and otherwise fall back to
+their parent language. The translations are machine-drafted and not reviewed by
+native speakers.
 
 A message counts as translated when it exists and differs from the English. Empty
 language files are counted as having nothing translated.

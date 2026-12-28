@@ -4172,5 +4172,14 @@
   "ui.book.removeEmptyCopy": "Remover cópia vazia",
   "ui.book.removeEmptyCopyFailed": "Não foi possível remover esta cópia. Ela pode ter arquivos associados agora.",
   "ui.book.removeEmptyCopyMessage": "Remover apenas esta cópia? Os arquivos e as outras cópias permanecerão na sua biblioteca.",
-  "ui.rootFolder.pathChangeHelpTextWarning": "Isso só atualiza os caminhos salvos no ChaptarrNG. Os mesmos arquivos já devem estar acessíveis no novo caminho, pois essa alteração não move os arquivos de mídia no disco."
+  "ui.rootFolder.pathChangeHelpTextWarning": "Isso só atualiza os caminhos salvos no ChaptarrNG. Os mesmos arquivos já devem estar acessíveis no novo caminho, pois essa alteração não move os arquivos de mídia no disco.",
+  "ui.auth.setup.title": "Configurar o ChaptarrNG",
+  "ui.auth.setup.instructions": "Abra o arquivo setup-token na pasta de dados do ChaptarrNG. No Docker, o caminho é /config/setup-token. Cole o conteúdo do arquivo para continuar e criar sua conta.",
+  "ui.auth.setup.token": "Token de configuração",
+  "ui.auth.setup.continue": "Continuar configuração",
+  "ui.auth.setup.tokenMismatch": "O token de configuração informado não corresponde ao atual. Copie o token atual e tente novamente.",
+  "ui.auth.provider.continue": "Continuar com {provider}",
+  "ui.auth.provider.guide": "Guia de configuração: {provider}",
+  "ui.auth.provider.guideLabel": "Guia de configuração do provedor de identidade {provider} (abre em uma nova aba)",
+  "ui.auth.provider.generic": "provedor de identidade"
 }

@@ -4172,5 +4172,14 @@
   "ui.book.removeEmptyCopy": "Gỡ bản sao sách trống",
   "ui.book.removeEmptyCopyFailed": "Không thể gỡ bản sao này. Có thể bản sao này hiện có tập tin đang được theo dõi.",
   "ui.book.removeEmptyCopyMessage": "Chỉ gỡ bản sao này? Các tập tin và bản sao khác vẫn sẽ nằm trong thư viện của bạn.",
-  "ui.rootFolder.pathChangeHelpTextWarning": "Thao tác này chỉ cập nhật các đường dẫn đã lưu trong ChaptarrNG. Các tập tin đó phải truy cập được từ đường dẫn mới trước khi cập nhật. Thao tác này không di chuyển dữ liệu trên ổ đĩa."
+  "ui.rootFolder.pathChangeHelpTextWarning": "Thao tác này chỉ cập nhật các đường dẫn đã lưu trong ChaptarrNG. Các tập tin đó phải truy cập được từ đường dẫn mới trước khi cập nhật. Thao tác này không di chuyển dữ liệu trên ổ đĩa.",
+  "ui.auth.setup.title": "Thiết lập ChaptarrNG",
+  "ui.auth.setup.instructions": "Mở tệp setup-token trong thư mục dữ liệu của ChaptarrNG. Nếu dùng Docker, tệp nằm tại /config/setup-token. Dán nội dung tệp để tiếp tục và tạo tài khoản.",
+  "ui.auth.setup.token": "Mã thiết lập",
+  "ui.auth.setup.continue": "Tiếp tục thiết lập",
+  "ui.auth.setup.tokenMismatch": "Mã thiết lập không khớp. Hãy sao chép mã hiện tại rồi thử lại.",
+  "ui.auth.provider.continue": "Tiếp tục với {provider}",
+  "ui.auth.provider.guide": "Hướng dẫn thiết lập {provider}",
+  "ui.auth.provider.guideLabel": "Hướng dẫn thiết lập nhà cung cấp danh tính {provider} (mở trong thẻ mới)",
+  "ui.auth.provider.generic": "nhà cung cấp danh tính"
 }

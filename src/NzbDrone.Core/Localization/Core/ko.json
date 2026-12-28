@@ -4172,5 +4172,14 @@
   "ui.book.removeEmptyCopy": "빈 책 사본 제거",
   "ui.book.removeEmptyCopyFailed": "이 사본을 제거하지 못했습니다. 이제 추적 중인 파일이 있을 수 있습니다.",
   "ui.book.removeEmptyCopyMessage": "이 사본만 제거할까요? 파일과 다른 사본은 라이브러리에 그대로 남습니다.",
-  "ui.rootFolder.pathChangeHelpTextWarning": "ChaptarrNG에 저장된 경로만 업데이트합니다. 새 경로에서 이미 동일한 파일에 접근할 수 있어야 하며, 디스크에 있는 미디어 파일은 이동하지 않습니다."
+  "ui.rootFolder.pathChangeHelpTextWarning": "ChaptarrNG에 저장된 경로만 업데이트합니다. 새 경로에서 이미 동일한 파일에 접근할 수 있어야 하며, 디스크에 있는 미디어 파일은 이동하지 않습니다.",
+  "ui.auth.setup.title": "ChaptarrNG 초기 설정",
+  "ui.auth.setup.instructions": "ChaptarrNG 데이터 폴더에서 setup-token 파일을 여세요. Docker에서는 /config/setup-token 경로에 있습니다. 파일 내용을 붙여넣어 설정을 계속하고 계정을 만드세요.",
+  "ui.auth.setup.token": "설정 토큰",
+  "ui.auth.setup.continue": "설정 계속",
+  "ui.auth.setup.tokenMismatch": "설정 토큰이 일치하지 않습니다. 현재 토큰을 복사해 다시 시도하세요.",
+  "ui.auth.provider.continue": "{provider}(으)로 계속",
+  "ui.auth.provider.guide": "{provider} 설정 가이드",
+  "ui.auth.provider.guideLabel": "{provider} ID 공급자 설정 가이드(새 탭에서 열림)",
+  "ui.auth.provider.generic": "ID 공급자"
 }

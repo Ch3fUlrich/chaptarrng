@@ -6,7 +6,6 @@ const test = require('node:test');
 const {
   applyDocumentLocale,
   getCurrentLocale,
-  getDocumentDirectionForLocale,
   getDirectionForLocale,
   getSelectableUiLocales,
   getUiLocaleOptionLabel,
@@ -71,8 +70,8 @@ test('normalizes locale tags and derives direction from language or script', () 
   assert.equal(getDirectionForLocale('az-Latn'), 'ltr');
   assert.equal(getDirectionForLocale('zh-Hant'), 'ltr');
   assert.equal(getDirectionForLocale('en-US'), 'ltr');
-  assert.equal(getDocumentDirectionForLocale('ar-EG'), 'ltr');
-  assert.equal(getDocumentDirectionForLocale('fa'), 'rtl');
+  assert.equal(applyDocumentLocale('ar-EG', { lang: '', dir: '' }).direction, 'rtl');
+  assert.equal(applyDocumentLocale('fa', { lang: '', dir: '' }).direction, 'rtl');
 });
 
 test('applies lang and direction to the document root', () => {
@@ -83,12 +82,11 @@ test('applies lang and direction to the document root', () => {
   assert.equal(getCurrentLocale(root), 'fa-IR');
 });
 
-test('keeps Arabic language metadata while gating whole-document RTL for layout review', () => {
+test('lays out the whole document right to left for Arabic', () => {
   const root = { lang: '', dir: '' };
-  assert.equal(getDirectionForLocale('ar'), 'rtl');
-  assert.deepEqual(applyDocumentLocale('ar', root), { tag: 'ar', direction: 'ltr' });
+  assert.deepEqual(applyDocumentLocale('ar', root), { tag: 'ar', direction: 'rtl' });
   assert.equal(root.lang, 'ar');
-  assert.equal(root.dir, 'ltr');
+  assert.equal(root.dir, 'rtl');
 });
 
 test('shows only locales with actual non-English catalog values', () => {
@@ -96,7 +94,7 @@ test('shows only locales with actual non-English catalog values', () => {
   const hidden = localeRegistry.locales.filter((locale) => !locale.uiSelectable).map((locale) => locale.tag);
 
   assert.deepEqual(hidden, []);
-  assert.equal(selectable.length, 37);
+  assert.equal(selectable.length, 51);
 
   for (const locale of localeRegistry.locales) {
     assert.equal(typeof locale.englishName, 'string');

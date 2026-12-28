@@ -89,8 +89,20 @@ test('historical source ledger retains its 69-key inventory and current IDs rema
     'ui.book.searchOtherFormatSummary',
     'ui.book.searchOtherFormatStartError'
   ];
-  assert.equal(Object.keys(english).length, currentSourceSnapshot.counts.englishSourceIds + otherFormatSearchIds.length);
-  for (const id of otherFormatSearchIds) assert.equal(typeof english[id], 'string', id);
+  const signInPageIds = [
+    'ui.auth.setup.title',
+    'ui.auth.setup.instructions',
+    'ui.auth.setup.token',
+    'ui.auth.setup.continue',
+    'ui.auth.setup.tokenMismatch',
+    'ui.auth.provider.continue',
+    'ui.auth.provider.guide',
+    'ui.auth.provider.guideLabel',
+    'ui.auth.provider.generic'
+  ];
+  const addedIds = [...otherFormatSearchIds, ...signInPageIds];
+  assert.equal(Object.keys(english).length, currentSourceSnapshot.counts.englishSourceIds + addedIds.length);
+  for (const id of addedIds) assert.equal(typeof english[id], 'string', id);
   const reviewedIds = [...new Set([...ledger.newSourceIds, ...wrapperAudit.sourceIds, ...ledger.reusedSourceIds])];
   for (const id of reviewedIds) assert.equal(typeof english[id], 'string', id);
   for (const locale of localeRegistry.locales.filter(({ tag }) => tags.has(tag))) {

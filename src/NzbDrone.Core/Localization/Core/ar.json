@@ -4172,5 +4172,14 @@
   "ui.book.removeEmptyCopy": "إزالة نسخة الكتاب الفارغة",
   "ui.book.removeEmptyCopyFailed": "تعذّرت إزالة هذه النسخة. قد تكون مرتبطة الآن بملفات يتتبّعها التطبيق.",
   "ui.book.removeEmptyCopyMessage": "هل تريد إزالة هذه النسخة فقط؟ ستبقى الملفات والنسخ الأخرى في مكتبتك.",
-  "ui.rootFolder.pathChangeHelpTextWarning": "يُحدّث هذا الإجراء المسارات المحفوظة في ChaptarrNG فقط. يجب أن تكون الملفات نفسها ظاهرة بالفعل في المسار الجديد؛ فهذا الإجراء لا ينقل ملفات الوسائط على القرص."
+  "ui.rootFolder.pathChangeHelpTextWarning": "يُحدّث هذا الإجراء المسارات المحفوظة في ChaptarrNG فقط. يجب أن تكون الملفات نفسها ظاهرة بالفعل في المسار الجديد؛ فهذا الإجراء لا ينقل ملفات الوسائط على القرص.",
+  "ui.auth.setup.title": "إعداد ChaptarrNG",
+  "ui.auth.setup.instructions": "افتح ملف setup-token في مجلد بيانات ChaptarrNG. في Docker، مسار الملف هو /config/setup-token. ألصق محتواه لمتابعة الإعداد وإنشاء حسابك.",
+  "ui.auth.setup.token": "رمز الإعداد",
+  "ui.auth.setup.continue": "متابعة الإعداد",
+  "ui.auth.setup.tokenMismatch": "رمز الإعداد المُدخل غير مطابق. انسخ الرمز الحالي وحاول مجددًا.",
+  "ui.auth.provider.continue": "المتابعة عبر {provider}",
+  "ui.auth.provider.guide": "دليل إعداد {provider}",
+  "ui.auth.provider.guideLabel": "دليل إعداد موفّر الهوية {provider} (يُفتح في علامة تبويب جديدة)",
+  "ui.auth.provider.generic": "موفّر الهوية"
 }

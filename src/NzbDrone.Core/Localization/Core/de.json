@@ -4172,5 +4172,14 @@
   "ui.book.removeEmptyCopy": "Leere Buchkopie entfernen",
   "ui.book.removeEmptyCopyFailed": "Diese Kopie konnte nicht entfernt werden. Möglicherweise sind ihr inzwischen Dateien zugeordnet.",
   "ui.book.removeEmptyCopyMessage": "Nur diese Kopie entfernen? Dateien und andere Kopien bleiben in deiner Bibliothek.",
-  "ui.rootFolder.pathChangeHelpTextWarning": "Damit werden nur die in ChaptarrNG gespeicherten Pfade aktualisiert. Dieselben Dateien müssen unter dem neuen Pfad bereits sichtbar sein. Die Mediendateien werden dabei nicht auf dem Datenträger verschoben."
+  "ui.rootFolder.pathChangeHelpTextWarning": "Damit werden nur die in ChaptarrNG gespeicherten Pfade aktualisiert. Dieselben Dateien müssen unter dem neuen Pfad bereits sichtbar sein. Die Mediendateien werden dabei nicht auf dem Datenträger verschoben.",
+  "ui.auth.setup.title": "ChaptarrNG einrichten",
+  "ui.auth.setup.instructions": "Öffnen Sie die Datei setup-token im Datenordner von ChaptarrNG. In Docker finden Sie sie unter /config/setup-token. Fügen Sie den Inhalt der Datei ein, um fortzufahren und Ihr Konto zu erstellen.",
+  "ui.auth.setup.token": "Einrichtungstoken",
+  "ui.auth.setup.continue": "Einrichtung fortsetzen",
+  "ui.auth.setup.tokenMismatch": "Das eingegebene Einrichtungstoken stimmt nicht mit dem aktuellen Token überein. Kopieren Sie das aktuelle Token und versuchen Sie es erneut.",
+  "ui.auth.provider.continue": "Weiter mit {provider}",
+  "ui.auth.provider.guide": "Einrichtungsanleitung für {provider}",
+  "ui.auth.provider.guideLabel": "Anleitung zum Einrichten des Identitätsanbieters {provider} (öffnet sich in einem neuen Tab)",
+  "ui.auth.provider.generic": "Identitätsanbieter"
 }

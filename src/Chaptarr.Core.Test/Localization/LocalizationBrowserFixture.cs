@@ -56,7 +56,7 @@ namespace Chaptarr.Core.Test.Localization
             {
                 var locales = new[]
                 {
-                    (Name: "العربية — Arabic", Tag: "ar", Id: 31, Direction: "ltr"),
+                    (Name: "العربية — Arabic", Tag: "ar", Id: 31, Direction: "rtl"),
                     (Name: "فارسی — Persian", Tag: "fa", Id: 1003, Direction: "rtl"),
                     (Name: "עברית — Hebrew", Tag: "he", Id: 23, Direction: "rtl")
                 };
@@ -117,7 +117,7 @@ namespace Chaptarr.Core.Test.Localization
 
                 await page.GotoAsync(new Uri(_baseUri, "unmapped").ToString());
                 await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
-                await page.WaitForFunctionAsync("() => document.documentElement.dir === 'ltr'");
+                await page.WaitForFunctionAsync("() => document.documentElement.dir === 'rtl'");
                 Assert.That(await page.GetByRole(AriaRole.Navigation).CountAsync(), Is.GreaterThan(0));
 
                 var importButtons = page.GetByRole(

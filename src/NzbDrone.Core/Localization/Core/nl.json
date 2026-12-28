@@ -4073,5 +4073,14 @@
     "provider.field.f1345270f389d": "Sjablonen voor zoek-URL’s",
     "provider.field.f58976fe1396bf": "Optioneel. Voeg per regel één sjabloon toe: catalog|URL of mirror|URL. Zet {query} op de plek van de gecodeerde zoekterm. Elk sjabloon moet dezelfde origin hebben als een ingestelde URL en de resultaten moeten overeenkomen met het formaat van die URL. Voor browserverificatie kan de optionele FlareSolverr-service worden gebruikt.",
     "provider.field.fe9b8363486b09": "FlareSolverr-URL",
-    "provider.field.f49b40e588f3d5": "Optioneel /v1-eindpunt van FlareSolverr. Directe verzoeken worden eerst geprobeerd. Cookies die aan een origin zijn gebonden, worden bij gevalideerde omleidingen meegestuurd. Bij een 403/503/517-respons of gedetecteerde browserverificatie wordt het verzoek opnieuw via deze service uitgevoerd."
+    "provider.field.f49b40e588f3d5": "Optioneel /v1-eindpunt van FlareSolverr. Directe verzoeken worden eerst geprobeerd. Cookies die aan een origin zijn gebonden, worden bij gevalideerde omleidingen meegestuurd. Bij een 403/503/517-respons of gedetecteerde browserverificatie wordt het verzoek opnieuw via deze service uitgevoerd.",
+    "ui.auth.setup.title": "ChaptarrNG instellen",
+    "ui.auth.setup.instructions": "Open het bestand setup-token in de gegevensmap van ChaptarrNG. In Docker vind je het op /config/setup-token. Plak de inhoud om verder te gaan en je account aan te maken.",
+    "ui.auth.setup.token": "Installatietoken",
+    "ui.auth.setup.continue": "Verder met instellen",
+    "ui.auth.setup.tokenMismatch": "Het installatietoken komt niet overeen. Kopieer het huidige token en probeer het opnieuw.",
+    "ui.auth.provider.continue": "Doorgaan met {provider}",
+    "ui.auth.provider.guide": "Installatiehandleiding voor {provider}",
+    "ui.auth.provider.guideLabel": "Installatiehandleiding voor identiteitsprovider {provider} (opent in een nieuw tabblad)",
+    "ui.auth.provider.generic": "identiteitsprovider"
 }

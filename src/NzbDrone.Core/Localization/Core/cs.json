@@ -4124,5 +4124,14 @@
     "provider.field.f1345270f389d": "Šablony vyhledávacích URL",
     "provider.field.f58976fe1396bf": "Volitelné. Na každý řádek zadejte jednu šablonu catalog|URL nebo mirror|URL. Na místo pro zakódovaný hledaný výraz vložte {query}. Každá šablona musí mít stejný původ jako některá z nastavených adres URL a výsledky musí odpovídat formátu šablony. K ověření prohlížeče lze využít volitelnou službu FlareSolverr.",
     "provider.field.fe9b8363486b09": "URL služby FlareSolverr",
-    "provider.field.f49b40e588f3d5": "Volitelný koncový bod /v1 služby FlareSolverr. Požadavky se nejprve odesílají přímo. Soubory cookie omezené na původ se předávají při ověřených přesměrováních. Při odpovědi 403/503/517 nebo zjištění požadavku na ověření prohlížeče se požadavek zopakuje přes tuto službu."
+    "provider.field.f49b40e588f3d5": "Volitelný koncový bod /v1 služby FlareSolverr. Požadavky se nejprve odesílají přímo. Soubory cookie omezené na původ se předávají při ověřených přesměrováních. Při odpovědi 403/503/517 nebo zjištění požadavku na ověření prohlížeče se požadavek zopakuje přes tuto službu.",
+    "ui.auth.setup.title": "Nastavení ChaptarrNG",
+    "ui.auth.setup.instructions": "Otevřete soubor setup-token v datové složce aplikace ChaptarrNG. V Dockeru ho najdete na cestě /config/setup-token. Vložte obsah souboru, abyste mohli pokračovat a vytvořit si účet.",
+    "ui.auth.setup.token": "Token pro nastavení",
+    "ui.auth.setup.continue": "Pokračovat v nastavení",
+    "ui.auth.setup.tokenMismatch": "Zadaný token neodpovídá. Zkopírujte aktuální token a zkuste to znovu.",
+    "ui.auth.provider.continue": "Pokračovat přes {provider}",
+    "ui.auth.provider.guide": "Návod k nastavení: {provider}",
+    "ui.auth.provider.guideLabel": "Návod k nastavení poskytovatele identity: {provider} (otevře se na nové kartě)",
+    "ui.auth.provider.generic": "poskytovatel identity"
 }

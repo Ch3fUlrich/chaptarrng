@@ -40,7 +40,7 @@ Use docs/localization/terminology.json for canonical product terms, meanings, tr
 
 Use translatePlural with .zero, .one, .two, .few, .many, and .other suffix keys; Intl.PluralRules selects the locale category, with .other as the fallback. Use translateSelect with selector suffixes and an .other fallback. Format user-facing dates, numbers, and units with Utilities/Localization/formatters.cjs. Numeric form input is localized for display and parsing while its emitted JavaScript number remains canonical.
 
-Document `lang` comes from the selected locale. Whole-document Arabic `dir=rtl` is gated off until shared layouts use direction-safe logical positioning and pass headed visual review; Arabic therefore keeps `lang=ar` while the document root remains LTR. Persian and Hebrew retain RTL root direction. Per-field direction and mixed-script isolation remain active. The PostCSS logical-property pass rewrites physical left/right layout declarations. Text from books, authors, filenames, and imported metadata is isolated with <bdi dir="auto">; input values and API/path values are not transformed.
+Document `lang` and `dir` both come from the selected locale, so Arabic, Persian and Hebrew lay out right to left. Components that position themselves in script, such as the sidebar drawer and its swipe gestures, must measure from the start edge. Per-field direction and mixed-script isolation remain active. The PostCSS logical-property pass rewrites physical left/right layout declarations. Text from books, authors, filenames, and imported metadata is isolated with <bdi dir="auto">; input values and API/path values are not transformed.
 
 ## Browser acceptance
 
@@ -48,4 +48,4 @@ Use a headed browser session in the Agentic VM against an isolated local instanc
 
     CHAPTARR_LOCALIZATION_BROWSER_URL=http://127.0.0.1:8787/ dotnet test src/Chaptarr.Core.Test/Chaptarr.Core.Test.csproj --filter TestCategory=LocalizationBrowser
 
-The fixture switches through Arabic, Persian, and Hebrew in the UI, checks Arabic's gated LTR root and Persian/Hebrew RTL roots, keyboard access to the language combobox, navigation, the books table, the unmapped/import screen, the keyboard-shortcuts dialog, mixed-direction input, and narrow 200% text layout. It restores the original UI language after the run. Use a disposable local database because the browser flow saves the UI language while it runs.
+The fixture switches through Arabic, Persian, and Hebrew in the UI, checks the Arabic, Persian and Hebrew RTL roots, keyboard access to the language combobox, navigation, the books table, the unmapped/import screen, the keyboard-shortcuts dialog, mixed-direction input, and narrow 200% text layout. It restores the original UI language after the run. Use a disposable local database because the browser flow saves the UI language while it runs.

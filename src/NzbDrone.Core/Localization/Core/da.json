@@ -4079,5 +4079,14 @@
     "provider.field.f1345270f389d": "Skabeloner til søge-URL'er",
     "provider.field.f58976fe1396bf": "Valgfrit. Tilføj én catalog|URL- eller mirror|URL-skabelon pr. linje. Indsæt {query} dér, hvor det kodede søgeord skal stå. Hver skabelon skal have samme oprindelse som en konfigureret URL, og resultaterne skal passe til skabelonens format. Den valgfrie FlareSolverr-tjeneste kan bruges til at håndtere browserkontrol.",
     "provider.field.fe9b8363486b09": "FlareSolverr-URL",
-    "provider.field.f49b40e588f3d5": "Valgfrit /v1-endepunkt til FlareSolverr. Direkte anmodninger forsøges først. Cookies, der er afgrænset til oprindelsen, følger godkendte omdirigeringer. Ved svar med statuskode 403/503/517, eller hvis der registreres browserkontrol, forsøges anmodningen igen via tjenesten."
+    "provider.field.f49b40e588f3d5": "Valgfrit /v1-endepunkt til FlareSolverr. Direkte anmodninger forsøges først. Cookies, der er afgrænset til oprindelsen, følger godkendte omdirigeringer. Ved svar med statuskode 403/503/517, eller hvis der registreres browserkontrol, forsøges anmodningen igen via tjenesten.",
+    "ui.auth.setup.title": "Konfigurer ChaptarrNG",
+    "ui.auth.setup.instructions": "Åbn filen setup-token i din ChaptarrNG-datamappe. I Docker ligger den på /config/setup-token. Indsæt filens indhold for at fortsætte og oprette din konto.",
+    "ui.auth.setup.token": "Opsætningstoken",
+    "ui.auth.setup.continue": "Fortsæt opsætningen",
+    "ui.auth.setup.tokenMismatch": "Opsætningstokenet stemmer ikke overens. Kopiér det aktuelle token, og prøv igen.",
+    "ui.auth.provider.continue": "Fortsæt med {provider}",
+    "ui.auth.provider.guide": "Opsætningsvejledning til {provider}",
+    "ui.auth.provider.guideLabel": "Vejledning til opsætning af {provider} som identitetsudbyder (åbner i en ny fane)",
+    "ui.auth.provider.generic": "identitetsudbyder"
 }

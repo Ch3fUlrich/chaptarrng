@@ -4172,5 +4172,14 @@
   "ui.book.removeEmptyCopy": "Retirer l’exemplaire sans fichier",
   "ui.book.removeEmptyCopyFailed": "Impossible de retirer cet exemplaire. Il est possible que des fichiers y soient désormais associés.",
   "ui.book.removeEmptyCopyMessage": "Retirer uniquement cet exemplaire ? Les fichiers et les autres exemplaires resteront dans votre bibliothèque.",
-  "ui.rootFolder.pathChangeHelpTextWarning": "Seuls les chemins enregistrés dans ChaptarrNG sont mis à jour. Les mêmes fichiers doivent déjà être accessibles au nouveau chemin : cette opération ne déplace aucun média sur le disque."
+  "ui.rootFolder.pathChangeHelpTextWarning": "Seuls les chemins enregistrés dans ChaptarrNG sont mis à jour. Les mêmes fichiers doivent déjà être accessibles au nouveau chemin : cette opération ne déplace aucun média sur le disque.",
+  "ui.auth.setup.title": "Configurer ChaptarrNG",
+  "ui.auth.setup.instructions": "Ouvrez le fichier setup-token dans le dossier de données de ChaptarrNG. Dans Docker, il se trouve à l’emplacement /config/setup-token. Collez son contenu pour continuer et créer votre compte.",
+  "ui.auth.setup.token": "Jeton de configuration",
+  "ui.auth.setup.continue": "Poursuivre la configuration",
+  "ui.auth.setup.tokenMismatch": "Le jeton de configuration saisi ne correspond pas. Copiez le jeton actuel et réessayez.",
+  "ui.auth.provider.continue": "Continuer avec {provider}",
+  "ui.auth.provider.guide": "Guide de configuration pour {provider}",
+  "ui.auth.provider.guideLabel": "Guide de configuration du fournisseur d’identité {provider} (s’ouvre dans un nouvel onglet)",
+  "ui.auth.provider.generic": "fournisseur d’identité"
 }

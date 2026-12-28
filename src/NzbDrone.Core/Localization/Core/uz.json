@@ -4122,5 +4122,14 @@
   "provider.field.f1345270f389d": "Qidiruv URL shablonlari",
   "provider.field.f58976fe1396bf": "Ixtiyoriy. Har bir qatorga bittadan catalog|URL yoki mirror|URL shablonini kiriting. Kodlangan qidiruv so‘rovi o‘rniga {query} yozing. Har bir shablonning protokoli, xosti va porti sozlangan URL manzillaridan biriniki bilan bir xil bo‘lishi, natijalar esa shu URL formatiga mos kelishi kerak. Brauzer tekshiruvlari uchun ixtiyoriy FlareSolverr xizmatidan foydalanish mumkin.",
   "provider.field.fe9b8363486b09": "FlareSolverr URL manzili",
-  "provider.field.f49b40e588f3d5": "FlareSolverr xizmatining ixtiyoriy /v1 manzili. Avval so‘rovlar bevosita yuboriladi. So‘rov boshqa manzilga yo‘naltirilganda, manzil tekshiriladi va cookie fayllari faqat o‘z protokoli, xosti va portiga mos manzilga yuboriladi. 403/503/517 javobi olinsa yoki brauzer tekshiruvi aniqlansa, so‘rov shu xizmat orqali qayta yuboriladi."
+  "provider.field.f49b40e588f3d5": "FlareSolverr xizmatining ixtiyoriy /v1 manzili. Avval so‘rovlar bevosita yuboriladi. So‘rov boshqa manzilga yo‘naltirilganda, manzil tekshiriladi va cookie fayllari faqat o‘z protokoli, xosti va portiga mos manzilga yuboriladi. 403/503/517 javobi olinsa yoki brauzer tekshiruvi aniqlansa, so‘rov shu xizmat orqali qayta yuboriladi.",
+  "ui.auth.setup.title": "ChaptarrNG’ni sozlash",
+  "ui.auth.setup.instructions": "ChaptarrNG ma’lumotlar jildidagi setup-token faylini oching. Docker’da bu fayl /config/setup-token manzilida joylashgan. Davom etish va hisob yaratish uchun fayl ichidagi tokenni shu yerga joylang.",
+  "ui.auth.setup.token": "Sozlash tokeni",
+  "ui.auth.setup.continue": "Sozlashni davom ettirish",
+  "ui.auth.setup.tokenMismatch": "Sozlash tokeni mos kelmadi. Amaldagi tokenni nusxalab, qayta urinib ko‘ring.",
+  "ui.auth.provider.continue": "{provider} orqali davom etish",
+  "ui.auth.provider.guide": "{provider} uchun sozlash qo‘llanmasi",
+  "ui.auth.provider.guideLabel": "{provider} identifikatsiya provayderini sozlash qo‘llanmasi (yangi varaqda ochiladi)",
+  "ui.auth.provider.generic": "identifikatsiya provayderi"
 }

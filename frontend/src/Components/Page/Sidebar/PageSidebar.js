@@ -265,6 +265,16 @@ function getPositioning() {
   };
 }
 
+// The offsets below are measured from the edge the sidebar sits on, which is
+// the right-hand one in right-to-left layouts.
+function isRightToLeft() {
+  return document.documentElement.dir === 'rtl';
+}
+
+function fromSidebarEdge(touch) {
+  return isRightToLeft() ? window.innerWidth - touch.pageX : touch.pageX;
+}
+
 class PageSidebar extends Component {
   //
   // Lifecycle
@@ -412,7 +422,7 @@ class PageSidebar extends Component {
       return;
     }
 
-    const touchStartX = touches[0].pageX;
+    const touchStartX = fromSidebarEdge(touches[0]);
     const touchStartY = touches[0].pageY;
     const isSidebarVisible = this.props.isSidebarVisible;
 
@@ -433,7 +443,7 @@ class PageSidebar extends Component {
       return;
     }
 
-    const currentTouchX = touches[0].pageX;
+    const currentTouchX = fromSidebarEdge(touches[0]);
     // const currentTouchY = touches[0].pageY;
     // const isSidebarVisible = this.props.isSidebarVisible;
 
@@ -471,7 +481,7 @@ class PageSidebar extends Component {
       return;
     }
 
-    const currentTouch = touches[0].pageX;
+    const currentTouch = fromSidebarEdge(touches[0]);
 
     if (currentTouch > this._touchStartX && currentTouch > 50) {
       this._setSidebarTransform(true, 'none');
@@ -532,7 +542,7 @@ class PageSidebar extends Component {
     if (isSmallScreen) {
       containerStyle = {
         transition,
-        transform: `translateX(${transform}px)`
+        transform: `translateX(${isRightToLeft() ? -transform : transform}px)`
       };
 
       sidebarStyle = {

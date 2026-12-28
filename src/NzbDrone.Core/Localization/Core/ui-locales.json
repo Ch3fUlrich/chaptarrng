@@ -338,6 +338,133 @@
       "direction": "ltr",
       "englishName": "Traditional Chinese",
       "uiSelectable": true
+    },
+    {
+      "id": 1019,
+      "tag": "bs",
+      "name": "bosanski",
+      "file": "bs",
+      "direction": "ltr",
+      "englishName": "Bosnian",
+      "uiSelectable": true
+    },
+    {
+      "id": 1011,
+      "tag": "ca",
+      "name": "català",
+      "file": "ca",
+      "direction": "ltr",
+      "englishName": "Catalan",
+      "uiSelectable": true
+    },
+    {
+      "id": 20,
+      "tag": "el",
+      "name": "Ελληνικά",
+      "file": "el",
+      "direction": "ltr",
+      "englishName": "Greek",
+      "uiSelectable": true
+    },
+    {
+      "id": 1012,
+      "tag": "es-MX",
+      "name": "español (México)",
+      "file": "es_MX",
+      "direction": "ltr",
+      "englishName": "Mexican Spanish",
+      "fallback": "es",
+      "uiSelectable": true
+    },
+    {
+      "id": 1013,
+      "tag": "et",
+      "name": "eesti",
+      "file": "et",
+      "direction": "ltr",
+      "englishName": "Estonian",
+      "uiSelectable": true
+    },
+    {
+      "id": 16,
+      "tag": "fi",
+      "name": "suomi",
+      "file": "fi",
+      "direction": "ltr",
+      "englishName": "Finnish",
+      "uiSelectable": true
+    },
+    {
+      "id": 1014,
+      "tag": "hr",
+      "name": "hrvatski",
+      "file": "hr",
+      "direction": "ltr",
+      "englishName": "Croatian",
+      "uiSelectable": true
+    },
+    {
+      "id": 9,
+      "tag": "is",
+      "name": "íslenska",
+      "file": "is",
+      "direction": "ltr",
+      "englishName": "Icelandic",
+      "uiSelectable": true
+    },
+    {
+      "id": 24,
+      "tag": "lt",
+      "name": "lietuvių",
+      "file": "lt",
+      "direction": "ltr",
+      "englishName": "Lithuanian",
+      "uiSelectable": true
+    },
+    {
+      "id": 1015,
+      "tag": "lv",
+      "name": "latviešu",
+      "file": "lv",
+      "direction": "ltr",
+      "englishName": "Latvian",
+      "uiSelectable": true
+    },
+    {
+      "id": 27,
+      "tag": "ro",
+      "name": "română",
+      "file": "ro",
+      "direction": "ltr",
+      "englishName": "Romanian",
+      "uiSelectable": true
+    },
+    {
+      "id": 1016,
+      "tag": "sk",
+      "name": "slovenčina",
+      "file": "sk",
+      "direction": "ltr",
+      "englishName": "Slovak",
+      "uiSelectable": true
+    },
+    {
+      "id": 1017,
+      "tag": "sr",
+      "name": "српски",
+      "file": "sr",
+      "direction": "ltr",
+      "englishName": "Serbian",
+      "uiSelectable": true
+    },
+    {
+      "id": 1018,
+      "tag": "ta",
+      "name": "தமிழ்",
+      "file": "ta",
+      "direction": "ltr",
+      "englishName": "Tamil",
+      "uiSelectable": true
     }
   ]
 }

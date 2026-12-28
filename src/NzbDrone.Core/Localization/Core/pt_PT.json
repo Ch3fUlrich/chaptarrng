@@ -1,1 +1,11 @@
-{}
+{
+  "ui.auth.setup.title": "Configurar o ChaptarrNG",
+  "ui.auth.setup.instructions": "Abra o ficheiro setup-token na pasta de dados do ChaptarrNG. No Docker, o ficheiro encontra-se em /config/setup-token. Cole o conteúdo do ficheiro para continuar e criar a sua conta.",
+  "ui.auth.setup.token": "Token de configuração",
+  "ui.auth.setup.continue": "Continuar a configuração",
+  "ui.auth.setup.tokenMismatch": "O token de configuração não corresponde ao esperado. Copie o token atual e tente novamente.",
+  "ui.auth.provider.continue": "Continuar com {provider}",
+  "ui.auth.provider.guide": "Guia de configuração de {provider}",
+  "ui.auth.provider.guideLabel": "Guia de configuração do fornecedor de identidade {provider} (abre num novo separador)",
+  "ui.auth.provider.generic": "fornecedor de identidade"
+}

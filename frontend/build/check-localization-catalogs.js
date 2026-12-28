@@ -50,6 +50,20 @@ const expectedLocaleTags = [
   'pt-BR',
   'pt-PT',
   'zh-Hant',
+  'bs',
+  'ca',
+  'el',
+  'es-MX',
+  'et',
+  'fi',
+  'hr',
+  'is',
+  'lt',
+  'lv',
+  'ro',
+  'sk',
+  'sr',
+  'ta'
 ];
 const expectedRegionalFallbacks = {
   'es-419': 'es',

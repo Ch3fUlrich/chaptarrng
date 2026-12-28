@@ -4172,5 +4172,14 @@
   "ui.book.removeEmptyCopy": "ファイルのないコピーを削除",
   "ui.book.removeEmptyCopyFailed": "このコピーを削除できませんでした。管理対象のファイルがすでに関連付けられている可能性があります。",
   "ui.book.removeEmptyCopyMessage": "このコピーだけを削除しますか？ファイルやほかのコピーはライブラリに残ります。",
-  "ui.rootFolder.pathChangeHelpTextWarning": "更新されるのは ChaptarrNG に保存されたパスだけです。新しいパスから同じファイルにすでにアクセスできる必要があります。この操作では、ディスク上のメディアファイルは移動しません。"
+  "ui.rootFolder.pathChangeHelpTextWarning": "更新されるのは ChaptarrNG に保存されたパスだけです。新しいパスから同じファイルにすでにアクセスできる必要があります。この操作では、ディスク上のメディアファイルは移動しません。",
+  "ui.auth.setup.title": "ChaptarrNG の初期設定",
+  "ui.auth.setup.instructions": "ChaptarrNG のデータフォルダーにある setup-token ファイルを開いてください。Docker の場合は /config/setup-token にあります。ファイルの内容を貼り付けて、アカウントの作成に進んでください。",
+  "ui.auth.setup.token": "セットアップトークン",
+  "ui.auth.setup.continue": "設定を続ける",
+  "ui.auth.setup.tokenMismatch": "セットアップトークンが一致しません。現在のトークンをコピーして、もう一度お試しください。",
+  "ui.auth.provider.continue": "{provider} で続ける",
+  "ui.auth.provider.guide": "{provider} の設定ガイド",
+  "ui.auth.provider.guideLabel": "ID プロバイダー「{provider}」の設定ガイド（新しいタブで開きます）",
+  "ui.auth.provider.generic": "ID プロバイダー"
 }

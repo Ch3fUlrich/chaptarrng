@@ -498,6 +498,36 @@
       ssoFailedDiv.textContent = message ? translate(message[0], message[1]) : translate("AuthSsoSignInFailed", "SSO sign-in failed.");
     }
 
+    function providerText(key, fallback) {
+      var name = oidcProviderId in oidcProviders && oidcProviderId !== "generic"
+        ? oidcProvider[0]
+        : translate("ui.auth.provider.generic", oidcProvider[0]);
+      return translate(key, fallback).replace("{provider}", name);
+    }
+
+    function applyProviderText() {
+      document.getElementById("oidc-login-label").textContent = providerText("ui.auth.provider.continue", "Continue with {provider}");
+      var help = document.getElementById("oidc-provider-help");
+      help.textContent = providerText("ui.auth.provider.guide", "Setup guide for {provider}") + " ↗";
+      help.setAttribute("aria-label", providerText("ui.auth.provider.guideLabel", "{provider} identity provider setup guide (opens in a new tab)"));
+    }
+
+    function applySetupText() {
+      var text = {
+        "setup-title": ["ui.auth.setup.title", "Set up ChaptarrNG"],
+        "setup-instructions": ["ui.auth.setup.instructions", "Open the setup-token file in your ChaptarrNG data folder. In Docker, it is /config/setup-token. Paste its contents to continue and create your account."],
+        "setup-token-label": ["ui.auth.setup.token", "Setup token"],
+        "setup-button": ["ui.auth.setup.continue", "Continue setup"],
+        "setup-failed": ["ui.auth.setup.tokenMismatch", "That setup token did not match. Copy the current token and try again."]
+      };
+      Object.keys(text).forEach(function (id) {
+        document.getElementById(id).textContent = translate(text[id][0], text[id][1]);
+      });
+      if (authMethod === "setup") {
+        document.title = document.getElementById("setup-title").textContent;
+      }
+    }
+
     function applyTranslations(localization) {
       translations = localization.Strings || {};
       if (localization.Locale) {
@@ -522,7 +552,8 @@
       document.getElementById("login-button").textContent = translate("Login", "Login");
       document.getElementById("login-failed").textContent = translate("AuthIncorrectCredentials", "Incorrect username or password");
       plexLoginLink.textContent = translate("AuthContinueWithPlex", "Continue with Plex");
-      document.getElementById("oidc-login-label").textContent = "Continue with " + oidcProvider[0];
+      applyProviderText();
+      applySetupText();
       localLoginToggle.textContent = translate("AuthUseLocalAccountInstead", "Use a local account instead");
 
       if (authMethod === "plex") {
@@ -542,7 +573,7 @@
     var ssoError = urlParams.get("ssoError") || "";
 
     if (authMethod === "setup") {
-      document.title = document.getElementById("setup-title").textContent;
+      applySetupText();
       if (urlParams.get("setupFailed") === "true") {
         document.getElementById("setup-failed").classList.remove("hidden");
       }
@@ -589,9 +620,8 @@
       document.getElementById("oidc-login-icon").setAttribute("href", urlBase + "/Content/Images/oidc-provider-icons.svg#oidc-" + oidcProvider[1]);
       var oidcProviderHelp = document.getElementById("oidc-provider-help");
       oidcProviderHelp.href = oidcProvider[2];
-      oidcProviderHelp.textContent = "Setup guide for " + oidcProvider[0] + " ↗";
-      oidcProviderHelp.setAttribute("aria-label", oidcProvider[0] + " identity provider setup guide (opens in a new tab)");
       oidcProviderHelp.classList.remove("hidden");
+      applyProviderText();
       ssoNote.textContent = "You will be redirected to your identity provider to sign in.";
 
       if (!showLocalLogin) {

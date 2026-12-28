@@ -4125,5 +4125,14 @@
     "provider.field.f1345270f389d": "Arama URL’si şablonları",
     "provider.field.f58976fe1396bf": "İsteğe bağlı. Her satıra bir catalog|URL veya mirror|URL şablonu ekleyin. Kodlanmış arama teriminin geleceği yere {query} yazın. Her şablon, yapılandırılmış bir URL ile aynı kökene sahip olmalı ve sonuçlar şablonun biçimine uymalıdır. Tarayıcı doğrulama kontrolleri için isteğe bağlı FlareSolverr hizmeti kullanılabilir.",
     "provider.field.fe9b8363486b09": "FlareSolverr URL’si",
-    "provider.field.f49b40e588f3d5": "İsteğe bağlı FlareSolverr /v1 uç noktası. Önce doğrudan istekler gönderilir. Kökene özgü çerezler, doğrulanmış yönlendirmelerde iletilir. 403/503/517 yanıtı alındığında veya tarayıcı doğrulaması algılandığında istek bu hizmet üzerinden yeniden denenir."
+    "provider.field.f49b40e588f3d5": "İsteğe bağlı FlareSolverr /v1 uç noktası. Önce doğrudan istekler gönderilir. Kökene özgü çerezler, doğrulanmış yönlendirmelerde iletilir. 403/503/517 yanıtı alındığında veya tarayıcı doğrulaması algılandığında istek bu hizmet üzerinden yeniden denenir.",
+    "ui.auth.setup.title": "ChaptarrNG kurulumu",
+    "ui.auth.setup.instructions": "ChaptarrNG veri klasörünüzdeki setup-token dosyasını açın. Docker’da bu dosya /config/setup-token yolundadır. Devam edip hesabınızı oluşturmak için dosyanın içeriğini yapıştırın.",
+    "ui.auth.setup.token": "Kurulum belirteci",
+    "ui.auth.setup.continue": "Kuruluma devam et",
+    "ui.auth.setup.tokenMismatch": "Girdiğiniz kurulum belirteci eşleşmedi. Güncel belirteci kopyalayıp tekrar deneyin.",
+    "ui.auth.provider.continue": "{provider} ile devam et",
+    "ui.auth.provider.guide": "{provider} için kurulum kılavuzu",
+    "ui.auth.provider.guideLabel": "{provider} kimlik sağlayıcısı için kurulum kılavuzu (yeni sekmede açılır)",
+    "ui.auth.provider.generic": "kimlik sağlayıcısı"
 }

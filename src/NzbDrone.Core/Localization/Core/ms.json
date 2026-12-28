@@ -4082,5 +4082,14 @@
   "provider.field.f1345270f389d": "Templat URL carian",
   "provider.field.f58976fe1396bf": "Pilihan. Tambah satu templat catalog|URL atau mirror|URL pada setiap baris. Letakkan {query} di tempat istilah carian yang dikodkan. Setiap templat mesti menggunakan origin yang sama dengan salah satu URL yang dikonfigurasi dan hasil carian mesti sepadan dengan formatnya. Cabaran pengesahan pelayar boleh dikendalikan melalui perkhidmatan FlareSolverr yang tersedia sebagai pilihan.",
   "provider.field.fe9b8363486b09": "URL FlareSolverr",
-  "provider.field.f49b40e588f3d5": "Titik akhir /v1 FlareSolverr (pilihan). Permintaan terus dihantar dahulu. Kuki yang terhad kepada origin masing-masing mengikuti ubah hala yang telah disahkan. Jika respons 403/503/517 diterima atau cabaran pelayar dikesan, permintaan dicuba semula melalui perkhidmatan ini."
+  "provider.field.f49b40e588f3d5": "Titik akhir /v1 FlareSolverr (pilihan). Permintaan terus dihantar dahulu. Kuki yang terhad kepada origin masing-masing mengikuti ubah hala yang telah disahkan. Jika respons 403/503/517 diterima atau cabaran pelayar dikesan, permintaan dicuba semula melalui perkhidmatan ini.",
+  "ui.auth.setup.title": "Sediakan ChaptarrNG",
+  "ui.auth.setup.instructions": "Buka fail setup-token dalam folder data ChaptarrNG anda. Dalam Docker, fail ini terletak di /config/setup-token. Tampalkan kandungan fail untuk meneruskan persediaan dan mencipta akaun anda.",
+  "ui.auth.setup.token": "Token persediaan",
+  "ui.auth.setup.continue": "Teruskan persediaan",
+  "ui.auth.setup.tokenMismatch": "Token persediaan itu tidak sepadan. Salin token semasa dan cuba lagi.",
+  "ui.auth.provider.continue": "Teruskan dengan {provider}",
+  "ui.auth.provider.guide": "Panduan persediaan untuk {provider}",
+  "ui.auth.provider.guideLabel": "Panduan persediaan untuk penyedia identiti {provider} (dibuka dalam tab baharu)",
+  "ui.auth.provider.generic": "penyedia identiti"
 }

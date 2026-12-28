@@ -4101,5 +4101,14 @@
   "provider.field.f1345270f389d": "Mallar för sök-URL:er",
   "provider.field.f58976fe1396bf": "Valfritt. Lägg till en mall i formatet catalog|URL eller mirror|URL per rad. Placera {query} där den kodade söktermen ska infogas. Varje mall måste ha samma ursprung som en av de angivna URL:erna och ge resultat i samma format. Den valfria tjänsten FlareSolverr kan användas för webbläsarverifiering.",
   "provider.field.fe9b8363486b09": "URL till FlareSolverr",
-  "provider.field.f49b40e588f3d5": "Valfri FlareSolverr-slutpunkt på /v1. Direkta förfrågningar görs först. Ursprungsspecifika kakor följer med vid verifierade omdirigeringar. Vid svarskoderna 403/503/517 eller om webbläsarverifiering upptäcks görs ett nytt försök via tjänsten."
+  "provider.field.f49b40e588f3d5": "Valfri FlareSolverr-slutpunkt på /v1. Direkta förfrågningar görs först. Ursprungsspecifika kakor följer med vid verifierade omdirigeringar. Vid svarskoderna 403/503/517 eller om webbläsarverifiering upptäcks görs ett nytt försök via tjänsten.",
+  "ui.auth.setup.title": "Konfigurera ChaptarrNG",
+  "ui.auth.setup.instructions": "Öppna filen setup-token i datamappen för ChaptarrNG. I Docker finns den på /config/setup-token. Klistra in innehållet för att fortsätta och skapa ditt konto.",
+  "ui.auth.setup.token": "Konfigurationstoken",
+  "ui.auth.setup.continue": "Fortsätt konfigurera",
+  "ui.auth.setup.tokenMismatch": "Konfigurationstoken stämmer inte. Kopiera den aktuella token och försök igen.",
+  "ui.auth.provider.continue": "Fortsätt med {provider}",
+  "ui.auth.provider.guide": "Konfigurationsguide för {provider}",
+  "ui.auth.provider.guideLabel": "Guide för att konfigurera {provider} som identitetsleverantör (öppnas i en ny flik)",
+  "ui.auth.provider.generic": "identitetsleverantör"
 }

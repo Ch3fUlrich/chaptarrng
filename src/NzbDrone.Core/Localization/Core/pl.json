@@ -4122,5 +4122,14 @@
     "provider.field.f1345270f389d": "Szablony adresów URL wyszukiwania",
     "provider.field.f58976fe1396bf": "Opcjonalnie. W każdym wierszu wpisz jeden szablon w postaci catalog|URL lub mirror|URL. Umieść {query} w miejscu zakodowanej frazy wyszukiwania. Każdy szablon musi mieć to samo pochodzenie co jeden ze skonfigurowanych adresów URL, a wyniki muszą być zgodne z formatem tego adresu. Do obsługi weryfikacji przeglądarki można użyć opcjonalnej usługi FlareSolverr.",
     "provider.field.fe9b8363486b09": "Adres URL FlareSolverr",
-    "provider.field.f49b40e588f3d5": "Opcjonalny punkt końcowy /v1 usługi FlareSolverr. Najpierw wysyłane są żądania bezpośrednie. Pliki cookie ograniczone do danego pochodzenia są przesyłane przy zweryfikowanych przekierowaniach. Jeśli odpowiedź ma kod 403, 503 lub 517 albo wykryto weryfikację przeglądarki, żądanie jest ponawiane za pośrednictwem tej usługi."
+    "provider.field.f49b40e588f3d5": "Opcjonalny punkt końcowy /v1 usługi FlareSolverr. Najpierw wysyłane są żądania bezpośrednie. Pliki cookie ograniczone do danego pochodzenia są przesyłane przy zweryfikowanych przekierowaniach. Jeśli odpowiedź ma kod 403, 503 lub 517 albo wykryto weryfikację przeglądarki, żądanie jest ponawiane za pośrednictwem tej usługi.",
+    "ui.auth.setup.title": "Skonfiguruj ChaptarrNG",
+    "ui.auth.setup.instructions": "Otwórz plik setup-token w folderze danych ChaptarrNG. W Dockerze znajdziesz go pod ścieżką /config/setup-token. Wklej zawartość pliku, aby kontynuować i utworzyć konto.",
+    "ui.auth.setup.token": "Token konfiguracji",
+    "ui.auth.setup.continue": "Kontynuuj konfigurację",
+    "ui.auth.setup.tokenMismatch": "Token konfiguracji jest nieprawidłowy. Skopiuj aktualny token i spróbuj ponownie.",
+    "ui.auth.provider.continue": "Kontynuuj przez {provider}",
+    "ui.auth.provider.guide": "Instrukcja konfiguracji: {provider}",
+    "ui.auth.provider.guideLabel": "Instrukcja konfiguracji dostawcy tożsamości: {provider} (otwiera się w nowej karcie)",
+    "ui.auth.provider.generic": "dostawca tożsamości"
 }

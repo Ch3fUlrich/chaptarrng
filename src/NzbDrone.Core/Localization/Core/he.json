@@ -4134,5 +4134,14 @@
     "provider.field.f1345270f389d": "תבניות לכתובות חיפוש",
     "provider.field.f58976fe1396bf": "לא חובה. יש להוסיף תבנית אחת מסוג catalog|URL או mirror|URL בכל שורה. יש להציב את {query} במקום שבו אמור להופיע מונח החיפוש המקודד. כל תבנית חייבת להשתמש באותו מקור (origin) כמו אחת הכתובות שהוגדרו, והתוצאות חייבות להתאים לפורמט של אותה כתובת. אפשר להשתמש בשירות האופציונלי FlareSolverr לטיפול בבדיקות אימות דפדפן.",
     "provider.field.fe9b8363486b09": "כתובת FlareSolverr",
-    "provider.field.f49b40e588f3d5": "נקודת הקצה /v1 של FlareSolverr (לא חובה). תחילה נשלחות בקשות ישירות, וקובצי Cookie שמוגבלים למקור נשלחים גם בהפניות שאומתו. אם מתקבלת תגובת 403/503/517 או מזוהה בדיקת אימות דפדפן, הבקשה נשלחת מחדש דרך השירות."
+    "provider.field.f49b40e588f3d5": "נקודת הקצה /v1 של FlareSolverr (לא חובה). תחילה נשלחות בקשות ישירות, וקובצי Cookie שמוגבלים למקור נשלחים גם בהפניות שאומתו. אם מתקבלת תגובת 403/503/517 או מזוהה בדיקת אימות דפדפן, הבקשה נשלחת מחדש דרך השירות.",
+    "ui.auth.setup.title": "הגדרה ראשונית של ChaptarrNG",
+    "ui.auth.setup.instructions": "יש לפתוח את הקובץ setup-token שבתיקיית הנתונים של ChaptarrNG. ב-Docker, הנתיב לקובץ הוא /config/setup-token. יש להדביק את תוכן הקובץ כדי להמשיך וליצור חשבון.",
+    "ui.auth.setup.token": "אסימון הגדרה",
+    "ui.auth.setup.continue": "המשך ההגדרה",
+    "ui.auth.setup.tokenMismatch": "אסימון ההגדרה לא תאם. יש להעתיק את האסימון העדכני ולנסות שוב.",
+    "ui.auth.provider.continue": "המשך עם {provider}",
+    "ui.auth.provider.guide": "מדריך להגדרת {provider}",
+    "ui.auth.provider.guideLabel": "מדריך להגדרת ספק הזהויות {provider} (נפתח בכרטיסייה חדשה)",
+    "ui.auth.provider.generic": "ספק זהויות"
 }

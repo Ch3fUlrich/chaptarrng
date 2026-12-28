@@ -4117,5 +4117,14 @@
   "provider.field.f1345270f389d": "Axtarış URL şablonları",
   "provider.field.f58976fe1396bf": "Məcburi deyil. Hər sətirə bir catalog|URL və ya mirror|URL şablonu əlavə edin. Kodlaşdırılmış axtarış ifadəsinin yerinə {query} yazın. Hər şablon ayarlanmış URL-lərdən biri ilə eyni mənşəyə malik olmalı, nəticələr isə həmin URL-in formatına uyğun gəlməlidir. Brauzer yoxlamaları üçün FlareSolverr xidmətindən istifadə edə bilərsiniz.",
   "provider.field.fe9b8363486b09": "FlareSolverr URL-i",
-  "provider.field.f49b40e588f3d5": "FlareSolverr xidmətinin /v1 son nöqtəsi (məcburi deyil). Əvvəlcə birbaşa sorğular göndərilir. Mənşə ilə məhdudlaşdırılmış kukilər yoxlanılmış yönləndirmələr zamanı ötürülür. 403/503/517 cavabı alındıqda və ya brauzer yoxlaması aşkarlandıqda sorğu bu xidmət vasitəsilə təkrar göndərilir."
+  "provider.field.f49b40e588f3d5": "FlareSolverr xidmətinin /v1 son nöqtəsi (məcburi deyil). Əvvəlcə birbaşa sorğular göndərilir. Mənşə ilə məhdudlaşdırılmış kukilər yoxlanılmış yönləndirmələr zamanı ötürülür. 403/503/517 cavabı alındıqda və ya brauzer yoxlaması aşkarlandıqda sorğu bu xidmət vasitəsilə təkrar göndərilir.",
+  "ui.auth.setup.title": "ChaptarrNG-ni quraşdırın",
+  "ui.auth.setup.instructions": "ChaptarrNG məlumat qovluğundakı setup-token faylını açın. Docker-də bu fayl /config/setup-token yolundadır. Davam edib hesabınızı yaratmaq üçün faylın məzmununu xanaya yapışdırın.",
+  "ui.auth.setup.token": "Quraşdırma tokeni",
+  "ui.auth.setup.continue": "Quraşdırmaya davam et",
+  "ui.auth.setup.tokenMismatch": "Daxil etdiyiniz quraşdırma tokeni uyğun gəlmədi. Cari tokeni kopyalayıb yenidən cəhd edin.",
+  "ui.auth.provider.continue": "{provider} ilə davam et",
+  "ui.auth.provider.guide": "{provider} üçün quraşdırma təlimatı",
+  "ui.auth.provider.guideLabel": "{provider} kimlik provayderi üçün quraşdırma təlimatı (yeni vərəqdə açılır)",
+  "ui.auth.provider.generic": "kimlik provayderi"
 }

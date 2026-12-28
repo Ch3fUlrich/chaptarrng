@@ -4118,5 +4118,14 @@
   "provider.field.f1345270f389d": "Keresési URL-sablonok",
   "provider.field.f58976fe1396bf": "Nem kötelező. Soronként egy catalog|URL vagy mirror|URL sablont adjon meg. A kódolt keresőkifejezés helyére írja ezt: {query}. Minden sablonnak az egyik beállított URL-lel azonos eredetet kell használnia, és a találatoknak az adott URL formátumához kell igazodniuk. A böngésző-ellenőrzésekhez az opcionális FlareSolverr szolgáltatás használható.",
   "provider.field.fe9b8363486b09": "FlareSolverr URL-címe",
-  "provider.field.f49b40e588f3d5": "Opcionális FlareSolverr /v1 végpont. Először közvetlen kérések futnak. Az ellenőrzött átirányításoknál csak az adott eredethez tartozó sütik kerülnek továbbításra. 403/503/517 válasz vagy észlelt böngésző-ellenőrzés esetén a Chaptarr ezen a szolgáltatáson keresztül próbálkozik újra."
+  "provider.field.f49b40e588f3d5": "Opcionális FlareSolverr /v1 végpont. Először közvetlen kérések futnak. Az ellenőrzött átirányításoknál csak az adott eredethez tartozó sütik kerülnek továbbításra. 403/503/517 válasz vagy észlelt böngésző-ellenőrzés esetén a Chaptarr ezen a szolgáltatáson keresztül próbálkozik újra.",
+  "ui.auth.setup.title": "A ChaptarrNG beállítása",
+  "ui.auth.setup.instructions": "Nyissa meg a setup-token fájlt a ChaptarrNG adatmappájában. Dockerben a fájl elérési útja: /config/setup-token. A folytatáshoz és a fiók létrehozásához illessze be a fájl tartalmát.",
+  "ui.auth.setup.token": "Beállítási token",
+  "ui.auth.setup.continue": "Beállítás folytatása",
+  "ui.auth.setup.tokenMismatch": "A megadott beállítási token nem egyezik az aktuálissal. Másolja ki az aktuális tokent, és próbálja újra.",
+  "ui.auth.provider.continue": "Folytatás ezzel: {provider}",
+  "ui.auth.provider.guide": "Beállítási útmutató: {provider}",
+  "ui.auth.provider.guideLabel": "Beállítási útmutató ehhez az identitásszolgáltatóhoz: {provider} (új lapon nyílik meg)",
+  "ui.auth.provider.generic": "identitásszolgáltató"
 }

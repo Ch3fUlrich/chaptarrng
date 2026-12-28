@@ -4113,5 +4113,14 @@
   "provider.field.f1345270f389d": "Modelos de URL de pesquisa",
   "provider.field.f58976fe1396bf": "Opcional. Adicione um modelo catalog|URL ou mirror|URL por linha. Coloque {query} no lugar do termo de pesquisa codificado. Cada modelo tem de ter a mesma origem que um dos URLs configurados e os resultados têm de corresponder ao formato do modelo. O serviço opcional FlareSolverr pode ser usado para lidar com desafios de verificação do navegador.",
   "provider.field.fe9b8363486b09": "URL do FlareSolverr",
-  "provider.field.f49b40e588f3d5": "Endpoint /v1 opcional do FlareSolverr. Os pedidos diretos são enviados primeiro. Os cookies limitados à origem acompanham os redirecionamentos validados. Se houver uma resposta 403/503/517 ou for detetado um desafio de verificação do navegador, o pedido é repetido através deste serviço."
+  "provider.field.f49b40e588f3d5": "Endpoint /v1 opcional do FlareSolverr. Os pedidos diretos são enviados primeiro. Os cookies limitados à origem acompanham os redirecionamentos validados. Se houver uma resposta 403/503/517 ou for detetado um desafio de verificação do navegador, o pedido é repetido através deste serviço.",
+  "ui.auth.setup.title": "Configurar o ChaptarrNG",
+  "ui.auth.setup.instructions": "Abra o ficheiro setup-token na pasta de dados do ChaptarrNG. No Docker, encontra-o em /config/setup-token. Cole o conteúdo do ficheiro para continuar e criar a sua conta.",
+  "ui.auth.setup.token": "Token de configuração",
+  "ui.auth.setup.continue": "Continuar a configuração",
+  "ui.auth.setup.tokenMismatch": "O token de configuração não corresponde ao atual. Copie o token atual e tente novamente.",
+  "ui.auth.provider.continue": "Continuar com {provider}",
+  "ui.auth.provider.guide": "Guia de configuração: {provider}",
+  "ui.auth.provider.guideLabel": "Guia de configuração do fornecedor de identidade: {provider} (abre num novo separador)",
+  "ui.auth.provider.generic": "fornecedor de identidade"
 }

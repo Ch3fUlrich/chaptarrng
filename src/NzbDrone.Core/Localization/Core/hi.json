@@ -4172,5 +4172,14 @@
   "ui.book.removeEmptyCopy": "पुस्तक की खाली प्रति हटाएँ",
   "ui.book.removeEmptyCopyFailed": "यह प्रति नहीं हटाई जा सकी। हो सकता है कि ऐप अब इससे जुड़ी फ़ाइलों को ट्रैक कर रहा हो।",
   "ui.book.removeEmptyCopyMessage": "सिर्फ़ यह प्रति हटाएँ? फ़ाइलें और बाकी प्रतियाँ आपकी लाइब्रेरी में बनी रहेंगी।",
-  "ui.rootFolder.pathChangeHelpTextWarning": "इससे केवल ChaptarrNG में सहेजे गए पथ बदलते हैं। वही फ़ाइलें नए पथ पर पहले से दिखाई देनी चाहिए। इससे डिस्क पर मीडिया अपनी जगह से नहीं हटता।"
+  "ui.rootFolder.pathChangeHelpTextWarning": "इससे केवल ChaptarrNG में सहेजे गए पथ बदलते हैं। वही फ़ाइलें नए पथ पर पहले से दिखाई देनी चाहिए। इससे डिस्क पर मीडिया अपनी जगह से नहीं हटता।",
+  "ui.auth.setup.title": "ChaptarrNG सेट अप करें",
+  "ui.auth.setup.instructions": "अपने ChaptarrNG डेटा फ़ोल्डर में setup-token फ़ाइल खोलें। Docker में इसका पाथ /config/setup-token है। आगे बढ़ने और अपना खाता बनाने के लिए फ़ाइल की सामग्री पेस्ट करें।",
+  "ui.auth.setup.token": "सेटअप टोकन",
+  "ui.auth.setup.continue": "सेटअप जारी रखें",
+  "ui.auth.setup.tokenMismatch": "सेटअप टोकन मेल नहीं खाया। मौजूदा टोकन कॉपी करें और फिर से कोशिश करें।",
+  "ui.auth.provider.continue": "{provider} से जारी रखें",
+  "ui.auth.provider.guide": "{provider} की सेटअप गाइड",
+  "ui.auth.provider.guideLabel": "पहचान प्रदाता {provider} की सेटअप गाइड (नए टैब में खुलती है)",
+  "ui.auth.provider.generic": "पहचान प्रदाता"
 }

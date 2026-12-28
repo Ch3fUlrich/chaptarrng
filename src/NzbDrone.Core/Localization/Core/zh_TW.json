@@ -4172,5 +4172,14 @@
   "ui.book.removeEmptyCopy": "移除沒有檔案的書籍副本",
   "ui.book.removeEmptyCopyFailed": "無法移除此副本。它可能已有受追蹤的檔案。",
   "ui.book.removeEmptyCopyMessage": "只移除這個副本嗎？檔案和其他副本都會保留在書庫中。",
-  "ui.rootFolder.pathChangeHelpTextWarning": "這只會更新 ChaptarrNG 儲存的路徑。同一批檔案必須已可從新路徑存取；這項操作不會移動磁碟上的媒體檔案。"
+  "ui.rootFolder.pathChangeHelpTextWarning": "這只會更新 ChaptarrNG 儲存的路徑。同一批檔案必須已可從新路徑存取；這項操作不會移動磁碟上的媒體檔案。",
+  "ui.auth.setup.title": "設定 ChaptarrNG",
+  "ui.auth.setup.instructions": "開啟 ChaptarrNG 資料夾中的 setup-token 檔案。如果使用 Docker，檔案路徑為 /config/setup-token。貼上檔案內容即可繼續設定並建立帳號。",
+  "ui.auth.setup.token": "設定權杖",
+  "ui.auth.setup.continue": "繼續設定",
+  "ui.auth.setup.tokenMismatch": "設定權杖不符。請複製目前的權杖，再試一次。",
+  "ui.auth.provider.continue": "使用 {provider} 繼續",
+  "ui.auth.provider.guide": "{provider} 設定指南",
+  "ui.auth.provider.guideLabel": "{provider} 身分識別提供者設定指南（在新分頁開啟）",
+  "ui.auth.provider.generic": "身分識別提供者"
 }

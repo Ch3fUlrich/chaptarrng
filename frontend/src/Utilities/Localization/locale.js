@@ -19,6 +19,5 @@ export function getUiLocaleById(id) {
 export const getUiLocaleOptionLabel = localeUtils.getUiLocaleOptionLabel;
 export const normalizeLocaleTag = localeUtils.normalizeLocaleTag;
 export const getDirectionForLocale = localeUtils.getDirectionForLocale;
-export const getDocumentDirectionForLocale = localeUtils.getDocumentDirectionForLocale;
 export const applyDocumentLocale = localeUtils.applyDocumentLocale;
 export const getLocale = localeUtils.getCurrentLocale;
