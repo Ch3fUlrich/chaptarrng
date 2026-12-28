@@ -31,14 +31,19 @@ namespace NzbDrone.Core.Download
         private readonly IRootFolderService _roots;
         private readonly ITagRepository _tags;
         private readonly Logger _logger;
+        private readonly IMediaFileService _mediaFiles;
         private readonly ConcurrentDictionary<int, byte> _warnedMissingIds = new();
 
-        public AudiobookShelfRouter(IConfigService config, IRootFolderService roots, ITagRepository tags, Logger logger)
+        private readonly ConcurrentDictionary<string, byte> _warnedMissingTags = new(StringComparer.OrdinalIgnoreCase);
+
+        public AudiobookShelfRouter(IConfigService config, IRootFolderService roots, ITagRepository tags, Logger logger,
+            IMediaFileService mediaFiles = null)
         {
             _config = config;
             _roots = roots;
             _tags = tags;
             _logger = logger;
+            _mediaFiles = mediaFiles;
         }
 
         public AudiobookShelfRouting GetRouting()
@@ -60,11 +65,36 @@ namespace NzbDrone.Core.Download
             }
 
             var tags = _tags.All();
-            int? TagId(string label) => string.IsNullOrWhiteSpace(label) ? null :
-                tags?.FirstOrDefault(tag => string.Equals(tag?.Label, label.Trim(), StringComparison.OrdinalIgnoreCase))?.Id;
+            var germanLabel = _config.AudiobookShelfGermanTag;
+            var kidsLabel = _config.AudiobookShelfKidsTag;
+            var germanTag = ResolveTag(tags, germanLabel);
+            var kidsTag = ResolveTag(tags, kidsLabel);
+            if ((!string.IsNullOrWhiteSpace(germanLabel) && germanTag == null) ||
+                (!string.IsNullOrWhiteSpace(kidsLabel) && kidsTag == null))
+            {
+                // An unresolved label cannot classify a shelf by the absence of that tag.
+                shelves.Clear();
+            }
 
-            return new AudiobookShelfRouting(shelves, TagId(_config.AudiobookShelfGermanTag), TagId(_config.AudiobookShelfKidsTag),
-                _config.AudiobookShelfKidsGenrePattern, _config.AudiobookShelfKidsTitlePattern);
+            return new AudiobookShelfRouting(shelves, germanTag, kidsTag,
+                _config.AudiobookShelfKidsGenrePattern, _config.AudiobookShelfKidsTitlePattern, _mediaFiles);
+        }
+
+        private int? ResolveTag(IEnumerable<Tag> tags, string label)
+        {
+            if (string.IsNullOrWhiteSpace(label))
+            {
+                return null;
+            }
+
+            var name = label.Trim();
+            var id = tags?.FirstOrDefault(tag => string.Equals(tag?.Label, name, StringComparison.OrdinalIgnoreCase))?.Id;
+            if (id == null && _warnedMissingTags.TryAdd(name, 0))
+            {
+                _logger.Warn("[shelf-routing] Configured shelf tag '{0}' does not exist.", name);
+            }
+
+            return id;
         }
     }
 
@@ -132,24 +162,21 @@ namespace NzbDrone.Core.Download
         }
     }
 
-    public sealed class AudiobookShelfRouting
+    public sealed partial class AudiobookShelfRouting
     {
         public const string DefaultKidsGenrePattern = @"\b(?:children|kids|juvenile|middle[ -]grade|picture[ -]books?|kinderbuch|kinderbücher|kinder\s*-\s*und\s+jugend(?:buch|bücher)?|jugendbuch|jugendbücher)\b";
 
         private readonly List<AudiobookShelfDecision> _shelves;
-        private readonly int? _kidsTag;
-        private readonly Regex _genrePattern;
-        private readonly Regex _titlePattern;
+        private readonly AudiobookShelfAudience _audience;
 
-        internal AudiobookShelfRouting(IEnumerable<RootFolder> shelves, int? germanTag, int? kidsTag, string genrePattern, string titlePattern)
+        internal AudiobookShelfRouting(IEnumerable<RootFolder> shelves, int? germanTag, int? kidsTag, string genrePattern, string titlePattern,
+            IMediaFileService mediaFiles = null)
         {
             _shelves = shelves.Where(root => IsUsablePath(root?.Path))
                 .OrderByDescending(root => root.Path.Length).ThenBy(root => root.Id)
                 .Select(root => new AudiobookShelfDecision(root, HasTag(root, germanTag) ? "de" : "en", HasTag(root, kidsTag) ? "kids" : "adult", "existing-file"))
                 .ToList();
-            _kidsTag = kidsTag;
-            _genrePattern = CreatePattern(genrePattern);
-            _titlePattern = CreatePattern(titlePattern);
+            _audience = new AudiobookShelfAudience(_shelves, kidsTag, CreatePattern(genrePattern), CreatePattern(titlePattern), mediaFiles);
         }
 
         // All inputs are in-memory evidence. Existing files must belong to this exact book row.
@@ -160,23 +187,30 @@ namespace NzbDrone.Core.Download
                 return null;
             }
 
-            // Prefer the most specific root for nested shelves. Root ID breaks ties for existing copies.
-            var existing = _shelves.FirstOrDefault(shelf => existingFiles?.Any(file =>
-                string.Equals(file?.MediaType, "audiobook", StringComparison.OrdinalIgnoreCase) &&
-                IsUsablePath(file.Path) && shelf.Shelf.Path.IsParentPath(file.Path)) == true);
-            if (existing != null)
+            var existing = _audience.GetBookShelves(existingFiles);
+            var (language, source) = GetLanguage(book, edition, releaseLanguages);
+            if (existing.Count > 1)
             {
-                return existing;
+                return new AudiobookShelfDecision(null, language, "?", source, "multiple existing shelves");
             }
 
-            var kids = (_kidsTag is int id && (author?.Tags?.Contains(id) == true || author?.AudiobookTags?.Contains(id) == true)) ||
-                book.Genres?.Any(genre => Matches(_genrePattern, genre)) == true ||
-                Matches(_titlePattern, book.Title) || Matches(_titlePattern, book.SeriesName);
-            var audience = kids ? "kids" : "adult";
-            var (language, source) = GetLanguage(book, edition, releaseLanguages);
-            if (language == "?")
+            var pinned = existing.FirstOrDefault();
+            var audience = _audience.Decide(book, author, pinned);
+            if (language == "?" && pinned == null)
             {
                 return new AudiobookShelfDecision(null, language, audience, source, "language");
+            }
+
+            if (audience == "?")
+            {
+                return new AudiobookShelfDecision(null, language, audience, source, "audience");
+            }
+
+            if (pinned != null)
+            {
+                return pinned.Audience == audience
+                    ? pinned
+                    : new AudiobookShelfDecision(null, language, audience, source, "audience conflicts with existing shelf");
             }
 
             var matches = _shelves.Where(shelf => shelf.Language == language && shelf.Audience == audience).Take(2).ToList();
@@ -211,7 +245,7 @@ namespace NzbDrone.Core.Download
                 match?.IsMatch == true ? audiobooks.Find(candidate => candidate.Id == match.Book?.Id) : null;
             if (book == null)
             {
-                return new AudiobookShelfDecision(null, "?", "adult", "unknown", "multiple books");
+                return new AudiobookShelfDecision(null, "?", "?", "unknown", "multiple books");
             }
 
             var edition = book.Editions?.FirstOrDefault(candidate => candidate?.Monitored == true);
@@ -268,16 +302,5 @@ namespace NzbDrone.Core.Download
             }
         }
 
-        private static bool Matches(Regex regex, string value)
-        {
-            try
-            {
-                return regex != null && value != null && regex.IsMatch(value);
-            }
-            catch (RegexMatchTimeoutException)
-            {
-                return false;
-            }
-        }
     }
 }

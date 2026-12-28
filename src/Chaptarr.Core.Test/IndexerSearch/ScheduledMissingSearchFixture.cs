@@ -173,7 +173,7 @@ namespace Chaptarr.Core.Test.IndexerSearch
         {
             _library = Enumerable.Range(1, rows).Select(id => new Book
             {
-                Id = id, AuthorId = 10, Author = Author(10), MediaType = BookMediaType.Audiobook, LanguageCode = "en"
+                Id = id, AuthorId = 10, Author = new Author { Id = 10, AudiobookQualityProfileId = 1, AudiobookRootFolderPath = System.IO.Path.GetFullPath("Audio Shelf") }, MediaType = BookMediaType.Audiobook, LanguageCode = "en"
             }).ToList();
             _config.SetupGet(c => c.GrabBudgetDryRun).Returns(dryRun);
             _config.SetupGet(c => c.MissingSearchMaxRows).Returns(rows);

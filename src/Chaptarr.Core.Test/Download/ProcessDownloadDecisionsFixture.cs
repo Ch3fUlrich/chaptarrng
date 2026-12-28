@@ -202,9 +202,9 @@ namespace Chaptarr.Core.Test.Download
             var downloads = new RecordingDownloadService();
             var subject = new ProcessDownloadDecisions(downloads, new IdentityPrioritizer(), new NoopPendingReleaseService(),
                 config.Object, null, logger, budget.Object, shelfRouter: router);
-            var decision = BuildDecision(new Book { Id = 81, LanguageCode = "en" }, "Audio Release", Quality.MP3);
+            var decision = BuildDecision(new Book { Id = 81, LanguageCode = "en" }, "Audio Release", Quality.MP3, path);
             decision.RemoteBook.Release.Indexer = "Audio Find";
-            var another = BuildDecision(new Book { Id = 82, LanguageCode = "en" }, "Second Release", Quality.MP3);
+            var another = BuildDecision(new Book { Id = 82, LanguageCode = "en" }, "Second Release", Quality.MP3, path);
             another.RemoteBook.Release.Indexer = "Audio Find";
 
             var dryRun = await subject.ProcessDecisions(new() { decision, another });
@@ -262,7 +262,7 @@ namespace Chaptarr.Core.Test.Download
                 config.Object, null, LogManager.GetCurrentClassLogger(), budget.Object, shelfRouter: router.Object);
             var decisions = Enumerable.Range(1, wouldGrab + skipped).Select(id =>
             {
-                var decision = BuildDecision(new Book { Id = id, LanguageCode = "en", MediaType = BookMediaType.Audiobook }, $"Release {id}", Quality.MP3);
+                var decision = BuildDecision(new Book { Id = id, LanguageCode = "en", MediaType = BookMediaType.Audiobook }, $"Release {id}", Quality.MP3, path);
                 decision.RemoteBook.Release.Indexer = "Audio Find";
                 return decision;
             }).ToList();
@@ -287,9 +287,9 @@ namespace Chaptarr.Core.Test.Download
             Assert.That(details?.Split('\n'), Is.EqualTo(expected));
         }
 
-        private static DownloadDecision BuildDecision(Book book, string title, Quality quality)
+        private static DownloadDecision BuildDecision(Book book, string title, Quality quality, string audiobookRoot = null)
         {
-            var author = new Author { Id = 38, Name = "Joe Abercrombie" };
+            var author = new Author { Id = 38, Name = "Example Writer", AudiobookRootFolderPath = audiobookRoot };
             return new DownloadDecision(new RemoteBook
             {
                 Author = author,

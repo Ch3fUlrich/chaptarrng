@@ -35,7 +35,7 @@ namespace Chaptarr.Core.Test.Download
         {
             var book = new Book { TitleSlug = Book.BuildWantedSlug("starfall", BookMediaType.Audiobook, language, 1),
                 LanguageCode = language, AddOptions = new AddBookOptions { AddType = BookAddType.Manual } };
-            var decision = Routing().Decide(book, new Edition { Language = "en" }, new Author(), new[] { "eng" }, null);
+            var decision = Routing().Decide(book, new Edition { Language = "en" }, new Author { AudiobookRootFolderPath = _english.Path }, new[] { "eng" }, null);
             Assert.That((decision.Language, decision.Audience, decision.Source), Is.EqualTo((expected, "adult", "wanted-version")));
             Assert.That(decision.UndecidedReason, Is.EqualTo(expected == "?" ? "language" : null));
         }
@@ -60,15 +60,76 @@ namespace Chaptarr.Core.Test.Download
         public void audience_uses_author_genre_title_and_series(bool tagged, string genre, string title, string series, bool kids)
         {
             var book = new Book { LanguageCode = "en", Genres = new() { genre }, Title = title, SeriesName = series };
-            var author = new Author { Tags = tagged ? new() { 3 } : new() };
+            var author = new Author { AudiobookRootFolderPath = _english.Path, Tags = tagged ? new() { 3 } : new() };
             Assert.That(Routing(titlePattern: @"\bjunior\b").Decide(book, null, author, null, null).Shelf,
                 Is.SameAs(kids ? _kids : _english));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void a_genreless_book_requires_an_author_shelf_or_other_audience_evidence(bool knownAuthorShelf)
+        {
+            var book = new Book { Title = "Cloud Orchard", LanguageCode = "en" };
+            var author = new Author { AudiobookRootFolderPath = knownAuthorShelf ? _english.Path : null };
+
+            var decision = Routing().Decide(book, null, author, null, null);
+
+            Assert.That(decision.Shelf, Is.EqualTo(knownAuthorShelf ? _english : null));
+            Assert.That(decision.Audience, Is.EqualTo(knownAuthorShelf ? "adult" : "?"));
+        }
+
+        [Test]
+        public void regex_timeout_holds_even_with_an_adult_author_shelf()
+        {
+            var book = new Book { Title = new string('a', 50000) + "!", LanguageCode = "en" };
+            var author = new Author { AudiobookRootFolderPath = _english.Path };
+            var decision = Routing(titlePattern: @"\A(?=(a+)+$)").Decide(book, null, author, null, null);
+
+            Assert.That(decision.UndecidedReason, Is.EqualTo("audience"));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void tracked_author_files_supply_audience_only_when_they_agree(bool mixed)
+        {
+            var author = new Author { Id = 41, AudiobookRootFolderPath = _english.Path };
+            var files = new List<BookFile>
+            {
+                new() { Path = Path.Combine(_german.Path, "Example 1.m4b") },
+                new() { Path = Path.Combine(mixed ? _kids.Path : _english.Path, "Example 2.m4b") }
+            };
+            var media = Mock.Of<IMediaFileService>(x => x.GetMappedFilePathEvidenceByAuthor(author.Id, "audiobook") == files);
+            var routing = new AudiobookShelfRouting(new[] { _english, _german, _kids }, 2, 3, null, null, media);
+
+            Assert.That(routing.Decide(new Book { LanguageCode = "en" }, null, author, null, null).Shelf,
+                Is.EqualTo(mixed ? null : _english));
+        }
+
+        [Test]
+        public void unresolved_tag_is_reported_once_and_leaves_the_shelf_undecided()
+        {
+            using var logs = new LogFactory();
+            var memory = new NLog.Targets.MemoryTarget { Layout = "${message}" };
+            var logging = new NLog.Config.LoggingConfiguration();
+            logging.AddRuleForAllLevels(memory);
+            logs.Configuration = logging;
+            var roots = Mock.Of<IRootFolderService>(x => x.All() == new List<RootFolder> { _english });
+            var tags = Mock.Of<ITagRepository>(x => x.All() == new List<Tag>());
+            var config = Mock.Of<IConfigService>(x => x.AudiobookShelfRoutingMode == AudiobookShelfRoutingMode.Enforce &&
+                x.AudiobookShelfKidsTag == "example-kids" && x.AudiobookShelfRootFolderIds == "1");
+            var router = new AudiobookShelfRouter(config, roots, tags, logs.GetCurrentClassLogger());
+            var author = new Author { AudiobookRootFolderPath = _english.Path };
+
+            Assert.That(router.GetRouting().Decide(new Book { LanguageCode = "en" }, null, author, null, null).Shelf, Is.Null);
+            router.GetRouting();
+
+            Assert.That(memory.Logs, Is.EqualTo(new[] { "[shelf-routing] Configured shelf tag 'example-kids' does not exist." }));
         }
 
         [Test]
         public void persisted_invalid_regex_is_ignored()
         {
-            var decision = Routing(titlePattern: "[").Decide(new Book { LanguageCode = "en" }, null, new Author(), null, null);
+            var decision = Routing(titlePattern: "[").Decide(new Book { LanguageCode = "en" }, null, new Author { AudiobookRootFolderPath = _english.Path }, null, null);
             Assert.That(decision.Shelf, Is.SameAs(_english));
         }
 
@@ -94,7 +155,7 @@ namespace Chaptarr.Core.Test.Download
         public void requires_one_root_in_the_class(bool duplicate, string reason)
         {
             var roots = duplicate ? new[] { _english, new RootFolder { Id = 9, Path = Path.GetFullPath("Other") } } : new[] { _german };
-            var decision = Routing(roots).Decide(new Book { LanguageCode = "en" }, null, new Author(), null, null);
+            var decision = Routing(roots).Decide(new Book { LanguageCode = "en", Genres = new() { "Adult Fiction" } }, null, new Author(), null, null);
             Assert.That(decision.Shelf, Is.Null);
             Assert.That(decision.UndecidedReason, Is.EqualTo(reason));
         }
@@ -110,7 +171,7 @@ namespace Chaptarr.Core.Test.Download
                 x.AudiobookShelfGermanTag == "de" && x.AudiobookShelfRootFolderIds == "2");
             var remote = new RemoteBook
             {
-                Author = new Author { Id = 17 },
+                Author = new Author { Id = 17, AudiobookRootFolderPath = _german.Path },
                 Books = new() { new Book { Id = 43, Title = "Starfall" } },
                 Release = new ReleaseInfo { Title = "Starfall German", DownloadProtocol = DownloadProtocol.Soulseek, Indexer = "Audio Find" }
             };
@@ -140,14 +201,14 @@ namespace Chaptarr.Core.Test.Download
             };
 
             Assert.That(Routing().DecideGrab(remote).GrabSuffix(remote),
-                Is.EqualTo(" lang=? audience=adult src=unknown author=17 book=43,89 shelf=\"undecided:multiple%20books\""));
+                Is.EqualTo(" lang=? audience=? src=unknown author=17 book=43,89 shelf=\"undecided:multiple%20books\""));
         }
 
         [Test]
         public void title_pattern_does_not_span_title_and_series()
         {
             var book = new Book { LanguageCode = "en", Title = "Junior", SeriesName = "Patrol" };
-            Assert.That(Routing(titlePattern: "Junior Patrol").Decide(book, null, null, null, null).Shelf, Is.SameAs(_english));
+            Assert.That(Routing(titlePattern: "Junior Patrol").Decide(book, null, new Author { AudiobookRootFolderPath = _english.Path }, null, null).Shelf, Is.SameAs(_english));
         }
 
         [Test]
@@ -162,7 +223,7 @@ namespace Chaptarr.Core.Test.Download
             var config = Mock.Of<IConfigService>(x => x.AudiobookShelfRoutingMode == AudiobookShelfRoutingMode.LogOnly &&
                 x.AudiobookShelfRootFolderIds == "1,5,6,7" && x.AudiobookShelfGermanTag == "" && x.AudiobookShelfKidsTag == " ");
             var routing = new AudiobookShelfRouter(config, roots, tags, LogManager.GetCurrentClassLogger()).GetRouting();
-            Assert.That(routing.Decide(new Book { LanguageCode = "en" }, null, null, null, null).Shelf, Is.SameAs(english));
+            Assert.That(routing.Decide(new Book { LanguageCode = "en", Genres = new() { "Adult Fiction" } }, null, null, null, null).Shelf, Is.SameAs(english));
         }
 
         [Test]
@@ -174,6 +235,7 @@ namespace Chaptarr.Core.Test.Download
             Assert.That(routing.DecideGrab(new RemoteBook { Books = null }), Is.Null);
             var remote = new RemoteBook
             {
+                Author = new Author { AudiobookRootFolderPath = _german.Path },
                 Books = new() { null, new Book { LanguageCode = "en", Editions = new() { null, new Edition { Monitored = true, Language = "de" } } } }
             };
             Assert.That(routing.DecideGrab(remote).Shelf, Is.SameAs(_german));

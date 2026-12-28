@@ -1,0 +1,13 @@
+# Audiobook shelf routing
+
+Shelf roots are classified by their configured German and kids tags. An untagged shelf is English or adult for the corresponding dimension. A configured tag label that does not exist produces one warning per label and leaves routing undecided until the label is fixed.
+
+Audience is decided in this order:
+
+1. The configured kids tag on the author, a kids genre match, or a kids title or series match identifies a kids book. A pattern timeout leaves the audience unknown.
+2. Files of the exact book on one configured shelf supply its audience. Files on multiple configured shelves leave routing undecided. A kids signal that disagrees with the existing shelf also leaves routing undecided.
+3. An explicit Adult, Adult Fiction, or Erotica genre identifies an adult book.
+4. If the author's tracked audiobooks all use configured shelves of one audience, that audience applies. Mixed or unclassified author files leave the audience unknown.
+5. For an author without tracked audiobook files, the assigned audiobook root supplies the audience if it is a configured shelf. Otherwise the audience is unknown.
+
+For a new adult novel without genre metadata, an author's established adult shelves or the assigned adult audiobook root supplies the evidence. Unknown audience holds the audiobook in Enforce mode. Log Only shows the decision without changing placement.

@@ -699,7 +699,6 @@ namespace Chaptarr.Core.Test.MediaFiles
                     MediaType = "audiobook",
                     Quality = new QualityModel(Quality.MP3)
                 });
-
                 recycle.Setup(x => x.DeleteFile(It.IsAny<string>(), Path.Combine("Butcher, Jim", "Storm Front")))
                     .Callback<string, string>((path, _) =>
                     {
@@ -837,8 +836,9 @@ namespace Chaptarr.Core.Test.MediaFiles
                 Assert.That(formatCalculationService.LocalBookCalls, Is.EqualTo(0));
                 Assert.That(mediaFileService.AddedFiles.Single().Path, Is.EqualTo(mover.DestinationPath));
                 Assert.That(logTarget.Logs.Single(line => line.StartsWith("[shelf-routing]")),
-                    routingFailure ? Does.Contain("failed") :
-                        Does.EndWith($"decided {germanShelf.Path} (de, adult, edition); author root {author.AudiobookRootFolderPath}; MISMATCH"));
+                    routingFailure ? Does.Contain("failed") : blankAuthorRoot
+                        ? Does.EndWith("decided undecided:audience (de, ?, edition); author root ; undecided")
+                        : Does.EndWith($"decided {germanShelf.Path} (de, adult, edition); author root {author.AudiobookRootFolderPath}; MISMATCH"));
                 Assert.That(eventAggregator.Events.OfType<BookImportedEvent>(), Has.Exactly(1).Items);
             }
             else
