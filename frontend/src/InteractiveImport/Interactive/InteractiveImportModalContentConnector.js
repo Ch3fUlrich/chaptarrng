@@ -17,6 +17,7 @@ import { fetchMediaManagementSettings, saveMediaManagementSettings, setMediaMana
 import createClientSideCollectionSelector from 'Store/Selectors/createClientSideCollectionSelector';
 import createSettingsSectionSelector from 'Store/Selectors/createSettingsSectionSelector';
 import translate from 'Utilities/String/translate';
+import AudiobookImportDestination from './AudiobookImportDestination';
 import InteractiveImportModalContent from './InteractiveImportModalContent';
 
 function createMapStateToProps() {
@@ -59,6 +60,7 @@ class InteractiveImportModalContentConnector extends Component {
 
     this.state = {
       interactiveImportErrorMessage: null,
+      destinationFolder: '',
       filterExistingFiles: props.filterExistingFiles,
       replaceExistingFiles: props.replaceExistingFiles
     };
@@ -140,6 +142,10 @@ class InteractiveImportModalContentConnector extends Component {
 
   onReplaceExistingFilesChange = (replaceExistingFiles) => {
     this.setState({ replaceExistingFiles });
+  };
+
+  onDestinationFolderChange = ({ value }) => {
+    this.setState({ destinationFolder: value });
   };
 
   onImportModeChange = (importMode) => {
@@ -302,6 +308,7 @@ class InteractiveImportModalContentConnector extends Component {
       previewFiles,
       importMode,
       replaceExistingFiles: this.state.replaceExistingFiles,
+      destinationFolder: this.state.destinationFolder.trim() || undefined,
       commandFinished: this.props.onImportComplete
     });
 
@@ -321,6 +328,8 @@ class InteractiveImportModalContentConnector extends Component {
     return (
       <InteractiveImportModalContent
         {...this.props}
+        audiobookDestination={this.props.mediaType !== 'ebook' &&
+          <AudiobookImportDestination value={this.state.destinationFolder} onChange={this.onDestinationFolderChange} />}
         interactiveImportErrorMessage={interactiveImportErrorMessage}
         filterExistingFiles={filterExistingFiles}
         replaceExistingFiles={replaceExistingFiles}

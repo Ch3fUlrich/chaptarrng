@@ -1272,7 +1272,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 if (candidates.FirstOrDefault(file => file.HasManualImportDestination) is { } manual)
                 {
                     _logger.Info("[shelf-routing] book {0} author {1}: manual destination {2}", book.Id, author.Id,
-                        manual.ExistingFile && !manual.IsLibraryConversion ? manual.Path : author.AudiobookRootFolderPath);
+                        manual.ManualImportFolder ?? (manual.ExistingFile && !manual.IsLibraryConversion ? manual.Path : author.AudiobookRootFolderPath));
                 }
             });
 
@@ -1284,7 +1284,9 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
             foreach (var file in transfers)
             {
-                file.AudiobookShelfRoot = file.HasManualImportDestination ? author.AudiobookRootFolderPath : shelf.Shelf.Path;
+                file.AudiobookShelfRoot = file.HasManualImportDestination
+                    ? file.AudiobookShelfRoot ?? author.AudiobookRootFolderPath
+                    : shelf.Shelf.Path;
             }
 
             return null;
@@ -3422,6 +3424,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     Narrator = first.Narrator,
                     IsInitialImport = first.IsInitialImport,
                     IsManualImport = first.IsManualImport,
+                    HasManualImportDestination = first.HasManualImportDestination,
+                    ManualImportFolder = first.ManualImportFolder,
                     AudiobookShelfRoot = first.AudiobookShelfRoot,
                     IsLibraryConversion = first.IsLibraryConversion,
                     MatchProvenance = first.MatchProvenance,

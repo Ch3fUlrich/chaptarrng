@@ -297,9 +297,6 @@ class InteractiveImportModalContent extends Component {
     this.setState({ isConfirmImportModalOpen: false });
   };
 
-  //
-  // Render
-
   render() {
     const {
       downloadId,
@@ -392,6 +389,7 @@ class InteractiveImportModalContent extends Component {
         </ModalHeader>
 
         <ModalBody scrollDirection={scrollDirections.BOTH}>
+          {this.props.audiobookDestination}
           <div className={styles.filterContainer}>
             <div className={styles.filterMenus}>
               {
@@ -649,6 +647,7 @@ class InteractiveImportModalContent extends Component {
 
 InteractiveImportModalContent.propTypes = {
   downloadId: PropTypes.string,
+  audiobookDestination: PropTypes.node,
   allowAuthorChange: PropTypes.bool.isRequired,
   showImportMode: PropTypes.bool.isRequired,
   showFilterExistingFiles: PropTypes.bool.isRequired,

@@ -12,6 +12,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Manual
         public override bool RequiresDiskAccess => true;
 
         public ImportMode ImportMode { get; set; }
+        public string DestinationFolder { get; set; }
         public bool ReplaceExistingFiles { get; set; }
     }
 }

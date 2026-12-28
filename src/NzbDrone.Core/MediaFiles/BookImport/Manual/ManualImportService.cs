@@ -33,7 +33,7 @@ using NzbDrone.Common.Instrumentation;
 
 namespace NzbDrone.Core.MediaFiles.BookImport.Manual
 {
-    public class ManualImportService : IExecute<ManualImportCommand>, IManualImportService
+    public partial class ManualImportService : IExecute<ManualImportCommand>, IManualImportService
     {
         private sealed class SuggestedExecutionResolution
         {
@@ -1068,7 +1068,6 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Manual
                 Book book = null;
                 Edition edition = null;
                 var isExplicitLocalSelection = file.AuthorId > 0 && file.BookId > 0;
-                localTrack.HasManualImportDestination = isExplicitLocalSelection;
 
                 if (isExplicitLocalSelection)
                 {
@@ -1248,7 +1247,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Manual
                     disableReleaseSwitchingBookIds.Add(book.Id);
                 }
 
-                if (_rootFolderService.GetBestRootFolder(author.Path) == null)
+                if (!HasNamedAudiobookDestination(mediaType, message.DestinationFolder) && _rootFolderService.GetBestRootFolder(author.Path) == null)
                 {
                     _logger.Warn($"Destination author folder {author.Path} not in a Root Folder, skipping import");
                     importDecision.Reject(new Rejection($"Destination author folder {author.Path} is not in a Root Folder"));
@@ -1285,6 +1284,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Manual
                 }
             }
 
+            ApplyNamedAudiobookDestination(message.DestinationFolder, decisions);
             // Only audiobook files should be treated as multipart. Alternate ebook formats
             // (epub/mobi/kepub) remain single-part files even when they map to the same book.
             PartAssignmentHelper.NormalizeLocalBooksByEdition(

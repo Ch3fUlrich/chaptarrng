@@ -325,10 +325,10 @@ namespace NzbDrone.Core.MediaFiles
             }
 
             var authorRoot = localBook.Author.GetRootFolderForQuality(bookFile.Quality.Quality);
-            var bookPath = shelfRoot != null && authorRoot.IsNullOrWhiteSpace()
+            var bookPath = localBook.ManualImportFolder ?? (shelfRoot != null && authorRoot.IsNullOrWhiteSpace()
                 ? Path.Combine(shelfRoot, _buildFileNames.GetAuthorFolder(localBook.Author))
-                : _authorPathBuilder.BuildPathForQuality(localBook.Author, bookFile.Quality.Quality, useExistingRelativeFolder: false);
-            if (shelfRoot != null && authorRoot.IsNotNullOrWhiteSpace() && !shelfRoot.PathEquals(authorRoot))
+                : _authorPathBuilder.BuildPathForQuality(localBook.Author, bookFile.Quality.Quality, useExistingRelativeFolder: false));
+            if (localBook.ManualImportFolder == null && shelfRoot != null && authorRoot.IsNotNullOrWhiteSpace() && !shelfRoot.PathEquals(authorRoot))
             {
                 var relativeAuthorFolder = authorRoot.IsParentPath(bookPath)
                     ? authorRoot.GetRelativePath(bookPath)

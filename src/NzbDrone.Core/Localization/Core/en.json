@@ -1139,6 +1139,8 @@
   "InstanceNameHelpText": "Instance name in tab and for Syslog app name",
   "InteractiveImport": "Interactive Import",
   "InteractiveImportAllFiles": "All Files",
+  "ui.manualImport.audiobookDestination": "Audiobook destination folder (optional)",
+  "ui.manualImport.audiobookDestinationHelp": "Leave blank to use shelf routing. Specify a folder inside a registered audiobook root to choose the destination.",
   "InteractiveImportCombineWithExisting": "Combine With Existing Files",
   "InteractiveImportCombineWithExistingMode": "Combine with existing files",
   "InteractiveImportReplaceExisting": "Replace Existing Files",

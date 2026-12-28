@@ -7169,6 +7169,8 @@
     "ui.loading.skippedOldBooks": "60de5b206d5f319ef8b92f7b088b60b29fc0b9e4e4fa52893d881c0b611a7ad7",
     "ui.loading.somethingSkels": "c6dcc02f4ab7ac7aa4f5892080e3adfacbc73e078754766b291a83d1a164b3d5",
     "ui.loading.swanDragonLibrary": "1f5eda9ef44856bbdb3a10db706a2cd73491f4733fae2e684ce17a7d1e8313cf",
+    "ui.manualImport.audiobookDestination": "2292d40107460c189dad6a93b45b0c40f9518dd43a71f8ed6f5b062ea5624014",
+    "ui.manualImport.audiobookDestinationHelp": "6d744a4d7b0f4db81feaf7f035b7214081628cfa75c9df1c6a7f3532786f7a8b",
     "ui.oauth.authorizationTimedOut": "53809e350de0e787994e5f7d70feeadf7df3a7da285b03e3857490f0ad21f105",
     "ui.oauth.windowClosed": "3d598f5d0ff16ed5d7d217224ea88aba9377abe990777bd374239bb6b214c895",
     "ui.protocol.soulseek": "bae9694e123cfd28f76b9e4b05f9faf357aa686117e56159e722ea8ddde3a1f7",

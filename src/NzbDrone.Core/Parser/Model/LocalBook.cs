@@ -50,8 +50,8 @@ namespace NzbDrone.Core.Parser.Model
         public bool IsInitialImport { get; set; }
         public bool IsManualImport { get; set; }
 
-        // A selected local author/book supplies the manual import destination.
         internal bool HasManualImportDestination { get; set; }
+        internal string ManualImportFolder { get; set; }
         internal string AudiobookShelfRoot
         {
             get;

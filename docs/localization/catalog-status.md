@@ -2,46 +2,46 @@
 
 # Localization catalog status
 
-Source catalog: **4272 messages** in `en.json`. Each locale below resolves source IDs through its exact catalog, configured parent catalog, and English fallback.
+Source catalog: **4274 messages** in `en.json`. Each locale below resolves source IDs through its exact catalog, configured parent catalog, and English fallback.
 
 Source-equal exact values are separately classified as invariants or native equivalents by a source-fingerprinted agent audit; this classification does not claim qualified native review. Unclassified values remain unreviewed. Strings without an exact translation inherit from the configured parent locale or English. Machine drafts and reviewed entries are explicit fingerprinted provenance records. Existing exact translations without provenance are shown as unreviewed; they are not assumed to be machine-generated.
 
 | Locale | Exact catalog | Direction | Source IDs | Direct exact | Classified source-equal | Machine drafts | Unreviewed exact | Inherited | Reviewed |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `en` | `en.json` | ltr | 4272 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `ar` | `ar.json` | rtl | 4272 | 4170 | 26 | 1204 | 2930 | 102 | 10 |
-| `az` | `az.json` | ltr | 4272 | 0 | 0 | 0 | 0 | 4272 | 0 |
-| `bg` | `bg.json` | ltr | 4272 | 699 | 0 | 0 | 699 | 3573 | 0 |
-| `bn` | `bn.json` | ltr | 4272 | 3 | 0 | 0 | 3 | 4269 | 0 |
-| `cs` | `cs.json` | ltr | 4272 | 762 | 0 | 0 | 762 | 3510 | 0 |
-| `da` | `da.json` | ltr | 4272 | 675 | 0 | 0 | 675 | 3597 | 0 |
-| `de` | `de.json` | ltr | 4272 | 4239 | 60 | 701 | 3469 | 33 | 9 |
-| `es` | `es.json` | ltr | 4272 | 4170 | 52 | 676 | 3433 | 102 | 9 |
-| `fa` | `fa.json` | rtl | 4272 | 10 | 0 | 0 | 10 | 4262 | 0 |
-| `fr` | `fr.json` | ltr | 4272 | 4170 | 77 | 559 | 3525 | 102 | 9 |
-| `he` | `he.json` | rtl | 4272 | 691 | 0 | 0 | 691 | 3581 | 0 |
-| `hi` | `hi.json` | ltr | 4272 | 4170 | 26 | 867 | 3268 | 102 | 9 |
-| `hu` | `hu.json` | ltr | 4272 | 1081 | 0 | 0 | 1081 | 3191 | 0 |
-| `id` | `id.json` | ltr | 4272 | 4170 | 48 | 714 | 3399 | 102 | 9 |
-| `it` | `it.json` | ltr | 4272 | 917 | 0 | 0 | 917 | 3355 | 0 |
-| `ja` | `ja.json` | ltr | 4272 | 4170 | 30 | 898 | 3233 | 102 | 9 |
-| `kk` | `kk.json` | ltr | 4272 | 0 | 0 | 0 | 0 | 4272 | 0 |
-| `ko` | `ko.json` | ltr | 4272 | 4170 | 31 | 1145 | 2985 | 102 | 9 |
-| `ms` | `ms.json` | ltr | 4272 | 0 | 0 | 0 | 0 | 4272 | 0 |
-| `nb` | `nb_NO.json` | ltr | 4272 | 211 | 0 | 0 | 211 | 4061 | 0 |
-| `nl` | `nl.json` | ltr | 4272 | 771 | 0 | 0 | 771 | 3501 | 0 |
-| `pl` | `pl.json` | ltr | 4272 | 722 | 0 | 0 | 722 | 3550 | 0 |
-| `pt` | `pt.json` | ltr | 4272 | 961 | 0 | 0 | 961 | 3311 | 0 |
-| `ru` | `ru.json` | ltr | 4272 | 886 | 0 | 0 | 886 | 3386 | 0 |
-| `sv` | `sv.json` | ltr | 4272 | 878 | 0 | 0 | 878 | 3394 | 0 |
-| `th` | `th.json` | ltr | 4272 | 657 | 0 | 0 | 657 | 3615 | 0 |
-| `tr` | `tr.json` | ltr | 4272 | 869 | 0 | 0 | 869 | 3403 | 0 |
-| `uk` | `uk.json` | ltr | 4272 | 855 | 0 | 0 | 855 | 3417 | 0 |
-| `uz` | `uz.json` | ltr | 4272 | 0 | 0 | 0 | 0 | 4272 | 0 |
-| `vi` | `vi.json` | ltr | 4272 | 4170 | 35 | 962 | 3163 | 102 | 10 |
-| `zh-Hans` | `zh_CN.json` | ltr | 4272 | 4170 | 29 | 722 | 3410 | 102 | 9 |
-| `es-419` | `es_419.json` ← `es.json` | ltr | 4272 | 0 | 0 | 0 | 0 | 4272 | 0 |
-| `fr-CA` | `fr_CA.json` ← `fr.json` | ltr | 4272 | 0 | 0 | 0 | 0 | 4272 | 0 |
-| `pt-BR` | `pt_BR.json` ← `pt.json` | ltr | 4272 | 4170 | 47 | 541 | 3573 | 102 | 9 |
-| `pt-PT` | `pt_PT.json` ← `pt.json` | ltr | 4272 | 0 | 0 | 0 | 0 | 4272 | 0 |
-| `zh-Hant` | `zh_TW.json` | ltr | 4272 | 4170 | 30 | 854 | 3277 | 102 | 9 |
+| `en` | `en.json` | ltr | 4274 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `ar` | `ar.json` | rtl | 4274 | 4170 | 26 | 1204 | 2930 | 104 | 10 |
+| `az` | `az.json` | ltr | 4274 | 0 | 0 | 0 | 0 | 4274 | 0 |
+| `bg` | `bg.json` | ltr | 4274 | 699 | 0 | 0 | 699 | 3575 | 0 |
+| `bn` | `bn.json` | ltr | 4274 | 3 | 0 | 0 | 3 | 4271 | 0 |
+| `cs` | `cs.json` | ltr | 4274 | 762 | 0 | 0 | 762 | 3512 | 0 |
+| `da` | `da.json` | ltr | 4274 | 675 | 0 | 0 | 675 | 3599 | 0 |
+| `de` | `de.json` | ltr | 4274 | 4239 | 60 | 701 | 3469 | 35 | 9 |
+| `es` | `es.json` | ltr | 4274 | 4170 | 52 | 676 | 3433 | 104 | 9 |
+| `fa` | `fa.json` | rtl | 4274 | 10 | 0 | 0 | 10 | 4264 | 0 |
+| `fr` | `fr.json` | ltr | 4274 | 4170 | 77 | 559 | 3525 | 104 | 9 |
+| `he` | `he.json` | rtl | 4274 | 691 | 0 | 0 | 691 | 3583 | 0 |
+| `hi` | `hi.json` | ltr | 4274 | 4170 | 26 | 867 | 3268 | 104 | 9 |
+| `hu` | `hu.json` | ltr | 4274 | 1081 | 0 | 0 | 1081 | 3193 | 0 |
+| `id` | `id.json` | ltr | 4274 | 4170 | 48 | 714 | 3399 | 104 | 9 |
+| `it` | `it.json` | ltr | 4274 | 917 | 0 | 0 | 917 | 3357 | 0 |
+| `ja` | `ja.json` | ltr | 4274 | 4170 | 30 | 898 | 3233 | 104 | 9 |
+| `kk` | `kk.json` | ltr | 4274 | 0 | 0 | 0 | 0 | 4274 | 0 |
+| `ko` | `ko.json` | ltr | 4274 | 4170 | 31 | 1145 | 2985 | 104 | 9 |
+| `ms` | `ms.json` | ltr | 4274 | 0 | 0 | 0 | 0 | 4274 | 0 |
+| `nb` | `nb_NO.json` | ltr | 4274 | 211 | 0 | 0 | 211 | 4063 | 0 |
+| `nl` | `nl.json` | ltr | 4274 | 771 | 0 | 0 | 771 | 3503 | 0 |
+| `pl` | `pl.json` | ltr | 4274 | 722 | 0 | 0 | 722 | 3552 | 0 |
+| `pt` | `pt.json` | ltr | 4274 | 961 | 0 | 0 | 961 | 3313 | 0 |
+| `ru` | `ru.json` | ltr | 4274 | 886 | 0 | 0 | 886 | 3388 | 0 |
+| `sv` | `sv.json` | ltr | 4274 | 878 | 0 | 0 | 878 | 3396 | 0 |
+| `th` | `th.json` | ltr | 4274 | 657 | 0 | 0 | 657 | 3617 | 0 |
+| `tr` | `tr.json` | ltr | 4274 | 869 | 0 | 0 | 869 | 3405 | 0 |
+| `uk` | `uk.json` | ltr | 4274 | 855 | 0 | 0 | 855 | 3419 | 0 |
+| `uz` | `uz.json` | ltr | 4274 | 0 | 0 | 0 | 0 | 4274 | 0 |
+| `vi` | `vi.json` | ltr | 4274 | 4170 | 35 | 962 | 3163 | 104 | 10 |
+| `zh-Hans` | `zh_CN.json` | ltr | 4274 | 4170 | 29 | 722 | 3410 | 104 | 9 |
+| `es-419` | `es_419.json` ← `es.json` | ltr | 4274 | 0 | 0 | 0 | 0 | 4274 | 0 |
+| `fr-CA` | `fr_CA.json` ← `fr.json` | ltr | 4274 | 0 | 0 | 0 | 0 | 4274 | 0 |
+| `pt-BR` | `pt_BR.json` ← `pt.json` | ltr | 4274 | 4170 | 47 | 541 | 3573 | 104 | 9 |
+| `pt-PT` | `pt_PT.json` ← `pt.json` | ltr | 4274 | 0 | 0 | 0 | 0 | 4274 | 0 |
+| `zh-Hant` | `zh_TW.json` | ltr | 4274 | 4170 | 30 | 854 | 3277 | 104 | 9 |

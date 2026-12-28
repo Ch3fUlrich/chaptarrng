@@ -13,3 +13,5 @@ Audience is decided in this order:
 For a new adult novel without genre metadata, an author's established adult shelves or the assigned adult audiobook root supplies the evidence. Unknown audience holds the audiobook in Enforce mode. Log Only shows the decision without changing placement.
 
 Language is checked independently. The indexer's release language, release and file names, and embedded language tags supply language evidence. Conflicting explicit languages, or an explicit language that disagrees with the matched edition, wanted version, or existing shelf, hold the audiobook. Edition and book metadata are used when the release and files supply no language.
+
+Manual import uses the same shelf decision even when the operator selects the author, book, or edition. To choose a destination explicitly, enter an absolute folder inside a registered audiobook root in the manual import dialog. The manual import command accepts the same path in `destinationFolder`. The usual book and file naming applies inside that folder. Manual import keeps other versions by default. Replacement requires the explicit Replace Existing Files option.
