@@ -19,6 +19,7 @@ installation choices.
 - [Media moves](MEDIA_MOVES.md): preview and move registered files between author folders.
 - [Unmapped files](UNMAPPED_FILES.md): retry matching after catalog or metadata changes.
 - [Author metadata refresh](AUTHOR_METADATA_REFRESH.md): freshness rules, book-added behavior, and Hardcover request pacing.
+- [What Chaptarr needs before ChaptarrNG can disappear](FORK_RETIREMENT.md): short, checked list of conditions and a language comparison.
 - [Fork feature guide](FORK_FEATURES.md): ChaptarrNG capabilities, compatibility notes, and retirement matrix.
 - [SeerrNG integration](SEERRNG_INTEGRATION.md): discovery, supported API routes, service-key restrictions, and validation.
 - [BookLore and BookOrbit](BOOKLORE_INTEGRATION.md): BookDrop uploads and the separate Book Dock destination.
