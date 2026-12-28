@@ -80,6 +80,7 @@ namespace Chaptarr.Core.Test.Backup
         private sealed class TestDiskTransferService : IDiskTransferService
         {
             public TransferMode TransferFolder(string sourcePath, string targetPath, TransferMode mode) => throw new NotImplementedException();
+            public TransferMode MoveFolderToNewPath(string sourcePath, string targetPath) => throw new NotImplementedException();
 
             public TransferMode TransferFile(string sourcePath, string targetPath, TransferMode mode, bool overwrite = false)
             {

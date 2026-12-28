@@ -15,7 +15,7 @@ using NzbDrone.Core.RootFolders;
 namespace Chaptarr.Api.V1.Author
 {
     [V1ApiController("author/editor")]
-    public class AuthorEditorController : Controller
+    public partial class AuthorEditorController : Controller
     {
         private readonly IAuthorService _authorService;
         private readonly IManageCommandQueue _commandQueueManager;
@@ -136,7 +136,10 @@ namespace Chaptarr.Api.V1.Author
                         }
                     }
 
-                    author.AudiobookRootFolderPath = resource.AudiobookRootFolderPath;
+                    if (!resource.MoveFiles || sourcePath.IsNullOrWhiteSpace())
+                    {
+                        author.AudiobookRootFolderPath = resource.AudiobookRootFolderPath;
+                    }
 
                     if (sourcePath.IsNotNullOrWhiteSpace())
                     {
@@ -152,8 +155,6 @@ namespace Chaptarr.Api.V1.Author
                 if (resource.EbookRootFolderPath.IsNotNullOrWhiteSpace())
                 {
                     var currentEbookRoot = author.EbookRootFolderPath;
-                    author.EbookRootFolderPath = resource.EbookRootFolderPath;
-
                     var sourcePath = author.EbookPath;
                     if (sourcePath.IsNullOrWhiteSpace())
                     {
@@ -165,6 +166,11 @@ namespace Chaptarr.Api.V1.Author
                         {
                             sourcePath = author.Path;
                         }
+                    }
+
+                    if (!resource.MoveFiles || sourcePath.IsNullOrWhiteSpace())
+                    {
+                        author.EbookRootFolderPath = resource.EbookRootFolderPath;
                     }
 
                     if (sourcePath.IsNotNullOrWhiteSpace())
@@ -218,28 +224,8 @@ namespace Chaptarr.Api.V1.Author
                 }
             }
 
-            if (resource.MoveFiles)
-            {
-                if (resource.AudiobookRootFolderPath.IsNotNullOrWhiteSpace() && audiobookMoves.Any())
-                {
-                    _commandQueueManager.Push(new BulkMoveAuthorCommand
-                    {
-                        DestinationRootFolder = resource.AudiobookRootFolderPath,
-                        Author = audiobookMoves
-                    });
-                }
-
-                if (resource.EbookRootFolderPath.IsNotNullOrWhiteSpace() && ebookMoves.Any())
-                {
-                    _commandQueueManager.Push(new BulkMoveAuthorCommand
-                    {
-                        DestinationRootFolder = resource.EbookRootFolderPath,
-                        Author = ebookMoves
-                    });
-                }
-            }
-
             var updatedAuthors = _authorService.UpdateAuthors(authorsToUpdate, !resource.MoveFiles);
+            QueueAuthorMoves(resource, audiobookMoves, ebookMoves);
 
             var authorIdsToHydrate = updatedAuthors
                 .Where(author => previousRootFoldersByAuthorId.TryGetValue(author.Id, out var previous) &&

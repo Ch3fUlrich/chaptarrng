@@ -47,7 +47,7 @@ namespace NzbDrone.Core.Books
             string mediaType = null,
             int? index = null,
             int? total = null,
-            bool updateFormatPaths = false)
+            Action persistMove = null)
         {
             if (!_diskProvider.FolderExists(sourcePath))
             {
@@ -72,14 +72,16 @@ namespace NzbDrone.Core.Books
 
             try
             {
+                if (_diskProvider.FolderExists(destinationPath) || _diskProvider.FileExists(destinationPath))
+                {
+                    throw new IOException($"Destination '{destinationPath}' already exists. Choose a new author folder.");
+                }
+
                 _rootFolderWatchingService.ReportFileSystemChangeBeginning(sourcePath, destinationPath);
 
-                _diskTransferService.TransferFolder(sourcePath, destinationPath, TransferMode.Move);
+                _diskTransferService.MoveFolderToNewPath(sourcePath, destinationPath);
 
-                if (updateFormatPaths)
-                {
-                    UpdateFormatPaths(author.Id, sourcePath, destinationPath);
-                }
+                persistMove?.Invoke();
 
                 _logger.ProgressInfo("{0} moved successfully to {1}", author.Name, destinationPath);
 
@@ -88,7 +90,7 @@ namespace NzbDrone.Core.Books
             }
             catch (IOException ex)
             {
-                _logger.Error(ex, "Unable to move author from '{0}' to '{1}'. Try moving files manually", sourcePath, destinationPath);
+                _logger.Error(ex, "Unable to move author from '{0}' to '{1}'. {2}", sourcePath, destinationPath, ex.Message);
 
                 RevertPathIfNeeded(author.Id, sourcePath, destinationPath, mediaType);
                 return false;
@@ -135,22 +137,17 @@ namespace NzbDrone.Core.Books
         public void Execute(MoveAuthorCommand message)
         {
             var author = _authorService.GetAuthor(message.AuthorId);
-            MoveSingleAuthor(author, message.SourcePath, message.DestinationPath, updateFormatPaths: true);
+            MoveSingleAuthor(author, message.SourcePath, message.DestinationPath, persistMove: () => UpdateFormatPaths(message));
         }
 
-        private void UpdateFormatPaths(int authorId, string sourcePath, string destinationPath)
+        private void UpdateFormatPaths(MoveAuthorCommand command)
         {
-            var author = _authorService.GetAuthor(authorId);
-            var ebookPath = MovePath(sourcePath, destinationPath, author.EbookPath);
-            var audiobookPath = MovePath(sourcePath, destinationPath, author.AudiobookPath);
-
-            if (ebookPath == author.EbookPath && audiobookPath == author.AudiobookPath)
-            {
-                return;
-            }
-
-            author.EbookPath = ebookPath;
-            author.AudiobookPath = audiobookPath;
+            var author = _authorService.GetAuthor(command.AuthorId);
+            author.Path = MovePath(command.SourcePath, command.DestinationPath, author.Path);
+            author.EbookPath = MovePath(command.SourcePath, command.DestinationPath, author.EbookPath);
+            author.AudiobookPath = MovePath(command.SourcePath, command.DestinationPath, author.AudiobookPath);
+            author.AudiobookRootFolderPath = command.AudiobookRootFolderPath ?? author.AudiobookRootFolderPath;
+            author.EbookRootFolderPath = command.EbookRootFolderPath ?? author.EbookRootFolderPath;
             _authorService.UpdateAuthor(author);
         }
 
@@ -188,53 +185,34 @@ namespace NzbDrone.Core.Books
                 var mediaType = s.MediaType.IsNullOrWhiteSpace() ? "audiobook" : s.MediaType;
                 var destinationPath = Path.Combine(destinationRootFolder, _filenameBuilder.GetAuthorFolder(author, mediaType: mediaType));
 
-                var moved = MoveSingleAuthor(author, s.SourcePath, destinationPath, mediaType, index, authorToMove.Count);
-                if (moved)
-                {
-                    UpdateAuthorPathsAfterMove(author, s.SourcePath, destinationPath, mediaType);
-                }
+                MoveSingleAuthor(author, s.SourcePath, destinationPath, mediaType, index, authorToMove.Count,
+                    () => UpdateAuthorPathsAfterMove(author, s.SourcePath, destinationPath, destinationRootFolder, mediaType));
             }
 
             _logger.ProgressInfo("Finished moving {0} author to '{1}'", authorToMove.Count, destinationRootFolder);
         }
 
-        private void UpdateAuthorPathsAfterMove(Author author, string sourcePath, string destinationPath, string mediaType)
+        private void UpdateAuthorPathsAfterMove(Author author, string sourcePath, string destinationPath, string destinationRoot, string mediaType)
         {
-            if (author == null)
-            {
-                return;
-            }
-
-            var updated = false;
-
+            author = _authorService.GetAuthor(author.Id);
             if (string.Equals(mediaType, "ebook", StringComparison.OrdinalIgnoreCase))
             {
-                if (!destinationPath.PathEquals(author.EbookPath))
-                {
-                    author.EbookPath = destinationPath;
-                    updated = true;
-                }
+                author.EbookPath = destinationPath;
+                author.EbookRootFolderPath = destinationRoot;
             }
             else
             {
-                if (!destinationPath.PathEquals(author.AudiobookPath))
-                {
-                    author.AudiobookPath = destinationPath;
-                    updated = true;
-                }
+                author.AudiobookPath = destinationPath;
+                author.AudiobookRootFolderPath = destinationRoot;
             }
 
             // Keep legacy primary Path aligned if it pointed at the moved folder.
             if (author.Path.PathEquals(sourcePath))
             {
                 author.Path = destinationPath;
-                updated = true;
             }
 
-            if (updated)
-            {
-                _authorService.UpdateAuthor(author);
-            }
+            _authorService.UpdateAuthor(author);
         }
     }
 }

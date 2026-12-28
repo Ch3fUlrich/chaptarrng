@@ -9,14 +9,14 @@ using NzbDrone.Common.Extensions;
 
 namespace NzbDrone.Common.Disk
 {
-    public interface IDiskTransferService
+    public partial interface IDiskTransferService
     {
         TransferMode TransferFolder(string sourcePath, string targetPath, TransferMode mode);
         TransferMode TransferFile(string sourcePath, string targetPath, TransferMode mode, bool overwrite = false);
         int MirrorFolder(string sourcePath, string targetPath);
     }
 
-    public class DiskTransferService : IDiskTransferService
+    public partial class DiskTransferService : IDiskTransferService
     {
         private readonly IDiskProvider _diskProvider;
         private readonly Logger _logger;
@@ -44,17 +44,7 @@ namespace NzbDrone.Common.Disk
             return Path.Combine(realParentPath, Path.GetFileName(normalizedPath));
         }
 
-        private static string DescribeMountRoot(IMount mount)
-        {
-            return mount != null && mount.RootDirectory.IsNotNullOrWhiteSpace() ? mount.RootDirectory : "unknown";
-        }
-
-        private static string DescribeDriveFormat(string driveFormat)
-        {
-            return driveFormat.IsNotNullOrWhiteSpace() ? driveFormat : "unknown";
-        }
-
-        public TransferMode TransferFolder(string sourcePath, string targetPath, TransferMode mode)
+        private TransferMode TransferFolder(string sourcePath, string targetPath, TransferMode mode, bool overwrite)
         {
             Ensure.That(sourcePath, () => sourcePath).IsValidPath(PathValidationType.CurrentOs);
             Ensure.That(targetPath, () => targetPath).IsValidPath(PathValidationType.CurrentOs);
@@ -63,6 +53,10 @@ namespace NzbDrone.Common.Disk
             targetPath = ResolveRealParentPath(targetPath);
 
             _logger.Debug("{0} Directory [{1}] > [{2}]", mode, sourcePath, targetPath);
+            if (!overwrite)
+            {
+                RequireNewFolderDestination(targetPath);
+            }
 
             if (sourcePath == targetPath)
             {
@@ -119,7 +113,7 @@ namespace NzbDrone.Common.Disk
                     continue;
                 }
 
-                result &= TransferFolder(subDir.FullName, Path.Combine(targetPath, subDir.Name), mode);
+                result &= TransferFolder(subDir.FullName, Path.Combine(targetPath, subDir.Name), mode, overwrite);
             }
 
             foreach (var sourceFile in _diskProvider.GetFileInfos(sourcePath))
@@ -131,7 +125,7 @@ namespace NzbDrone.Common.Disk
 
                 var destFile = Path.Combine(targetPath, sourceFile.Name);
 
-                result &= TransferFile(sourceFile.FullName, destFile, mode, true);
+                result &= overwrite ? TransferFile(sourceFile.FullName, destFile, mode, true) : MoveAuthorFile(sourceFile.FullName, destFile);
             }
 
             if (mode.HasFlag(TransferMode.Move))

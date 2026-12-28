@@ -79,7 +79,7 @@ namespace Chaptarr.Api.V1.Author
         public string Message { get; set; }
     }
     [V1ApiController]
-	    public class AuthorController : RestControllerWithSignalR<AuthorResource, NzbDrone.Core.Books.Author>,
+	    public partial class AuthorController : RestControllerWithSignalR<AuthorResource, NzbDrone.Core.Books.Author>,
 	                                IHandle<BookImportedEvent>,
 	                                IHandle<BookEditedEvent>,
 	                                IHandle<BookFileDeletedEvent>,
@@ -1138,23 +1138,13 @@ namespace Chaptarr.Api.V1.Author
                 var wasSyncEnabled = author.SyncMonitoredAcrossFormats == true;
                 var storedMonitoringState = StoredAuthorMonitoringState.Capture(author);
 
-	            if (moveFiles)
-	            {
-	                var sourcePath = author.Path;
-	                var destinationPath = authorResource.Path;
-
-                _commandQueueManager.Push(new MoveAuthorCommand
+                var (model, pendingMove) = ApplyAuthorEdit(authorResource, author, facadeContext, moveFiles);
+                CascadeExplicitMonitoredIntoMediaTypeSettings(authorResource, model, facadeContext, storedMonitoringState);
+                var updatedAuthor = _authorService.UpdateAuthor(model);
+                if (pendingMove != null)
                 {
-                    AuthorId = author.Id,
-                    SourcePath = sourcePath,
-                    DestinationPath = destinationPath,
-                    Trigger = CommandTrigger.Manual
-                });
-	            }
-
-	            var model = authorResource.ToModel(author, facadeContext);
-	            CascadeExplicitMonitoredIntoMediaTypeSettings(authorResource, model, facadeContext, storedMonitoringState);
-	            var updatedAuthor = _authorService.UpdateAuthor(model);
+                    _commandQueueManager.Push(pendingMove);
+                }
 
                 var shouldReconcile = updatedAuthor.SyncMonitoredAcrossFormats == true &&
                                       HasSyncMonitoredAcrossFormatsEligibility(updatedAuthor) &&
