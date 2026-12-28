@@ -14,7 +14,9 @@ namespace Chaptarr.Core.Test.Parser
         [TestCase("ungekürzt")]
         [TestCase("ungekuerzt")]
         [TestCase("gekürzt")]
+        [TestCase("gekuerzt")]
         [TestCase("Hörspiel")]
+        [TestCase("hoerspiel")]
         [TestCase("Folge")]
         [TestCase("Band")]
         [TestCase("Teil")]
@@ -28,6 +30,18 @@ namespace Chaptarr.Core.Test.Parser
                 var result = ReleaseTitleMatchScorer.FindBestMatch(release, author.Name, new[] { book });
                 Assert.That(result?.IsMatch, Is.True, release);
             }
+        }
+        [TestCase("Band")]
+        [TestCase("Folge")]
+        [TestCase("Teil")]
+        public void should_reject_a_numbered_german_volume_for_a_bare_title(string marker)
+        {
+            var author = new Author { Name = "Example Writer" };
+            var book = new Book { Title = "Silo", Author = author };
+
+            var result = ReleaseTitleMatchScorer.FindBestMatch($"Example Writer Silo {marker} 2 M4B", author.Name, new[] { book });
+
+            Assert.That(result?.IsMatch, Is.Not.True);
         }
     }
 }

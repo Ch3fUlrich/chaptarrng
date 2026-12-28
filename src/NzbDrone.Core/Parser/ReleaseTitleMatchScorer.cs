@@ -123,7 +123,7 @@ namespace NzbDrone.Core.Parser
 
         private static readonly HashSet<string> SeriesPositionMarkerTokens = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "book", "bk", "volume", "vol", "tome"
+            "book", "bk", "volume", "vol", "tome", "band", "folge", "teil"
         };
 
         private static readonly HashSet<string> NumericMetadataTailTokens = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
