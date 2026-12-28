@@ -21,7 +21,7 @@ namespace NzbDrone.Core.MediaFiles
 
             var parsed = remoteBook.ParsedBookInfo;
             var release = remoteBook.Release;
-            var languages = ReleaseLanguageSpecification.GetDetectedReleaseLanguages(remoteBook);
+            var languages = ReleaseLanguageSpecification.GetExplicitReleaseLanguages(remoteBook);
             var sceneName = release?.Title;
             if (string.IsNullOrWhiteSpace(sceneName))
             {

@@ -289,5 +289,55 @@ namespace Chaptarr.Core.Test.Download
 
         private AudiobookShelfRouting Routing(RootFolder[] roots = null, string titlePattern = null) =>
             new(roots ?? new[] { _english, _german, _kids, _germanKids }, 2, 3, AudiobookShelfRouting.DefaultKidsGenrePattern, titlePattern);
+
+        [TestCase("und")]
+        [TestCase("unknown")]
+        [TestCase("mul")]
+        [TestCase("zxx")]
+        [TestCase("")]
+        public void placeholder_languages_do_not_conflict_with_a_known_language(string placeholder)
+        {
+            var result = AudiobookShelfLanguage.Decide(new Book(), new Edition { Language = placeholder },
+                new[] { placeholder, "English" });
+            Assert.That(result.Language, Is.EqualTo("en"));
+        }
+
+        [TestCase("English (US)", "en")]
+        [TestCase("English / US", "en")]
+        [TestCase("de-DE", "de")]
+        public void embedded_language_qualifiers_do_not_add_a_language(string tag, string expected)
+        {
+            var file = new LocalBook { Path = "Incoming [French].mp3",
+                RawTags = new RawFileTags { AllTags = new() { ["LANGUAGE"] = new() { tag } } } };
+            var book = new Book();
+            var detected = AudiobookShelfLanguage.ForImport(new[] { file }, book, new Author());
+            Assert.That(AudiobookShelfLanguage.Decide(book, null, detected).Language, Is.EqualTo(expected));
+        }
+
+        [TestCase("07 - Let It Go.mp3")]
+        [TestCase("12 - Wie es war.mp3")]
+        [TestCase("Example - Narrated by Dan.mp3")]
+        [TestCase("French Quarter.mp3")]
+        public void chapter_series_and_narrator_names_do_not_supply_language(string path)
+        {
+            var files = new[] { new LocalBook { Path = path, Narrator = "Dan" } };
+            var languages = AudiobookShelfLanguage.ForImport(files, new Book { SeriesName = "French Quarter" }, new Author());
+            Assert.That(languages, Is.Empty);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void filenames_are_a_fallback_for_explicit_release_language(bool explicitRelease)
+        {
+            var files = new[]
+            {
+                new LocalBook { Path = "Cloud Orchard [German].m4b",
+                    FolderTrackInfo = new ParsedBookInfo { ReleaseTitle = "Cloud Orchard [German]" },
+                    DetectedReleaseLanguages = explicitRelease ? new[] { "English" } : null }
+            };
+            var book = new Book { Title = "Cloud Orchard" };
+            var languages = AudiobookShelfLanguage.ForImport(files, book, new Author());
+            Assert.That(AudiobookShelfLanguage.Decide(book, null, languages).Language, Is.EqualTo(explicitRelease ? "en" : "de"));
+        }
     }
 }

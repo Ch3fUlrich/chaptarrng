@@ -239,34 +239,20 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
 
         internal static HashSet<string> GetDetectedReleaseLanguages(RemoteBook subject)
         {
-            var detected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var release = subject?.Release;
-            if (release == null)
+            var detected = GetExplicitReleaseLanguages(subject);
+            if (detected.Count == 0)
             {
-                return detected;
-            }
-
-            foreach (var language in release.Languages ?? Enumerable.Empty<Language>())
-            {
-                var code = IsoLanguages.Get(language)?.ThreeLetterCode?.CanonicalizeLanguage();
-                if (!string.IsNullOrWhiteSpace(code))
-                {
-                    detected.Add(code);
-                }
-            }
-
-            if (detected.Count > 0)
-            {
-                return detected;
-            }
-
-            foreach (var code in DetectLanguagesFromTitle(subject))
-            {
-                detected.Add(code);
+                detected.UnionWith(DetectLanguagesFromTitle(subject));
             }
 
             return detected;
         }
+
+        internal static HashSet<string> GetExplicitReleaseLanguages(RemoteBook subject) =>
+            (subject?.Release?.Languages ?? Enumerable.Empty<Language>())
+                .Select(language => IsoLanguages.Get(language)?.ThreeLetterCode?.CanonicalizeLanguage())
+                .Where(code => !string.IsNullOrWhiteSpace(code))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         private static IEnumerable<string> DetectLanguagesFromTitle(RemoteBook subject)
         {
@@ -339,6 +325,10 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
             Add(subject?.Release?.Book);
             Add(subject?.ParsedBookInfo?.BookTitle);
             Add(subject?.ParsedBookInfo?.AuthorName);
+            Add(subject?.ParsedBookInfo?.Narrator);
+            Add(subject?.ParsedBookInfo?.ReleaseGroup);
+            Add(subject?.ParsedBookInfo?.SeriesTitle);
+            Add(subject?.Release?.Narrator);
             Add(subject?.Release?.Author);
             Add(subject?.Author?.Name);
 
@@ -347,6 +337,7 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
                 Add(book?.Title);
                 Add(book?.OriginalTitle);
                 Add(book?.Subtitle);
+                Add(book?.SeriesName);
 
                 foreach (var edition in book?.Editions ?? Enumerable.Empty<Edition>())
                 {
