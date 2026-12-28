@@ -71,6 +71,10 @@ class BookIndex extends Component {
       isPosterOptionsModalOpen: false,
       isOverviewOptionsModalOpen: false,
       isConfirmSearchModalOpen: false,
+      isConfirmOtherFormatSearchModalOpen: false,
+      isSubmittingOtherFormatSearch: false,
+      otherFormatSearchError: null,
+      otherFormatSearchResult: null,
       isEditorActive: false,
       isStartingRefresh: false,
       refreshError: null,
@@ -155,6 +159,11 @@ class BookIndex extends Component {
         nextState.isResolvingSearchBookIds = false;
         nextState.searchBookIdsError = null;
         nextState.searchScopeChangeNotice = translate('BookListChangedDuringMassSearch');
+      }
+
+      if (!this.state.isSubmittingOtherFormatSearch && this.state.isConfirmOtherFormatSearchModalOpen) {
+        nextState.isConfirmOtherFormatSearchModalOpen = false;
+        nextState.otherFormatSearchError = null;
       }
 
       this.setState(nextState);
@@ -494,15 +503,91 @@ class BookIndex extends Component {
     });
   };
 
+  onSearchOtherFormatClick = () => {
+    if (!this.getSelectedIds().length || this.state.isSubmittingOtherFormatSearch) {
+      return;
+    }
+
+    this.setState({
+      isConfirmOtherFormatSearchModalOpen: true,
+      otherFormatSearchError: null,
+      otherFormatSearchResult: null
+    });
+  };
+
+  onSearchOtherFormatModalClose = () => {
+    if (this.state.isSubmittingOtherFormatSearch) {
+      return;
+    }
+
+    this.setState({
+      isConfirmOtherFormatSearchModalOpen: false,
+      otherFormatSearchError: null
+    });
+  };
+
+  onSearchOtherFormatConfirmed = () => {
+    if (this.state.isSubmittingOtherFormatSearch) {
+      return;
+    }
+
+    const selectedBookIds = this.getSelectedIds();
+    if (!selectedBookIds.length) {
+      this.setState({
+        isConfirmOtherFormatSearchModalOpen: false,
+        otherFormatSearchError: null
+      });
+      return;
+    }
+
+    this.setState({
+      isSubmittingOtherFormatSearch: true,
+      otherFormatSearchError: null,
+      otherFormatSearchResult: null
+    });
+
+    Promise.resolve()
+      .then(() => this.props.onSearchOtherFormatPress(selectedBookIds))
+      .then((result) => {
+        if (this._isUnmounted) {
+          return;
+        }
+
+        this.setState({
+          isConfirmOtherFormatSearchModalOpen: false,
+          isSubmittingOtherFormatSearch: false,
+          otherFormatSearchError: null,
+          otherFormatSearchResult: {
+            kind: result?.queuedBookCount > 0 ? kinds.SUCCESS : kinds.WARNING,
+            queuedBookCount: result?.queuedBookCount || 0,
+            skippedBookCount: result?.skippedBookCount || 0
+          }
+        });
+      })
+      .catch((error) => {
+        if (this._isUnmounted) {
+          return;
+        }
+
+        this.setState({
+          isSubmittingOtherFormatSearch: false,
+          otherFormatSearchError: getErrorMessage(error, translate('ui.book.searchOtherFormatStartError'))
+        });
+      });
+  };
+
   onRefreshBookPress = (bookIds = null) => {
     if (this.state.isStartingRefresh || this.props.isRefreshingBook) {
       return;
     }
 
     const selectedIds = this.getSelectedIds();
-    const refreshIds = Array.isArray(bookIds) ?
-      bookIds :
-      (this.state.isEditorActive && selectedIds.length > 0 ? selectedIds : []);
+    let refreshIds = [];
+    if (Array.isArray(bookIds)) {
+      refreshIds = bookIds;
+    } else if (this.state.isEditorActive && selectedIds.length > 0) {
+      refreshIds = selectedIds;
+    }
 
     this.setState({
       isStartingRefresh: true,
@@ -795,6 +880,10 @@ class BookIndex extends Component {
       searchBookIdsErrorKind,
       searchBookIdsErrorHelp,
       searchScopeChangeNotice,
+      isConfirmOtherFormatSearchModalOpen,
+      isSubmittingOtherFormatSearch,
+      otherFormatSearchError,
+      otherFormatSearchResult,
       selectedState,
       allSelected,
       allUnselected
@@ -863,6 +952,18 @@ class BookIndex extends Component {
                 isDisabled={isSearching || !listedBookCount}
                 onPress={this.onSearchPress}
               />
+
+              {
+                isEditorActive && selectedBookIds.length > 0 &&
+                  <PageToolbarButton
+                    label={translate('ui.book.searchOtherFormat')}
+                    iconName={icons.SEARCH}
+                    spinningName={icons.SEARCH}
+                    isSpinning={isSubmittingOtherFormatSearch}
+                    isDisabled={isSubmittingOtherFormatSearch}
+                    onPress={this.onSearchOtherFormatClick}
+                  />
+              }
 
               <PageToolbarSeparator />
 
@@ -964,6 +1065,18 @@ class BookIndex extends Component {
             </PageToolbarSection>
           </div>
         </PageToolbar>
+
+        {
+          !!otherFormatSearchResult &&
+            <Alert kind={otherFormatSearchResult.kind} role="status">
+              {otherFormatSearchResult.queuedBookCount > 0 ?
+                translate('ui.book.searchOtherFormatSummary', [
+                  otherFormatSearchResult.queuedBookCount,
+                  otherFormatSearchResult.skippedBookCount
+                ]) :
+                translate('ui.book.searchOtherFormatNoMatches', [otherFormatSearchResult.skippedBookCount])}
+            </Alert>
+        }
 
         <div className={styles.pageContentBodyWrapper}>
           <PageContentBody
@@ -1130,6 +1243,32 @@ class BookIndex extends Component {
           onConfirm={this.onSearchConfirmed}
           onCancel={this.onConfirmSearchModalClose}
         />
+
+        <ConfirmModal
+          isOpen={isConfirmOtherFormatSearchModalOpen}
+          title={translate('ui.book.searchOtherFormat')}
+          message={
+            <div>
+              <div>
+                {translate('ui.book.searchOtherFormatConfirmMessage', [selectedBookIds.length])}
+              </div>
+              <div>
+                {translate('ui.book.searchOtherFormatAutomationMessage')}
+              </div>
+              {
+                !!otherFormatSearchError &&
+                  <Alert kind={kinds.DANGER} role="alert">
+                    {otherFormatSearchError}
+                  </Alert>
+              }
+            </div>
+          }
+          confirmLabel={translate(otherFormatSearchError ? 'Retry' : 'Search')}
+          isSpinning={isSubmittingOtherFormatSearch}
+          hideCancelButton={isSubmittingOtherFormatSearch}
+          onConfirm={this.onSearchOtherFormatConfirmed}
+          onCancel={this.onSearchOtherFormatModalClose}
+        />
       </PageContent>
     );
   }
@@ -1162,6 +1301,7 @@ BookIndex.propTypes = {
   onRefreshBookPress: PropTypes.func.isRequired,
   onRssSyncPress: PropTypes.func.isRequired,
   onSearchPress: PropTypes.func.isRequired,
+  onSearchOtherFormatPress: PropTypes.func.isRequired,
   onScroll: PropTypes.func.isRequired,
   onSaveSelected: PropTypes.func.isRequired,
   onFetchBookIds: PropTypes.func.isRequired,

@@ -156,6 +156,7 @@ function makeProps(overrides = {}) {
     onRefreshBookPress: () => null,
     onRssSyncPress: () => null,
     onSearchPress: () => null,
+    onSearchOtherFormatPress: () => Promise.resolve({ queuedBookCount: 0, skippedBookCount: 0 }),
     onSaveSelected: () => null,
     selectedMediaType: 'both',
     onMediaTypeChange: () => null,
@@ -177,6 +178,63 @@ function makeBookIndex(props = {}) {
 function findConfirmModal(bookIndex) {
   return findElements(bookIndex.render(), (element) => element.type === 'Components/Modal/ConfirmModal')[0];
 }
+
+function findOtherFormatConfirmModal(bookIndex) {
+  return findElements(bookIndex.render(), (element) => element.type === 'Components/Modal/ConfirmModal')[1];
+}
+
+test('other-format search queues tracked counterpart searches and reports skipped selections without blocking', async() => {
+  const searchedIds = [];
+  const bookIndex = makeBookIndex({
+    onSearchOtherFormatPress: (ids) => {
+      searchedIds.push(ids);
+      return Promise.resolve({ queuedBookCount: 2, skippedBookCount: 1 });
+    }
+  });
+  bookIndex.state.isEditorActive = true;
+  bookIndex.state.selectedState = { 4: true, 5: true, 6: true };
+
+  bookIndex.onSearchOtherFormatClick();
+  const modal = findOtherFormatConfirmModal(bookIndex);
+  assert.equal(modal.props.isOpen, true);
+  assert.equal(modal.props.message.props.children[0].props.children, 'ui.book.searchOtherFormatConfirmMessage');
+  assert.equal(modal.props.message.props.children[1].props.children, 'ui.book.searchOtherFormatAutomationMessage');
+
+  modal.props.onConfirm();
+  await flushPromises();
+
+  assert.deepEqual(searchedIds, [[4, 5, 6]]);
+  assert.equal(bookIndex.state.isConfirmOtherFormatSearchModalOpen, false);
+  assert.equal(bookIndex.state.isSubmittingOtherFormatSearch, false);
+  assert.equal(bookIndex.state.otherFormatSearchResult.kind, 'SUCCESS');
+  assert.equal(bookIndex.state.otherFormatSearchResult.queuedBookCount, 2);
+  assert.equal(bookIndex.state.otherFormatSearchResult.skippedBookCount, 1);
+});
+
+test('other-format search stays in confirmation on a queue error and reports an empty match set', async() => {
+  const bookIndex = makeBookIndex({
+    onSearchOtherFormatPress: () => Promise.reject({ responseJSON: { message: 'search queue unavailable' } })
+  });
+  bookIndex.state.isEditorActive = true;
+  bookIndex.state.selectedState = { 4: true };
+
+  bookIndex.onSearchOtherFormatClick();
+  findOtherFormatConfirmModal(bookIndex).props.onConfirm();
+  await flushPromises();
+
+  assert.equal(bookIndex.state.isConfirmOtherFormatSearchModalOpen, true);
+  assert.equal(bookIndex.state.otherFormatSearchError, 'search queue unavailable');
+  assert.equal(findOtherFormatConfirmModal(bookIndex).props.confirmLabel, 'Retry');
+
+  bookIndex.props.onSearchOtherFormatPress = () => Promise.resolve({ queuedBookCount: 0, skippedBookCount: 1 });
+  findOtherFormatConfirmModal(bookIndex).props.onConfirm();
+  await flushPromises();
+
+  assert.equal(bookIndex.state.isConfirmOtherFormatSearchModalOpen, false);
+  assert.equal(bookIndex.state.otherFormatSearchResult.kind, 'WARNING');
+  assert.equal(bookIndex.state.otherFormatSearchResult.queuedBookCount, 0);
+  assert.equal(bookIndex.state.otherFormatSearchResult.skippedBookCount, 1);
+});
 
 function flushPromises() {
   return new Promise((resolve) => setImmediate(resolve));

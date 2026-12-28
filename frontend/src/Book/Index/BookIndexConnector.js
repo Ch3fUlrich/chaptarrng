@@ -14,6 +14,7 @@ import scrollPositions from 'Store/scrollPositions';
 import createBookClientSideCollectionItemsSelector from 'Store/Selectors/createBookClientSideCollectionItemsSelector';
 import createCommandExecutingSelector from 'Store/Selectors/createCommandExecutingSelector';
 import createDimensionsSelector from 'Store/Selectors/createDimensionsSelector';
+import createAjaxRequest from 'Utilities/createAjaxRequest';
 import BookIndex from './BookIndex';
 import getBookIndexQuery from './getBookIndexQuery';
 
@@ -116,6 +117,15 @@ function createMapDispatchToProps(dispatch, props) {
         bookIds: items,
         suppressStartErrorMessage: true
       }));
+    },
+
+    onSearchOtherFormatPress(items) {
+      return createAjaxRequest({
+        url: '/book/search-other-format',
+        method: 'POST',
+        data: JSON.stringify({ bookIds: items }),
+        dataType: 'json'
+      }).request;
     },
 
     dispatchFetchBooks(params = {}) {

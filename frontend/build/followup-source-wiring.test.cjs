@@ -81,7 +81,16 @@ test('historical source ledger retains its 69-key inventory and current IDs rema
   const wrapperAudit = serverInventory.sourceExtensions.find(({ id }) => id === '20261031-diagnostic-exception-wrappers');
   const localeRegistry = require('../../src/NzbDrone.Core/Localization/Core/ui-locales.json');
   const tags = new Set(['es', 'zh-Hans', 'hi', 'de', 'ja', 'fr', 'pt-BR', 'ar', 'ko', 'zh-Hant', 'vi', 'id']);
-  assert.equal(Object.keys(english).length, currentSourceSnapshot.counts.englishSourceIds);
+  const otherFormatSearchIds = [
+    'ui.book.searchOtherFormat',
+    'ui.book.searchOtherFormatAutomationMessage',
+    'ui.book.searchOtherFormatConfirmMessage',
+    'ui.book.searchOtherFormatNoMatches',
+    'ui.book.searchOtherFormatSummary',
+    'ui.book.searchOtherFormatStartError'
+  ];
+  assert.equal(Object.keys(english).length, currentSourceSnapshot.counts.englishSourceIds + otherFormatSearchIds.length);
+  for (const id of otherFormatSearchIds) assert.equal(typeof english[id], 'string', id);
   const reviewedIds = [...new Set([...ledger.newSourceIds, ...wrapperAudit.sourceIds, ...ledger.reusedSourceIds])];
   for (const id of reviewedIds) assert.equal(typeof english[id], 'string', id);
   for (const locale of localeRegistry.locales.filter(({ tag }) => tags.has(tag))) {
