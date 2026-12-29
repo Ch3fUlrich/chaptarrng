@@ -8,6 +8,7 @@ using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Download.GrabBudget;
 using NzbDrone.Core.Download.Pending;
 using NzbDrone.Core.IndexerSearch;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Qualities;
 
@@ -128,7 +129,8 @@ namespace NzbDrone.Core.Download
             var mediaType = QualityMediaTypeHelper.DetectMediaType(remote.ParsedBookInfo?.Quality?.Quality ?? Quality.Unknown, remote.Release);
             return _configService?.AllowReplacingAndMovingLibraryFiles != true && remote.Books.Any(book =>
                 book.BookFiles?.Any(file => (QualityMediaTypeHelper.GetKnownMediaType(file.Quality?.Quality) ??
-                    (file.MediaType == "ebook" ? BookMediaType.Ebook : BookMediaType.Audiobook)) == (mediaType ?? book.MediaType)) == true);
+                    (file.MediaType == "ebook" ? BookMediaType.Ebook : BookMediaType.Audiobook)) == (mediaType ?? book.MediaType) &&
+                    !ShelfMountSafety.IsMissingOnAvailableShelf(file, _diskProvider, _rootFolderService)) == true);
         }
 
         private bool ShouldHoldShelf(AudiobookShelfRoutingBatch batch, RemoteBook remote)

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using NLog;
+using NzbDrone.Common.Disk;
+using NzbDrone.Core.RootFolders;
 using NzbDrone.Common.Instrumentation;
 using NzbDrone.Core.Books;
 using NzbDrone.Core.Configuration;
@@ -42,6 +44,8 @@ namespace NzbDrone.Core.Download
         private readonly IQueueService _queueService;
         private readonly IIndexerStatusService _indexerStatusService;
         private readonly IAudiobookShelfRouter _shelfRouter;
+        private readonly IDiskProvider _diskProvider;
+        private readonly IRootFolderService _rootFolderService;
         private readonly AutomaticGrabClaims _bookClaims = new();
 
         // Result of the most recently completed call; diagnostic only. Decisions inside a call use a local copy.
@@ -56,7 +60,9 @@ namespace NzbDrone.Core.Download
                                         IGrabBudgetService grabBudgetService = null,
                                         IQueueService queueService = null,
                                         IIndexerStatusService indexerStatusService = null,
-                                        IAudiobookShelfRouter shelfRouter = null)
+                                        IAudiobookShelfRouter shelfRouter = null,
+                                        IDiskProvider diskProvider = null,
+                                        IRootFolderService rootFolderService = null)
         {
             _downloadService = downloadService;
             _prioritizeDownloadDecision = prioritizeDownloadDecision;
@@ -68,6 +74,8 @@ namespace NzbDrone.Core.Download
             _queueService = queueService;
             _indexerStatusService = indexerStatusService;
             _shelfRouter = shelfRouter;
+            _diskProvider = diskProvider;
+            _rootFolderService = rootFolderService;
         }
 
         public Task<ProcessedDecisions> ProcessDecisions(List<DownloadDecision> decisions)

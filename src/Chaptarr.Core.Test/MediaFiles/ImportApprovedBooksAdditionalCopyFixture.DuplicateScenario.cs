@@ -76,7 +76,7 @@ namespace Chaptarr.Core.Test.MediaFiles
             bool isGeneratedConversion = false,
             string existingContent = "existing",
             string incomingContent = "incoming", bool blockSecondDestination = false, bool blockFirstDestination = false,
-            int failUpgradeTransferAt = 0, string incompletePart = null, bool withReplica = false, bool retryInterrupted = false, bool sameUpgradeNames = false, bool keepFirstPart = false, bool relocateTracked = false, bool calibreUpgrade = false, long? batchFreeSpace = null, bool failCopyCommit = false, bool convertNewBook = false, bool allowLibraryChanges = true, bool restartNew = false, ImportMode mode = ImportMode.Copy)
+            int failUpgradeTransferAt = 0, string incompletePart = null, bool withReplica = false, bool retryInterrupted = false, bool sameUpgradeNames = false, bool keepFirstPart = false, bool relocateTracked = false, bool calibreUpgrade = false, long? batchFreeSpace = null, bool failCopyCommit = false, bool convertNewBook = false, bool allowLibraryChanges = true, bool restartNew = false, ImportMode mode = ImportMode.Copy, bool missingRow = false)
         {
             var tempDir = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"duplicate-import-{Guid.NewGuid():N}");
             var libraryDir = Path.Combine(tempDir, "library");
@@ -220,6 +220,12 @@ namespace Chaptarr.Core.Test.MediaFiles
                     mediaFileService.FilesByPath[existingPath] = existingFile;
                 }
 
+                if (missingRow)
+                {
+                    File.Delete(existingPaths.Single());
+                    File.WriteAllText(Path.Combine(libraryDir, "shelf-mounted"), string.Empty);
+                }
+
                 var sourcePaths = new List<string>();
                 var decisions = new List<ImportDecision<LocalBook>>();
                 for (var i = 0; i < fileCount; i++)
@@ -338,7 +344,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                         keepExistingLibraryFileOnImportConflict: keepExistingLibraryFileOnImportConflict,
                         bookshelfMatchCompatibility: bookshelfMatchCompatibility, allowLibraryChanges: allowLibraryChanges),
                     customFormatCalculationService: customFormats,
-                    rootFolderService: retryInterrupted || calibreUpgrade ? ExampleImportRoot(libraryDir, calibreUpgrade) : null,
+                    rootFolderService: retryInterrupted || calibreUpgrade || missingRow ? ExampleImportRoot(libraryDir, calibreUpgrade) : null,
                     calibre: calibreUpgrade ? ExampleCalibre(destinationPath) : null);
 
                 var service = CreateImporter();

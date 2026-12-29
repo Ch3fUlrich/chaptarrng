@@ -9,6 +9,9 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 {
     public partial class ImportApprovedBooks
     {
+        private bool IsMissingLibraryFile(BookFile file) =>
+            ShelfMountSafety.IsMissingOnAvailableShelf(file, _diskProvider, _rootFolderService);
+
         private bool RefusesLibraryChanges(LocalBook part, IEnumerable<BookFile> files, bool replaceExisting) =>
             part.IsLibraryConversion ||
             (!part.ExistingFile && (_mediaFileService.GetFileWithPath(part.Path) != null ||

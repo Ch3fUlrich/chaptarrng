@@ -74,6 +74,15 @@ namespace Chaptarr.Core.Test.MediaFiles
             }
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void missing_row_on_a_mounted_shelf_does_not_block_an_import(bool sameDestination)
+        {
+            var outcome = RunDuplicateImportScenario(Quality.MP3, Quality.MP3, missingRow: true, existingAtDestination: sameDestination, allowLibraryChanges: false);
+            Assert.That(outcome.Results.Single().Result, Is.EqualTo(ImportResultType.Imported));
+            Assert.That(outcome.DestinationContent, Is.EqualTo("incoming"));
+        }
+
         [TestCase(ImportMode.Copy)]
         [TestCase(ImportMode.Move)]
         public void new_multipart_book_uses_no_upgrade_journal_with_replacement_enabled(ImportMode mode)

@@ -90,6 +90,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             public string DestinationPath { get; init; }
             public string RejectionReason { get; init; }
             public FileInspection AdoptedFile { get; init; }
+            public int? MissingRowId { get; init; }
             public bool ShouldAdopt => AdoptedFile != null;
         }
 
@@ -416,6 +417,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 var book = group.First().Item.Book;
                 var author = book.Author ?? _authorService.GetAuthor(book.AuthorId);
                 var existingFiles = author == null ? null : _mediaFileService.GetFilesByBook(book.Id);
+                if (!allowLibraryChanges && existingFiles != null)
+                {
+                    existingFiles.RemoveAll(IsMissingLibraryFile);
+                }
+
                 var committed = existingFiles == null ? new List<BookFile>() :
                     existingFiles.Where(file => bookDecisions.Any(decision => IsCommittedPart(file, decision.Item))).ToList();
                 var blocked = !allowLibraryChanges && author != null &&
@@ -1517,6 +1523,10 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
                     // Check for existing files for this specific book (for replacement logic)
                     var existingFiles = _mediaFileService.GetFilesByBook(book.Id);
+                    if (_configService?.AllowReplacingAndMovingLibraryFiles != true)
+                    {
+                        existingFiles = existingFiles.Where(file => !IsMissingLibraryFile(file)).ToList();
+                    }
 
                 // Check if we're replacing files (upgrade from different path)
                 // Check for files to replace
@@ -1831,9 +1841,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     // The transfer never overwrites an occupied destination. An untracked destination can instead be
                     // adopted when it is byte-identical to the incoming file, or when the user explicitly enabled
                     // adoption of non-identical files. Adoption only creates a BookFile row; it never edits the file.
+                    int? missingRowId = null;
                     if (relocateExistingFile == null)
                     {
                         var occupiedDestinationCheck = GetOccupiedDestinationCheck(bookFile, localBook, edition, filesToReplace);
+                        missingRowId = occupiedDestinationCheck.MissingRowId;
                         if (occupiedDestinationCheck.ShouldAdopt)
                         {
                             adoptedUntrackedDestination = true;
@@ -1976,7 +1988,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
                         // If the destination path is already tracked, either include it in the staged
                         // upgrade transaction or preserve the established stale-row adoption path.
-                        bookFile = ResolveBookFilePathConflict(bookFile, localBook, pendingFileCommit, batchState);
+                        bookFile = ResolveBookFilePathConflict(bookFile, localBook, pendingFileCommit, batchState, missingRowId);
                         if (pendingFileCommit != null)
                         {
                             pendingFileCommit.DestinationPath = bookFile.Path;
@@ -2182,9 +2194,12 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 return new OccupiedDestinationCheck();
             }
 
-            if (_configService?.AllowReplacingAndMovingLibraryFiles != true && _mediaFileService.GetFileWithPath(destinationPath) != null)
+            if (_configService?.AllowReplacingAndMovingLibraryFiles != true &&
+                _mediaFileService.GetFileWithPath(destinationPath) is { } destinationRow)
             {
-                return new OccupiedDestinationCheck { RejectionReason = LibraryFileChanges.DisabledMessage };
+                return IsMissingLibraryFile(destinationRow)
+                    ? new OccupiedDestinationCheck { MissingRowId = destinationRow.Id }
+                    : new OccupiedDestinationCheck { RejectionReason = LibraryFileChanges.DisabledMessage };
             }
 
             // FileExists on a missing path falls back to enumerating each directory along it for a
@@ -4355,7 +4370,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     .ToList() ?? new List<BookFile>();
             }
 
-            private BookFile ResolveBookFilePathConflict(BookFile bookFile, LocalBook localBook, PendingFileCommit pendingFileCommit, BookImportBatchState batchState)
+            private BookFile ResolveBookFilePathConflict(BookFile bookFile, LocalBook localBook, PendingFileCommit pendingFileCommit, BookImportBatchState batchState, int? missingRowId = null)
             {
                 if (bookFile == null || bookFile.Path.IsNullOrWhiteSpace())
                 {
@@ -4368,6 +4383,16 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 if (existingAtDestination == null || existingAtDestination.Id == bookFile.Id)
                 {
                     return bookFile;
+                }
+
+                if (existingAtDestination.Id == missingRowId && pendingFileCommit != null)
+                {
+                    var replacement = bookFile.CopyForRelocation();
+                    replacement.Id = existingAtDestination.Id;
+                    replacement.OriginalFilePath = localBook.Path;
+                    _mediaFileService.Update(replacement);
+                    pendingFileCommit.DatabaseCommitted = true;
+                    return replacement;
                 }
 
                 LibraryFileChanges.RequireAllowed(_configService);
