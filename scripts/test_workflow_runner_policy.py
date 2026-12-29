@@ -428,6 +428,13 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIn("Use the approved private JIT Linux x64 runner", release)
         self.assertIn("default: private", event_block(release, "workflow_dispatch"))
         self.assertIn("default: private", event_block(distribution, "workflow_dispatch"))
+        run_name = release.split("run-name:", 1)[1].split("\non:", 1)[0]
+        self.assertIn(
+            "format('action:{0}:pool:{1}:tag:{2}', inputs.action, inputs.runner_pool, inputs.release_tag)",
+            run_name,
+        )
+        self.assertNotIn("inputs.macos_runner_pool", run_name)
+        self.assertNotIn("inputs.windows_runner_pool", run_name)
         for name in ("platform-runtime-packs", "standalone-assets", "rpm-source"):
             job = job_block(release, name)
             self.assertIn('"group":"ng-shared-main-jit"', job, name)
@@ -702,7 +709,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIn("release_tag:", dispatch)
         self.assertIn("required: true", dispatch)
         run_name = source.split("run-name:", 1)[1].split("\non:", 1)[0]
-        self.assertIn("format('action:{0}:pool:{1}:macos:{2}:windows:{3}:tag:{4}'", run_name)
+        self.assertIn("format('action:{0}:pool:{1}:tag:{2}'", run_name)
         self.assertIn("inputs.release_tag", run_name)
 
         preflight = job_block(source, "preflight")
