@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using NzbDrone.Common.Extensions;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.MediaFiles.BookImport;
 
@@ -49,13 +50,14 @@ namespace Chaptarr.Core.Test.MediaFiles
                 }
 
                 UpdatedFiles.Add(bookFile);
-                FilesByPath[bookFile.Path] = bookFile;
-
                 var existingIndex = FilesByBook.FindIndex(file => file.Id == bookFile.Id);
                 if (existingIndex >= 0)
                 {
+                    FilesByPath.Remove(FilesByBook[existingIndex].Path);
                     FilesByBook[existingIndex] = bookFile;
                 }
+
+                FilesByPath[bookFile.Path] = bookFile;
             }
 
             public void Update(List<BookFile> bookFiles)
@@ -117,7 +119,8 @@ namespace Chaptarr.Core.Test.MediaFiles
             public BookFile Get(int id) => throw new NotImplementedException();
             public List<BookFile> Get(IEnumerable<int> ids) => throw new NotImplementedException();
             public List<BookFile> GetFilesWithBasePath(string path) => throw new NotImplementedException();
-            public List<BookFile> GetFilesWithBasePath(string path, string mediaType) => throw new NotImplementedException();
+            public List<BookFile> GetFilesWithBasePath(string path, string mediaType) =>
+                FilesByBook.Where(file => path.IsParentPath(file.Path) && (mediaType == null || mediaType == file.MediaType)).ToList();
             public List<BookFile> GetFileWithPath(List<string> path) => throw new NotImplementedException();
             public BookFile GetFileWithPath(string path) => FilesByPath.TryGetValue(path, out var file) ? file : null;
             public void UpdateMediaInfo(List<BookFile> bookFiles) => throw new NotImplementedException();

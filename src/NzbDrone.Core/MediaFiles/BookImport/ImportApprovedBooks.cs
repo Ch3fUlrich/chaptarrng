@@ -268,7 +268,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 _logger = logger;
             }
 
-        public List<ImportResult> Import(
+        private List<ImportResult> ImportUnderRecoveryLease(
             List<ImportDecision<LocalBook>> decisions,
             bool replaceExisting,
             DownloadClientItem downloadClientItem = null,
@@ -464,6 +464,16 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                             "Import deferred while another book in this download needs an audiobook shelf decision."));
                     }
 
+                    continue;
+                }
+
+                try
+                {
+                    RequireRecoveredUpgradePaths(bookDecisions.Select(decision => decision.Item), existingFiles);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    importResults.AddRange(bookDecisions.Select(decision => new ImportResult(decision, ex.Message)));
                     continue;
                 }
 
@@ -1747,6 +1757,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 }
                 else
                 {
+                    if (_rootFolderService != null && GetCalibreDestination(localBook, bookFile) == null)
+                    {
+                        RequireRecoveredUpgradePaths(new[] { _bookFileMover.GetImportDestinationPath(bookFile, localBook) });
+                    }
+
                     // The transfer never overwrites an occupied destination. An untracked destination can instead be
                     // adopted when it is byte-identical to the incoming file, or when the user explicitly enabled
                     // adoption of non-identical files. Adoption only creates a BookFile row; it never edits the file.

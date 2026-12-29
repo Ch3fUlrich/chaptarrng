@@ -2156,7 +2156,7 @@ namespace Chaptarr.Core.Test.MediaFiles
             bool isGeneratedConversion = false,
             string existingContent = "existing",
             string incomingContent = "incoming", bool blockSecondDestination = false, bool blockFirstDestination = false,
-            int failUpgradeTransferAt = 0, string incompletePart = null, bool withReplica = false)
+            int failUpgradeTransferAt = 0, string incompletePart = null, bool withReplica = false, bool retryInterrupted = false, bool sameUpgradeNames = false)
         {
             var tempDir = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"duplicate-import-{Guid.NewGuid():N}");
             var libraryDir = Path.Combine(tempDir, "library");
@@ -2259,13 +2259,15 @@ namespace Chaptarr.Core.Test.MediaFiles
                     File.WriteAllText(replicaPath, existingContent);
                 }
 
-                var mediaFileService = new StubMediaFileService { AllowUpdates = existingAtDestination || existingUnmappedAtSource };
+                var mediaFileService = new StubMediaFileService { AllowUpdates = existingAtDestination || existingUnmappedAtSource || sameUpgradeNames };
                 var existingPaths = new List<string>();
                 for (var i = 0; i < (existingFileCount ?? fileCount); i++)
                 {
                     var existingPath = existingAtDestination && i == 0
                         ? destinationPath
-                        : Path.Combine(libraryDir, $"The Vines - Part {i + 1}{ExtensionForQuality(existingQuality)}");
+                        : sameUpgradeNames && retryInterrupted
+                            ? Path.Combine(libraryDir, $"imported-part-{i + 1}{ExtensionForQuality(incomingQuality)}")
+                            : Path.Combine(libraryDir, $"The Vines - Part {i + 1}{ExtensionForQuality(existingQuality)}");
                     File.WriteAllText(existingPath, existingContent);
                     existingPaths.Add(existingPath);
 
@@ -2362,6 +2364,11 @@ namespace Chaptarr.Core.Test.MediaFiles
                 var duplicateScenarioDisk = DispatchProxy.Create<IDiskProvider, DiskProviderProxy>();
                 var diskProxy = (DiskProviderProxy)(object)duplicateScenarioDisk;
 
+                if (retryInterrupted)
+                {
+                    LeavePendingUpgrade(libraryDir, mediaFileService, existingPaths, sourcePaths, mover);
+                }
+
                 var service = new ImportApprovedBooks(
                     mediaFileService,
                     new StubMetadataTagService(),
@@ -2385,14 +2392,20 @@ namespace Chaptarr.Core.Test.MediaFiles
                     configService: CreateConfigService(
                         keepExistingLibraryFileOnImportConflict: keepExistingLibraryFileOnImportConflict,
                         bookshelfMatchCompatibility: bookshelfMatchCompatibility),
-                    customFormatCalculationService: customFormats);
+                    customFormatCalculationService: customFormats,
+                    rootFolderService: retryInterrupted ? ExampleImportRoot(libraryDir) : null);
 
                 var results = service.Import(
                     decisions,
                     replaceExisting: replaceExisting,
                     downloadClientItem: new DownloadClientItem { DownloadId = "duplicate-copy", DownloadForced = downloadForced },
-                    importMode: ImportMode.Copy,
+                    importMode: retryInterrupted ? ImportMode.Move : ImportMode.Copy,
                     cancellationToken: CancellationToken.None);
+
+                if (retryInterrupted)
+                {
+                    AssertRetryScan(libraryDir, mediaFileService);
+                }
 
                 return new DuplicateImportOutcome
                 {

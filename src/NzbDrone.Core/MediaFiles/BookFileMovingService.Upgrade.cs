@@ -52,8 +52,7 @@ namespace NzbDrone.Core.MediaFiles
         public TransferMode StageUpgradeFile(BookFile bookFile, LocalBook localBook, string temporary, bool copyOnly)
         {
             _rootFolderWatchingService.ReportFileSystemChangeBeginning(localBook.Path, bookFile.Path);
-            var mode = copyOnly && _configService.CopyUsingHardlinks ? TransferMode.HardLinkOrCopy : TransferMode.Copy;
-            return _diskTransferService.TransferFile(localBook.Path, temporary, mode);
+            return _diskTransferService.TransferFile(localBook.Path, temporary, TransferMode.Copy);
         }
 
         public void FinishUpgradeFile(BookFile bookFile, LocalBook localBook, TransferMode mode)

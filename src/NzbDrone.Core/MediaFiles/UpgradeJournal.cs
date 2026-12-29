@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
 using NLog;
 using NzbDrone.Common;
 using NzbDrone.Common.Disk;
@@ -17,7 +16,11 @@ namespace NzbDrone.Core.MediaFiles
         private const string JournalSuffix = ".chaptarr-upgrade-journal";
         private static readonly ConcurrentDictionary<string, byte> ActiveJournals = new(PathEqualityComparer.Instance);
         private static readonly ConcurrentDictionary<string, byte> ActivePaths = new(PathEqualityComparer.Instance);
+        private static readonly ConcurrentDictionary<string, string[]> RetainedPaths = new(PathEqualityComparer.Instance);
+        private static readonly ConcurrentDictionary<string, byte> ReportedJournals = new(PathEqualityComparer.Instance);
         private static readonly object LeaseLock = new();
+
+        internal static readonly object ImportLock = new();
 
         private readonly Manifest _manifest;
         private string[] _leasedPaths = Array.Empty<string>();
@@ -35,22 +38,34 @@ namespace NzbDrone.Core.MediaFiles
 
         internal sealed record IncomingFile(string Source, string Temporary, string Final, bool RemoveSource, long Size, DateTime Modified)
         {
+            public UpgradeFileIdentity Identity { get; init; }
+            public UpgradeFileIdentity SourceIdentity { get; init; }
+
             public static IncomingFile Create(string source, string destination, bool removeSource)
             {
                 var input = new FileInfo(source);
                 var final = CanonicalPath(destination);
                 return new IncomingFile(IOPath.GetFullPath(source), ImportStagingPath.Create(final, "incoming"), final,
-                    removeSource, input.Length, input.LastWriteTimeUtc);
+                    removeSource, input.Length, input.LastWriteTimeUtc) { SourceIdentity = UpgradeFileIdentity.Read(source) };
             }
         }
 
         internal sealed record OldFile(string Original, string Backup, string RecycleSubfolder)
         {
+            public UpgradeFileIdentity Identity { get; init; }
+            public TrackedFile Tracked { get; init; }
+
             public static OldFile Create(string original, string subfolder)
             {
                 var path = CanonicalPath(original);
                 return new OldFile(path, ImportStagingPath.Create(path, "upgrade"), subfolder);
             }
+        }
+
+        internal sealed record TrackedFile(int Id, long Size, DateTime Modified, int EditionId)
+        {
+            public static TrackedFile From(BookFile file) =>
+                file == null ? null : new TrackedFile(file.Id, file.Size, file.Modified, file.EditionId);
         }
 
         private UpgradeJournal(string path, Manifest manifest)
@@ -63,7 +78,11 @@ namespace NzbDrone.Core.MediaFiles
         public Guid Id => _manifest.Id;
         public static bool IsJournal(string path) => path.EndsWith(JournalSuffix, StringComparison.Ordinal);
 
-        public static bool IsActive(string path) => ActivePaths.ContainsKey(CanonicalPath(path));
+        public static bool IsActive(string path)
+        {
+            path = CanonicalPath(path);
+            return ActivePaths.ContainsKey(path) || RetainedPaths.Values.Any(paths => paths.Contains(path, PathEqualityComparer.Instance));
+        }
 
         public static UpgradeJournal Prepare(IncomingFile[] incoming, OldFile[] old)
         {
@@ -84,7 +103,7 @@ namespace NzbDrone.Core.MediaFiles
             }
 
             var pathToJournal = IOPath.Combine(directory, $".{id:N}{JournalSuffix}");
-            var journal = new UpgradeJournal(pathToJournal, new Manifest(id, incoming, old, Phase.Preparing));
+            var journal = new UpgradeJournal(pathToJournal, new Manifest(id, incoming, old.Select(file => file with { Identity = UpgradeFileIdentity.Read(file.Original) }).ToArray(), Phase.Preparing));
             if (!journal.TryLease())
             {
                 throw new IOException("A file in this upgrade is already in use by another upgrade.");
@@ -119,27 +138,11 @@ namespace NzbDrone.Core.MediaFiles
             }
         }
 
-        public void Seal()
-        {
-            foreach (var file in _manifest.Incoming)
-            {
-                if (file.Size <= 0 || new FileInfo(file.Temporary).Length != file.Size)
-                {
-                    throw new IOException($"Incomplete upgrade transfer from '{file.Source}' to '{file.Temporary}'.");
-                }
-
-                using var handle = File.OpenHandle(file.Temporary, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                RandomAccess.FlushToDisk(handle);
-            }
-
-            FlushFileDirectories(_manifest.Incoming.Select(file => file.Temporary));
-            SetPhase(Phase.Ready);
-        }
-
         public void Swap()
         {
             foreach (var old in _manifest.Old)
             {
+                RequireIdentity(old.Original, old.Identity);
                 UpgradeBackupRecovery.RecordOriginalName(old.Original, old.Backup);
                 Move(old.Original, old.Backup);
             }
@@ -148,6 +151,7 @@ namespace NzbDrone.Core.MediaFiles
             SetPhase(Phase.Installing);
             foreach (var file in _manifest.Incoming)
             {
+                RequireIdentity(file.Temporary, file.Identity);
                 Move(file.Temporary, file.Final);
             }
 
@@ -156,13 +160,26 @@ namespace NzbDrone.Core.MediaFiles
 
         public void MarkCommitted() => SetPhase(Phase.Committed);
 
-        public bool Finish(Func<Guid, bool> isDatabaseCommitted, Action<Guid> forgetCommit, IRecycleBinProvider recycle, Logger logger)
+        public bool Finish(Func<Guid, bool> isDatabaseCommitted, Action<Guid> forgetCommit, IRecycleBinProvider recycle, Logger logger,
+            Func<string, BookFile> getTrackedFile = null, bool recovering = false)
         {
             try
             {
                 var state = ReadManifest(Path).State;
                 if (isDatabaseCommitted(Id))
                 {
+                    if (recovering)
+                    {
+                        if (_manifest.Old.Any(old => EntryExists(old.Backup)))
+                        {
+                            throw new IOException("Committed upgrade backups require review. The download and backups were retained.");
+                        }
+
+                        DeleteJournal();
+                        forgetCommit(Id);
+                        return true;
+                    }
+
                     if (state != Phase.Committed)
                     {
                         MarkCommitted();
@@ -199,6 +216,7 @@ namespace NzbDrone.Core.MediaFiles
 
                     if (!allRecycled)
                     {
+                        RetainedPaths[Path] = _leasedPaths;
                         return false;
                     }
 
@@ -208,42 +226,7 @@ namespace NzbDrone.Core.MediaFiles
                 }
                 else
                 {
-                    if (state == Phase.Committed)
-                    {
-                        throw new IOException("The committed upgrade has no matching database transaction.");
-                    }
-
-                    if (state == Phase.Installing)
-                    {
-                        foreach (var file in _manifest.Incoming)
-                        {
-                            if (!EntryExists(file.Temporary) && EntryExists(file.Final))
-                            {
-                                Move(file.Final, file.Temporary);
-                            }
-                        }
-                    }
-
-                    if (state is Phase.Ready or Phase.Installing)
-                    {
-                        foreach (var old in _manifest.Old)
-                        {
-                            if (EntryExists(old.Backup))
-                            {
-                                Move(old.Backup, old.Original);
-                            }
-
-                            UpgradeBackupRecovery.RemoveOriginalNameIfBackupGone(old.Backup);
-                        }
-
-                        FlushFileDirectories(_manifest.Old.Select(old => old.Original).Concat(_manifest.Incoming.Select(file => file.Final)));
-                        SetPhase(Phase.Restored);
-                    }
-
-                    foreach (var file in _manifest.Incoming)
-                    {
-                        File.Delete(file.Temporary);
-                    }
+                    RollBack(state, getTrackedFile, recovering);
                 }
 
                 DeleteJournal();
@@ -251,13 +234,24 @@ namespace NzbDrone.Core.MediaFiles
             }
             catch (Exception ex)
             {
-                logger.Warn(ex, "Upgrade journal '{0}' needs recovery. Its files were retained.", Path);
+                RetainedPaths[Path] = _leasedPaths;
+                WarnRetained(Path, ex, logger);
                 return false;
             }
         }
 
         public static bool Recover(string path, Func<Guid, bool> isDatabaseCommitted, Action<Guid> forgetCommit,
-            IRecycleBinProvider recycle, Logger logger, ICollection<string> restoredFiles = null)
+            IRecycleBinProvider recycle, Logger logger, ICollection<string> restoredFiles = null,
+            Func<string, BookFile> getTrackedFile = null)
+        {
+            lock (ImportLock)
+            {
+                return RecoverUnderLease(path, isDatabaseCommitted, forgetCommit, recycle, logger, restoredFiles, getTrackedFile);
+            }
+        }
+
+        private static bool RecoverUnderLease(string path, Func<Guid, bool> isDatabaseCommitted, Action<Guid> forgetCommit,
+            IRecycleBinProvider recycle, Logger logger, ICollection<string> restoredFiles, Func<string, BookFile> getTrackedFile)
         {
             path = CanonicalPath(path);
             if (ActiveJournals.ContainsKey(path))
@@ -273,7 +267,7 @@ namespace NzbDrone.Core.MediaFiles
                     return false;
                 }
 
-                var recovered = !File.Exists(path) || journal.Finish(isDatabaseCommitted, forgetCommit, recycle, logger);
+                var recovered = !File.Exists(path) || journal.Finish(isDatabaseCommitted, forgetCommit, recycle, logger, getTrackedFile, recovering: true);
                 foreach (var old in journal._manifest.Old.Where(old => File.Exists(old.Original)))
                 {
                     restoredFiles?.Add(old.Original);
@@ -287,8 +281,16 @@ namespace NzbDrone.Core.MediaFiles
             }
             catch (Exception ex)
             {
-                logger.Warn(ex, "Cannot recover upgrade journal '{0}'. The files were retained.", path);
+                WarnRetained(path, ex, logger);
                 return false;
+            }
+        }
+
+        internal static void WarnRetained(string path, Exception error, Logger logger)
+        {
+            if (ReportedJournals.TryAdd(path, 0))
+            {
+                logger.Warn(error, "Upgrade journal '{0}' needs review. Its files were retained.", path);
             }
         }
 
@@ -330,61 +332,6 @@ namespace NzbDrone.Core.MediaFiles
                 ActiveJournals.TryRemove(Path, out _);
                 _leasedPaths = Array.Empty<string>();
             }
-        }
-
-        private void SetPhase(Phase phase)
-        {
-            var temporary = Path + ".tmp";
-            File.Delete(temporary);
-            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                JsonSerializer.Serialize(stream, _manifest with { State = phase });
-                stream.Flush(flushToDisk: true);
-            }
-
-            File.Move(temporary, Path, overwrite: true);
-            UpgradeJournalDurability.FlushDirectory(IOPath.GetDirectoryName(Path));
-        }
-
-        private void DeleteJournal()
-        {
-            File.Delete(Path + ".tmp");
-            File.Delete(Path);
-            UpgradeJournalDurability.FlushDirectory(IOPath.GetDirectoryName(Path));
-        }
-
-        private static void FlushFileDirectories(IEnumerable<string> paths)
-        {
-            foreach (var folder in paths.Select(IOPath.GetDirectoryName).Distinct(PathEqualityComparer.Instance))
-            {
-                UpgradeJournalDurability.FlushDirectory(folder);
-            }
-        }
-
-        private static Manifest ReadManifest(string path)
-        {
-            using var stream = File.OpenRead(path);
-            var manifest = JsonSerializer.Deserialize<Manifest>(stream);
-            var directory = IOPath.GetDirectoryName(path);
-            if (manifest == null || $".{manifest.Id:N}{JournalSuffix}" != IOPath.GetFileName(path) ||
-                manifest.Incoming == null || manifest.Incoming.Length == 0 || manifest.Old == null || !Enum.IsDefined(manifest.State) ||
-                manifest.Incoming.Any(file => !IsJournalFile(directory, file.Final, file.Temporary, "incoming")) ||
-                manifest.Old.Any(file => !IsJournalFile(directory, file.Original, file.Backup, "upgrade")))
-            {
-                throw new IOException("Invalid upgrade journal.");
-            }
-
-            return manifest;
-        }
-
-        private static bool IsJournalFile(string directory, string original, string staged, string operation)
-        {
-            var marker = $".chaptarr-{operation}~";
-            var name = IOPath.GetFileName(staged);
-            var index = name.LastIndexOf(marker, StringComparison.Ordinal);
-            return directory.IsParentPath(CanonicalPath(original)) &&
-                PathEqualityComparer.Instance.Equals(IOPath.GetDirectoryName(original), IOPath.GetDirectoryName(staged)) &&
-                index >= 0 && Guid.TryParseExact(name[(index + marker.Length)..], "N", out _);
         }
 
     }

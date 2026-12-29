@@ -152,7 +152,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
         private bool Recover(string journal, ISet<string> restored) =>
             UpgradeJournal.Recover(journal, id => _media?.HasUpgradeCommit(id) == true,
-                id => _media?.ClearUpgradeCommit(id), _recycle, _logger, restored);
+                id => _media?.ClearUpgradeCommit(id), _recycle, _logger, restored, path => _media?.GetTrackedUpgradeFile(path));
 
         private (string[] Files, string[] Directories) ReadEntries(string path)
         {

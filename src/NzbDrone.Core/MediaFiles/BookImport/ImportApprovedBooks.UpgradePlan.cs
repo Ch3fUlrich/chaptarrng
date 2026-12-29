@@ -97,6 +97,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 var planned = commits.Where(commit => commit.PlannedUpgrade).ToArray();
                 var old = PlanOldUpgradeFiles(planned);
                 var transfers = PlanUpgradeTransfers(planned, old);
+                RequireRecoveredUpgradePaths(transfers.Select(transfer => transfer.Incoming.Final));
                 foreach (var commit in planned)
                 {
                     _bookFileMover.PrepareUpgradeFolder(commit.BookFile, commit.LocalBook);
@@ -107,6 +108,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var mode = _bookFileMover.StageUpgradeFile(commit.BookFile, commit.LocalBook, incoming.Temporary, !primary || commit.CopyOnly);
+                    journal.RecordStaged(incoming);
                     if (primary)
                     {
                         commit.UpgradeTransferMode = mode;
@@ -147,7 +149,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                         // Read the transaction receipt even on failure: a lost database connection
                         // can report an error after the server has durably committed.
                         journal.Finish(id => committed = committed || media?.HasUpgradeCommit(id) == true,
-                            id => media?.ClearUpgradeCommit(id), _recycleBinProvider, _logger);
+                            id => media?.ClearUpgradeCommit(id), _recycleBinProvider, _logger, path => UpgradeRecoveryService.GetTrackedFile(_mediaFileService, path));
                     }
                 }
             }
@@ -162,10 +164,13 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
         private static UpgradeJournal.OldFile[] PlanOldUpgradeFiles(IEnumerable<PendingFileCommit> commits) =>
             commits.SelectMany(commit => commit.DatabaseRowsToReplace.SelectMany(file =>
-                    (file.ReplicaPaths ?? new List<string>()).Prepend(file.Path).Select(path => (Commit: commit, Path: path))))
+                    (file.ReplicaPaths ?? new List<string>()).Prepend(file.Path).Select(path => (Commit: commit, Path: path, File: file))))
                 .Where(item => item.Path.IsNotNullOrWhiteSpace() && File.Exists(item.Path))
                 .DistinctBy(item => UpgradeJournal.CanonicalPath(item.Path), PathEqualityComparer.Instance)
-                .Select(item => UpgradeJournal.OldFile.Create(item.Path, RecycleSubfolder(item.Commit, item.Path)))
+                .Select(item => UpgradeJournal.OldFile.Create(item.Path, RecycleSubfolder(item.Commit, item.Path)) with
+                {
+                    Tracked = UpgradeJournal.TrackedFile.From(item.File)
+                })
                 .ToArray();
 
         private List<(PendingFileCommit Commit, UpgradeJournal.IncomingFile Incoming, bool Primary)> PlanUpgradeTransfers(

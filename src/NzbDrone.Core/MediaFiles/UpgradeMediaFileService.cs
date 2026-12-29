@@ -53,6 +53,14 @@ namespace NzbDrone.Core.MediaFiles
 
         public BookFileMoveResult UpgradeBookFile(BookFile bookFile, LocalBook localBook, bool copyOnly = false)
         {
+            lock (UpgradeJournal.ImportLock)
+            {
+                return UpgradeBookFileUnderLease(bookFile, localBook, copyOnly);
+            }
+        }
+
+        private BookFileMoveResult UpgradeBookFileUnderLease(BookFile bookFile, LocalBook localBook, bool copyOnly)
+        {
             var moveFileResult = new BookFileMoveResult();
 
             // Ensure BookFiles collection is loaded
@@ -107,6 +115,14 @@ namespace NzbDrone.Core.MediaFiles
 
             var isCalibre = rootFolder.IsCalibreLibrary && rootFolder.CalibreSettings != null;
             var settings = rootFolder.CalibreSettings;
+
+            if (_diskProvider is DiskProviderBase)
+            {
+                var destinations = isCalibre ? new[] { Path.Combine(rootFolder.Path, ".calibre") } :
+                    new[] { _bookFileMover.GetImportDestinationPath(bookFile, localBook) };
+                UpgradeRecoveryService.RequireRecovered(filesToReplace.Select(file => file.Path)
+                    .Concat(destinations).Append(localBook.Path), _rootFolderService, _mediaFileService, _recycleBinProvider, _logger);
+            }
 
             // If there are existing book files and the root folder is missing, throw, so the old file isn't left behind during the import process.
             if (existingFiles != null && existingFiles.Any() && !_diskProvider.FolderExists(rootFolderPath))

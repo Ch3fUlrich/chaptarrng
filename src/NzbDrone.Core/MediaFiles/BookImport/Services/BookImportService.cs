@@ -19,7 +19,7 @@ using NzbDrone.Core.MediaFiles;
 
 namespace NzbDrone.Core.MediaFiles.BookImport.Services
 {
-    public class BookImportService : IBookImportService
+    public partial class BookImportService : IBookImportService
     {
         private readonly IBookService _bookService;
         private readonly IEditionService _editionService;
@@ -32,6 +32,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Services
         private readonly IEventAggregator _eventAggregator;
         private readonly IAuthorService _authorService;
         private readonly Logger _logger;
+        private readonly UpgradeRecoveryService _upgradeRecovery;
 
         public BookImportService(
             IBookService bookService,
@@ -44,7 +45,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Services
             IEventAggregator eventAggregator,
             NzbDrone.Core.Configuration.IConfigService configService,
             IAuthorService authorService,
-            Logger logger)
+            Logger logger,
+            UpgradeRecoveryService upgradeRecovery = null)
         {
             _bookService = bookService;
             _editionService = editionService;
@@ -57,6 +59,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Services
             _configService = configService;
             _authorService = authorService;
             _logger = logger;
+            _upgradeRecovery = upgradeRecovery;
         }
 
         public Task ImportFileAsync(string path, int bookId, string quality)
@@ -74,6 +77,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Services
         {
             try
             {
+                using var lease = _upgradeRecovery?.AcquireForImport(new[] { path });
+
                 // Verify file exists
                 if (!_diskProvider.FileExists(path))
                 {
@@ -242,38 +247,6 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Services
 
         // Import a file that already resides within the user's library (root-folder scan)
         // Do not move/rename; only add DB record and emit events, aligning with Readarr behavior.
-        public Task<BookImportFileResult> ImportExistingFileAsync(string path, int bookId, int? editionId, string quality, System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<string>> tags)
-        {
-            return ImportExistingFileAsync(path, bookId, editionId, quality, tags, durationSeconds: null, provenance: null);
-        }
-
-        public Task<BookImportFileResult> ImportExistingFileAsync(string path, int bookId, int? editionId, string quality, System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<string>> tags, int? durationSeconds)
-        {
-            return ImportExistingFileAsync(path, bookId, editionId, quality, tags, durationSeconds, provenance: null);
-        }
-
-        public Task<BookImportFileResult> ImportExistingFileAsync(
-            string path,
-            int bookId,
-            int? editionId,
-            string quality,
-            Dictionary<string, List<string>> tags,
-            int? durationSeconds,
-            MatchProvenance provenance)
-        {
-            return ImportExistingFileAsync(
-                new DiscoveredFileWithMetadata
-                {
-                    Path = path,
-                    AllTags = tags,
-                    DurationSeconds = durationSeconds
-                },
-                bookId,
-                editionId,
-                quality,
-                provenance);
-        }
-
         public Task<BookImportFileResult> ImportExistingFileAsync(
             DiscoveredFileWithMetadata file,
             int bookId,
@@ -292,6 +265,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Services
                     return Task.FromResult(BookImportFileResult.Failed(path, "INVALID_PATH_AT_APPLY"));
                 }
 
+                using var lease = _upgradeRecovery?.AcquireForImport(new[] { path });
                 if (!_diskProvider.FileExists(path))
                 {
                     _logger.Error("[SCAN] File does not exist: {0}", path);
@@ -506,6 +480,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Services
                     return Task.FromResult<IReadOnlyList<BookImportFileResult>>(Array.Empty<BookImportFileResult>());
                 }
 
+                using var lease = _upgradeRecovery?.AcquireForImport(files.Select(file => file.File?.Path));
                 var book = _bookService.GetBook(bookId);
                 if (book == null)
                 {

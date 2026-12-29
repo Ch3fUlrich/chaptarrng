@@ -13,6 +13,75 @@ namespace Chaptarr.Core.Test.MediaFiles
     {
         private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void restart_leaves_a_persons_file_and_every_other_part_in_place(bool upgrade)
+        {
+            using var library = new TemporaryLibrary();
+            var incoming = new[] { library.Stage("First.m4b"), library.Stage("Second.m4b") };
+            var old = upgrade ? new[] { library.Original("First.m4b"), library.Original("Second.m4b") } :
+                Array.Empty<UpgradeJournal.OldFile>();
+            string path;
+            using (var journal = UpgradeJournal.Prepare(incoming, old))
+            {
+                path = journal.Path;
+                journal.Seal();
+                journal.Swap();
+            }
+
+            var replacement = Path.Combine(library.Directory.FullName, "Personal");
+            File.WriteAllText(replacement, "personal");
+            File.Move(replacement, incoming[1].Final, overwrite: true);
+
+            Assert.That(UpgradeJournal.Recover(path, _ => false, _ => { }, null, Logger), Is.False);
+            Assert.That(File.ReadAllText(incoming[0].Final), Is.EqualTo("incoming"));
+            Assert.That(File.ReadAllText(incoming[1].Final), Is.EqualTo("personal"));
+            Assert.That(old.All(file => File.ReadAllText(file.Backup) == "original"), Is.True);
+        }
+
+        [Test]
+        public void restart_keeps_a_file_registered_after_the_swap()
+        {
+            using var library = new TemporaryLibrary();
+            var file = library.Stage("Tracked.m4b");
+            string path;
+            using (var journal = UpgradeJournal.Prepare(new[] { file }, Array.Empty<UpgradeJournal.OldFile>()))
+            {
+                path = journal.Path;
+                journal.Seal();
+                journal.Swap();
+            }
+
+            var tracked = new BookFile { Id = 51, Path = file.Final, Size = file.Size };
+            Assert.That(UpgradeJournal.Recover(path, _ => false, _ => { }, null, Logger,
+                getTrackedFile: candidate => candidate == tracked.Path ? tracked : null), Is.False);
+            Assert.That(File.ReadAllText(file.Final), Is.EqualTo("incoming"));
+        }
+
+        private sealed class TemporaryLibrary : IDisposable
+        {
+            public DirectoryInfo Directory { get; } = System.IO.Directory.CreateTempSubdirectory("example-recovery-");
+
+            public UpgradeJournal.IncomingFile Stage(string name)
+            {
+                var final = Path.Combine(Directory.FullName, name);
+                var source = final + ".download";
+                File.WriteAllText(source, "incoming");
+                var file = UpgradeJournal.IncomingFile.Create(source, final, removeSource: true);
+                File.Copy(source, file.Temporary);
+                return file;
+            }
+
+            public UpgradeJournal.OldFile Original(string name)
+            {
+                var path = Path.Combine(Directory.FullName, name);
+                File.WriteAllText(path, "original");
+                return UpgradeJournal.OldFile.Create(path, "");
+            }
+
+            public void Dispose() => Directory.Delete(recursive: true);
+        }
+
         [Test]
         public void restart_recovers_each_upgrade_step(
             [Values(1, 2, 3, 4, 5)] int stoppedAfter,
@@ -70,10 +139,12 @@ namespace Chaptarr.Core.Test.MediaFiles
                     }
                 }
 
-                Assert.That(UpgradeJournal.Recover(journalPath, _ => stoppedAfter >= 4, _ => { }, recycler.Object, Logger), Is.True);
-                Assert.That(File.Exists(journalPath), Is.False);
-                Assert.That(old.All(file => !File.Exists(file.Backup)), Is.True);
-                Assert.That(incoming.All(file => !File.Exists(file.Temporary)), Is.True);
+                var hasCommittedBackups = stoppedAfter == 4 || (stoppedAfter == 5 && partCount > 1);
+                var retained = stoppedAfter == 1 || hasCommittedBackups;
+                Assert.That(UpgradeJournal.Recover(journalPath, _ => stoppedAfter >= 4, _ => { }, recycler.Object, Logger), Is.EqualTo(!retained));
+                Assert.That(File.Exists(journalPath), Is.EqualTo(retained));
+                Assert.That(old.Any(file => File.Exists(file.Backup)), Is.EqualTo(hasCommittedBackups));
+                Assert.That(incoming.All(file => File.Exists(file.Temporary)), Is.EqualTo(stoppedAfter == 1));
                 if (stoppedAfter < 4)
                 {
                     Assert.That(old.Select(file => File.ReadAllText(file.Original)), Is.All.EqualTo("original"));
@@ -83,7 +154,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                 else
                 {
                     Assert.That(incoming.Select(file => File.ReadAllText(file.Final)), Is.All.EqualTo("incoming"));
-                    Assert.That(incoming.Where(file => File.Exists(file.Source)), Is.EquivalentTo(incoming.Skip(1)));
+                    Assert.That(incoming.All(file => File.Exists(file.Source)), Is.True);
                     Assert.That(sameNames || old.All(file => !File.Exists(file.Original)), Is.True);
                 }
             }
@@ -128,7 +199,7 @@ namespace Chaptarr.Core.Test.MediaFiles
 
         [TestCase(false)]
         [TestCase(true)]
-        public void recycle_failure_is_retried_and_rollback_does_not_touch_an_occupied_download_path(bool committed)
+        public void recovery_preserves_backups_and_a_changed_download_path(bool committed)
         {
             var root = Directory.CreateTempSubdirectory("example-journal-conflict-");
             try
@@ -154,14 +225,14 @@ namespace Chaptarr.Core.Test.MediaFiles
                 }
 
                 var recovered = UpgradeJournal.Recover(path, _ => committed, _ => { }, bin.Object, Logger);
-                Assert.That(recovered, Is.EqualTo(!committed));
-                Assert.That(File.ReadAllText(original), Is.EqualTo(committed ? "new bytes" : "old bytes"));
-                Assert.That(File.Exists(old.Backup), Is.EqualTo(committed));
+                Assert.That(recovered, Is.False);
+                Assert.That(File.ReadAllText(original), Is.EqualTo("new bytes"));
+                Assert.That(File.Exists(old.Backup), Is.True);
                 Assert.That(File.ReadAllText(source), Is.EqualTo("a different download with the same name"));
 
                 if (committed)
                 {
-                    bin.Setup(x => x.DeleteFile(old.Backup, "")).Callback(() => File.Delete(old.Backup));
+                    File.Move(old.Backup, Path.Combine(root.FullName, "Reviewed.m4b"));
                     Assert.That(UpgradeJournal.Recover(path, _ => true, _ => { }, bin.Object, Logger), Is.True);
                     Assert.That(File.ReadAllText(original), Is.EqualTo("new bytes"));
                 }
