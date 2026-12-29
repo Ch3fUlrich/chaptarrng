@@ -725,6 +725,17 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         ):
             self.assertIn(token, preflight)
 
+        node_setup = preflight.index(
+            "- name: Set up Node.js for Discord destination validation"
+        )
+        discord_validation = preflight.index("node scripts/inspect-discord-destination.mjs")
+        self.assertLess(node_setup, discord_validation)
+        self.assertIn(
+            "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+            preflight,
+        )
+        self.assertIn("node-version: 26.13.1", preflight)
+
         validate = job_block(source, "validate")
         for token in (
             "action: publish",
