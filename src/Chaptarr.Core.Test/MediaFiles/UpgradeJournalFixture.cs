@@ -13,6 +13,30 @@ namespace Chaptarr.Core.Test.MediaFiles
     {
         private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
+        [Test]
+        public void cross_shelf_replacement_stores_the_journal_only_on_the_receiving_shelf()
+        {
+            using var library = new TemporaryLibrary();
+            var originalRoot = library.Directory.CreateSubdirectory("Original").FullName;
+            var receivingRoot = library.Directory.CreateSubdirectory("Receiving").FullName;
+            var original = library.Original(Path.Combine(originalRoot, "Original.m4b"));
+            var incoming = library.Stage(Path.Combine(receivingRoot, "New.m4b"));
+            var roots = new[] { originalRoot, receivingRoot };
+            string journalPath;
+            using (var journal = UpgradeJournal.PrepareAtRoot(new[] { incoming }, new[] { original }, receivingRoot, roots))
+            {
+                journalPath = journal.Path;
+                Assert.That(Path.GetRelativePath(receivingRoot, journalPath), Does.StartWith(".chaptarr-upgrades/"));
+                Assert.That(Directory.GetFiles(library.Directory.FullName), Is.Empty);
+                journal.Seal();
+                journal.Swap();
+            }
+
+            Assert.That(UpgradeJournal.Recover(journalPath, _ => false, _ => { }, null, Logger, libraryRoots: roots), Is.True);
+            Assert.That(File.ReadAllText(original.Original), Is.EqualTo("original"));
+            Assert.That(File.Exists(incoming.Final), Is.False);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void restart_leaves_a_persons_file_and_every_other_part_in_place(bool upgrade)

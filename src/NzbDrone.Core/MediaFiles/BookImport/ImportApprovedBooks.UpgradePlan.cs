@@ -138,12 +138,18 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 var old = PlanOldUpgradeFiles(planned, keptPaths);
                 var transfers = PlanUpgradeTransfers(planned, old);
                 RequireRecoveredUpgradePaths(transfers.Select(transfer => transfer.Incoming.Final));
+                var incoming = transfers.Select(transfer => transfer.Incoming).ToArray();
+                if (_rootFolderService != null)
+                {
+                    journal = PrepareLibraryUpgrade(planned, incoming, old);
+                }
+
                 foreach (var commit in planned)
                 {
                     _bookFileMover.PrepareUpgradeFolder(commit.BookFile, commit.LocalBook);
                 }
 
-                journal = UpgradeJournal.Prepare(transfers.Select(transfer => transfer.Incoming).ToArray(), old);
+                journal ??= UpgradeJournal.Prepare(incoming, old);
                 foreach (var (commit, incoming, primary) in transfers)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -200,6 +206,33 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             }
 
             return committed;
+        }
+
+        private UpgradeJournal PrepareLibraryUpgrade(IEnumerable<PendingFileCommit> planned,
+            UpgradeJournal.IncomingFile[] incoming, UpgradeJournal.OldFile[] old)
+        {
+            var paths = planned.SelectMany(commit => commit.DatabaseRowsToReplace.SelectMany(file =>
+                (file.ReplicaPaths ?? new List<string>()).Prepend(file.Path)).Append(commit.DestinationPath))
+                .Concat(planned.Where(commit => commit.Relocation).Select(commit => commit.SourcePath))
+                .Concat(incoming.Select(file => file.Final)).Distinct(PathEqualityComparer.Instance).ToArray();
+            var roots = _rootFolderService.All() ?? new List<RootFolder>();
+            var usedRoots = new HashSet<string>(PathEqualityComparer.Instance);
+            foreach (var path in paths)
+            {
+                var root = roots.Where(root => root.Path.IsParentPath(path)).OrderByDescending(root => root.Path.Length).FirstOrDefault();
+                if (root == null || !path.PathEquals(UpgradeJournal.CanonicalPath(path)))
+                {
+                    throw new IOException($"Cannot journal upgrade for '{path}'. It must be inside a registered library root without a redirected path.");
+                }
+
+                if (usedRoots.Add(root.Path))
+                {
+                    ShelfMountSafety.RequireAvailable(root.Path, _diskProvider, _mediaFileService);
+                }
+            }
+
+            var receiving = usedRoots.Where(root => root.IsParentPath(incoming[0].Final)).OrderByDescending(root => root.Length).First();
+            return UpgradeJournal.PrepareAtRoot(incoming, old, receiving, usedRoots);
         }
 
         private static UpgradeJournal.OldFile[] PlanOldUpgradeFiles(IEnumerable<PendingFileCommit> commits, ISet<string> keptPaths) =>

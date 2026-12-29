@@ -34,7 +34,10 @@ namespace NzbDrone.Core.MediaFiles
             Committed
         }
 
-        private sealed record Manifest(Guid Id, IncomingFile[] Incoming, OldFile[] Old, Phase State);
+        private sealed record Manifest(Guid Id, IncomingFile[] Incoming, OldFile[] Old, Phase State)
+        {
+            public string[] LibraryRoots { get; init; }
+        }
 
         internal sealed record IncomingFile(string Source, string Temporary, string Final, bool RemoveSource, long Size, DateTime Modified)
         {
@@ -86,7 +89,6 @@ namespace NzbDrone.Core.MediaFiles
 
         public static UpgradeJournal Prepare(IncomingFile[] incoming, OldFile[] old)
         {
-            var id = Guid.NewGuid();
             var directory = IOPath.GetDirectoryName(incoming[0].Final);
             foreach (var path in old.Select(file => file.Original).Concat(incoming.Select(file => file.Final)))
             {
@@ -102,8 +104,33 @@ namespace NzbDrone.Core.MediaFiles
                 throw new IOException("Upgrade files do not share a library folder.");
             }
 
+            return PrepareInDirectory(incoming, old, directory, null);
+        }
+
+        internal static UpgradeJournal PrepareAtRoot(IncomingFile[] incoming, OldFile[] old, string receivingRoot,
+            IEnumerable<string> libraryRoots)
+        {
+            var root = CanonicalDirectory(receivingRoot);
+            var roots = libraryRoots.Select(CanonicalDirectory).Distinct(PathEqualityComparer.Instance).ToArray();
+            var directory = IOPath.Combine(root, UpgradeRecoveryService.JournalDirectory);
+            if (!roots.Contains(root, PathEqualityComparer.Instance) ||
+                !root.IsParentPath(incoming[0].Final) || !Directory.Exists(root) ||
+                new DirectoryInfo(directory).LinkTarget != null ||
+                incoming.Any(file => !roots.Any(candidate => candidate.IsParentPath(file.Final))) ||
+                old.Any(file => !roots.Any(candidate => candidate.IsParentPath(file.Original))))
+            {
+                throw new IOException("Upgrade destinations and replaced files must belong to available registered library roots.");
+            }
+
+            return PrepareInDirectory(incoming, old, directory, roots);
+        }
+
+        private static UpgradeJournal PrepareInDirectory(IncomingFile[] incoming, OldFile[] old, string directory, string[] roots)
+        {
+            var id = Guid.NewGuid();
             var pathToJournal = IOPath.Combine(directory, $".{id:N}{JournalSuffix}");
-            var journal = new UpgradeJournal(pathToJournal, new Manifest(id, incoming, old.Select(file => file with { Identity = UpgradeFileIdentity.Read(file.Original) }).ToArray(), Phase.Preparing));
+            var journal = new UpgradeJournal(pathToJournal, new Manifest(id, incoming, old.Select(file => file with { Identity = UpgradeFileIdentity.Read(file.Original) }).ToArray(), Phase.Preparing)
+                { LibraryRoots = roots });
             if (!journal.TryLease())
             {
                 throw new IOException("A file in this upgrade is already in use by another upgrade.");
@@ -170,9 +197,11 @@ namespace NzbDrone.Core.MediaFiles
                 {
                     if (recovering)
                     {
-                        if (_manifest.Old.Any(old => EntryExists(old.Backup)))
+                        if (_manifest.Old.Any(old => EntryExists(old.Backup)) ||
+                            (_manifest.LibraryRoots != null && _manifest.Incoming.Any(file => file.RemoveSource &&
+                                _manifest.LibraryRoots.Any(root => root.IsParentPath(file.Source)) && EntryExists(file.Source))))
                         {
-                            throw new IOException("Committed upgrade backups require review. The download and backups were retained.");
+                            throw new IOException("Committed upgrade backups or library sources require review. The files were retained.");
                         }
 
                         DeleteJournal();
@@ -188,7 +217,8 @@ namespace NzbDrone.Core.MediaFiles
                     foreach (var file in _manifest.Incoming.Where(file => file.RemoveSource))
                     {
                         var source = new FileInfo(file.Source);
-                        if (source.Exists && source.Length == file.Size && source.LastWriteTimeUtc == file.Modified)
+                        if (source.Exists && source.Length == file.Size && source.LastWriteTimeUtc == file.Modified &&
+                            getTrackedFile?.Invoke(file.Source) == null && UpgradeFileIdentity.Read(file.Source) == file.SourceIdentity)
                         {
                             File.Delete(file.Source);
                         }
@@ -201,6 +231,8 @@ namespace NzbDrone.Core.MediaFiles
                         {
                             if (EntryExists(old.Backup))
                             {
+                                RequireUntracked(old.Backup, getTrackedFile);
+                                RequireIdentity(old.Backup, old.Identity);
                                 recycle.DeleteFile(old.Backup, old.RecycleSubfolder);
                             }
 
@@ -242,16 +274,17 @@ namespace NzbDrone.Core.MediaFiles
 
         public static bool Recover(string path, Func<Guid, bool> isDatabaseCommitted, Action<Guid> forgetCommit,
             IRecycleBinProvider recycle, Logger logger, ICollection<string> restoredFiles = null,
-            Func<string, BookFile> getTrackedFile = null)
+            Func<string, BookFile> getTrackedFile = null, IEnumerable<string> libraryRoots = null)
         {
             lock (ImportLock)
             {
-                return RecoverUnderLease(path, isDatabaseCommitted, forgetCommit, recycle, logger, restoredFiles, getTrackedFile);
+                return RecoverUnderLease(path, isDatabaseCommitted, forgetCommit, recycle, logger, restoredFiles, getTrackedFile, libraryRoots);
             }
         }
 
         private static bool RecoverUnderLease(string path, Func<Guid, bool> isDatabaseCommitted, Action<Guid> forgetCommit,
-            IRecycleBinProvider recycle, Logger logger, ICollection<string> restoredFiles, Func<string, BookFile> getTrackedFile)
+            IRecycleBinProvider recycle, Logger logger, ICollection<string> restoredFiles, Func<string, BookFile> getTrackedFile,
+            IEnumerable<string> libraryRoots)
         {
             path = CanonicalPath(path);
             if (ActiveJournals.ContainsKey(path))
@@ -261,7 +294,14 @@ namespace NzbDrone.Core.MediaFiles
 
             try
             {
-                using var journal = new UpgradeJournal(path, ReadManifest(path));
+                var manifest = ReadManifest(path);
+                if (manifest.LibraryRoots != null && (libraryRoots == null ||
+                    !manifest.LibraryRoots.All(libraryRoots.Select(CanonicalDirectory).ToHashSet(PathEqualityComparer.Instance).Contains)))
+                {
+                    throw new IOException("Upgrade journal contains unregistered library roots.");
+                }
+
+                using var journal = new UpgradeJournal(path, manifest);
                 if (!journal.TryLease())
                 {
                     return false;

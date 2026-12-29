@@ -16,13 +16,15 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         private readonly MediaFileRepository _media;
         private readonly IRecycleBinProvider _recycle;
         private readonly Logger _logger;
+        private readonly string[] _libraryRoots;
 
-        public UpgradeScanWalker(IDiskProvider disk, MediaFileRepository media, IRecycleBinProvider recycle, Logger logger)
+        public UpgradeScanWalker(IDiskProvider disk, MediaFileRepository media, IRecycleBinProvider recycle, Logger logger, string[] libraryRoots = null)
         {
             _disk = disk;
             _media = media;
             _recycle = recycle;
             _logger = logger;
+            _libraryRoots = libraryRoots ?? Array.Empty<string>();
         }
 
         public IEnumerable<string> Enumerate(string folder, string root, ISet<string> unreadable)
@@ -32,7 +34,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             var restored = new HashSet<string>(PathEqualityComparer.Instance);
             var recoveringFolders = new HashSet<string>(PathEqualityComparer.Instance);
             var canonicalRoot = CanonicalDirectory(root ?? folder);
-            if (!RecoverAncestorJournals(folder, restored))
+            if (!RecoverLibraryJournals(folder, restored) || !RecoverAncestorJournals(folder, restored))
             {
                 unreadable.Add(folder);
                 yield break;
@@ -120,6 +122,14 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             }
         }
 
+        private bool RecoverLibraryJournals(string folder, ISet<string> restored)
+        {
+            var canonical = CanonicalDirectory(folder);
+            return _libraryRoots.SelectMany(root => UpgradeRecoveryService.JournalsIn(Path.Combine(root, UpgradeRecoveryService.JournalDirectory)))
+                .Where(journal => UpgradeJournal.ContainsFilesUnder(journal, canonical))
+                .ToArray().All(journal => Recover(journal, restored));
+        }
+
         private bool RecoverAncestorJournals(string folder, ISet<string> restored)
         {
             if (_disk is not DiskProviderBase)
@@ -152,7 +162,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
         private bool Recover(string journal, ISet<string> restored) =>
             UpgradeJournal.Recover(journal, id => _media?.HasUpgradeCommit(id) == true,
-                id => _media?.ClearUpgradeCommit(id), _recycle, _logger, restored, path => _media?.GetTrackedUpgradeFile(path));
+                id => _media?.ClearUpgradeCommit(id), _recycle, _logger, restored, path => _media?.GetTrackedUpgradeFile(path), _libraryRoots);
 
         private (string[] Files, string[] Directories) ReadEntries(string path)
         {

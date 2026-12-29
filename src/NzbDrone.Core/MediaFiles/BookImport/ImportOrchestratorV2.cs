@@ -54,6 +54,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         private readonly IEventAggregator _eventAggregator;
         private readonly IConfigService _configService;
         private readonly IRecycleBinProvider _recycleBin;
+        private readonly IRootFolderService _rootFolderService;
         private int? _commandId;
         private int _stagingTotal;
         private int _stagingProcessed;
@@ -101,9 +102,10 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             IAuthorFolderMatchingService authorFolderMatchingService,
             IEventAggregator eventAggregator,
             IConfigService configService,
-            Logger logger, IRecycleBinProvider recycleBin = null)
+            Logger logger, IRecycleBinProvider recycleBin = null, IRootFolderService rootFolderService = null)
             {
                 _recycleBin = recycleBin;
+                _rootFolderService = rootFolderService;
                 _ingestQueue = ingestQueue;
                 _fileMatching = fileMatching;
                 _discoveryWorker = discoveryWorker;
@@ -1559,7 +1561,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             try
             {
                 var enumerationHadErrors = false;
-                var walker = new UpgradeScanWalker(_diskProvider, _mediaFileRepository as MediaFileRepository, _recycleBin, _logger);
+                var walker = new UpgradeScanWalker(_diskProvider, _mediaFileRepository as MediaFileRepository, _recycleBin, _logger,
+                    _rootFolderService?.All()?.Select(root => root.Path).ToArray());
                 foreach (var filePath in walker.Enumerate(path, rootFolder?.Path, result.UnreadableFolders))
                 {
                     CheckForPauseAndWait(commandId, ImportStage.ScanningFolders);

@@ -153,7 +153,7 @@ namespace NzbDrone.Core.MediaFiles
 
         private static bool Recover(string path, IMediaFileService media, IRecycleBinProvider recycle, Logger logger, string[] roots) =>
             UpgradeJournal.Recover(path, id => (media as MediaFileService)?.HasUpgradeCommit(id) == true,
-                id => (media as MediaFileService)?.ClearUpgradeCommit(id), recycle, logger, getTrackedFile: file => GetTrackedFile(media, file));
+                id => (media as MediaFileService)?.ClearUpgradeCommit(id), recycle, logger, getTrackedFile: file => GetTrackedFile(media, file), libraryRoots: roots);
 
         internal static BookFile GetTrackedFile(IMediaFileService media, string path) =>
             media is MediaFileService concrete ? concrete.GetTrackedUpgradeFile(path) : media.GetFileWithPath(path);

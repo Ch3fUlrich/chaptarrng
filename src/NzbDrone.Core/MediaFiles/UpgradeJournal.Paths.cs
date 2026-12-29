@@ -17,15 +17,16 @@ namespace NzbDrone.Core.MediaFiles
             var manifest = ReadManifest(path);
             return manifest.Incoming.Select(file => IOPath.GetDirectoryName(file.Final))
                 .Concat(manifest.Old.Select(file => IOPath.GetDirectoryName(file.Original)))
+                .Concat(manifest.Incoming.Where(file => file.RemoveSource &&
+                    manifest.LibraryRoots?.Any(root => root.IsParentPath(file.Source)) == true)
+                    .Select(file => IOPath.GetDirectoryName(file.Source)))
                 .Distinct(PathEqualityComparer.Instance).ToArray();
         }
 
-        internal static bool ContainsFilesUnder(string path, string folder)
-        {
-            var manifest = ReadManifest(path);
-            return manifest.Incoming.Any(file => folder.IsParentPath(file.Final)) ||
-                manifest.Old.Any(file => folder.IsParentPath(file.Original));
-        }
+        internal static bool ContainsFilesUnder(string path, string folder) =>
+            AffectedFolders(path).Any(directory => folder.PathEquals(directory) || folder.IsParentPath(directory));
+
+        internal static string CanonicalDirectory(string path) => IOPath.GetDirectoryName(CanonicalPath(IOPath.Combine(path, ".scan")));
 
         internal static string CanonicalPath(string path)
         {
@@ -91,10 +92,14 @@ namespace NzbDrone.Core.MediaFiles
             using var stream = File.OpenRead(path);
             var manifest = JsonSerializer.Deserialize<Manifest>(stream);
             var directory = IOPath.GetDirectoryName(path);
+            var roots = manifest?.LibraryRoots ?? new[] { directory };
             if (manifest == null || $".{manifest.Id:N}{JournalSuffix}" != IOPath.GetFileName(path) ||
                 manifest.Incoming == null || manifest.Incoming.Length == 0 || manifest.Old == null || !Enum.IsDefined(manifest.State) ||
-                manifest.Incoming.Any(file => file == null || !IsJournalFile(directory, file.Final, file.Temporary, "incoming")) ||
-                manifest.Old.Any(file => file == null || !IsJournalFile(directory, file.Original, file.Backup, "upgrade")))
+                manifest.Incoming.Any(file => file == null || !IsJournalFile(roots, file.Final, file.Temporary, "incoming")) ||
+                manifest.Old.Any(file => file == null || !IsJournalFile(roots, file.Original, file.Backup, "upgrade")) ||
+                (manifest.LibraryRoots != null && (IOPath.GetFileName(directory) != UpgradeRecoveryService.JournalDirectory ||
+                    !roots.Contains(IOPath.GetDirectoryName(directory), PathEqualityComparer.Instance) ||
+                    !IOPath.GetDirectoryName(directory).IsParentPath(manifest.Incoming[0].Final))))
             {
                 throw new IOException("Invalid upgrade journal.");
             }
@@ -102,7 +107,7 @@ namespace NzbDrone.Core.MediaFiles
             return manifest;
         }
 
-        private static bool IsJournalFile(string directory, string original, string staged, string operation)
+        private static bool IsJournalFile(string[] roots, string original, string staged, string operation)
         {
             if (string.IsNullOrWhiteSpace(original) || string.IsNullOrWhiteSpace(staged))
             {
@@ -112,7 +117,7 @@ namespace NzbDrone.Core.MediaFiles
             var marker = $".chaptarr-{operation}~";
             var name = IOPath.GetFileName(staged);
             var index = name.LastIndexOf(marker, StringComparison.Ordinal);
-            return directory.IsParentPath(CanonicalPath(original)) &&
+            return original.PathEquals(CanonicalPath(original)) && roots.Any(root => root.IsParentPath(original)) &&
                 PathEqualityComparer.Instance.Equals(IOPath.GetDirectoryName(original), IOPath.GetDirectoryName(staged)) &&
                 index >= 0 && Guid.TryParseExact(name[(index + marker.Length)..], "N", out _);
         }
