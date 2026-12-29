@@ -2373,7 +2373,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Books/Calibre/CalibreProxy.cs",
-          "line": 1184,
+          "line": 1160,
           "sourceLine": "return new ValidationFailure(\"Port\", \"Bad port. This is the container's remote Calibre GUI, not the Calibre content server.  Try mapping port 8081.\");",
           "sourceLineSha256": "9938c2ef0d680cf5473a2b5e22fde065b37d23acd30a4194e05e7ef20ac2bf27",
           "category": "validation-failure",
@@ -2548,7 +2548,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Books/Calibre/CalibreProxy.cs",
-          "line": 1194,
+          "line": 1170,
           "sourceLine": "return new ValidationFailure(\"Port\", \"Not a valid Calibre content server.  See https://manual.calibre-ebook.com/server.html\");",
           "sourceLineSha256": "69b639e2053951dffc41216d0b1face77c4843df20d0d8b9c377f36edb065fa0",
           "category": "validation-failure",
@@ -9722,7 +9722,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Books/Calibre/CalibreProxy.cs",
-          "line": 1179,
+          "line": 1155,
           "sourceLine": "return new ValidationFailure(\"Host\", \"Could not connect\");",
           "sourceLineSha256": "001c23a590cfc73278ee5148437101b9009fbca12a6e4f43e3068def7162806d",
           "category": "validation-failure",
@@ -10619,7 +10619,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Books/Calibre/CalibreProxy.cs",
-          "line": 1189,
+          "line": 1165,
           "sourceLine": "return new ValidationFailure(\"Port\", \"This is a Calibre-Web server, not the required Calibre content server.  See https://manual.calibre-ebook.com/server.html\");",
           "sourceLineSha256": "1aee51187dd63aa0936fdbda3ab2da4cd040d24e55b430b488f947c58f496b4c",
           "category": "validation-failure",
@@ -11072,7 +11072,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Books/Calibre/CalibreProxy.cs",
-          "line": 1174,
+          "line": 1150,
           "sourceLine": "return new NzbDroneValidationFailure(string.Empty, \"Unknown exception: \" + ex.Message);",
           "sourceLineSha256": "5907648dbeb4978bcd36290c1777d235279ee97300b0395adf2f251dcffcf762",
           "category": "validation-failure",
@@ -13167,7 +13167,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Books/Calibre/CalibreProxy.cs",
-          "line": 1199,
+          "line": 1175,
           "sourceLine": "return new ValidationFailure(\"Username\", \"Chaptarr needs write access. Configure a user or trusted IP in calibre. See https://manual.calibre-ebook.com/server.html\");",
           "sourceLineSha256": "1c6130ba0a39724d76940064292c2909affb17631a823c90adffa4a4ab347d8b",
           "category": "validation-failure",
@@ -14531,7 +14531,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Books/Calibre/CalibreProxy.cs",
-          "line": 1211,
+          "line": 1187,
           "sourceLine": "return new ValidationFailure(\"Library\", \"Not a valid library in calibre\");",
           "sourceLineSha256": "0a477457f5f96064c931c0d79797754c765bf6f955f0b501d78adee5594bd191",
           "category": "validation-failure",
@@ -15782,7 +15782,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Books/Calibre/CalibreProxy.cs",
-          "line": 1168,
+          "line": 1144,
           "sourceLine": "return new NzbDroneValidationFailure(\"Host\", \"Unable to connect\")",
           "sourceLineSha256": "7d3ea9e9cfc6da8ae2446ddb2d3b5fbe7be5df5660a24590d116a01e6a86bde4",
           "category": "validation-failure",

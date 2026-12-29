@@ -16,6 +16,20 @@ namespace Chaptarr.Core.Test.MediaFiles
             }
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void named_manual_import_moves_tracked_parts_only_to_free_destinations(bool occupied)
+        {
+            var outcome = RunDuplicateImportScenario(Quality.M4B, Quality.M4B, fileCount: 2,
+                isManualImport: true, relocateTracked: true, blockSecondDestination: occupied);
+
+            Assert.That(outcome.Results.Select(result => result.Result),
+                Is.All.EqualTo(occupied ? ImportResultType.Skipped : ImportResultType.Imported));
+            Assert.That(outcome.ExistingFilesOnDisk, Is.EqualTo(occupied));
+            Assert.That(outcome.MediaFileService.FilesByBook.Select(file => file.Id), Is.EquivalentTo(new[] { 9001, 9002 }));
+            Assert.That(outcome.RecycleBin.DeletedFiles, Is.Empty);
+        }
+
         [TestCase("rejected-unmatched")]
         [TestCase("rejected")]
         public void an_incomplete_new_book_can_import_without_converting_its_approved_parts(string extra)

@@ -44,7 +44,7 @@ namespace NzbDrone.Core.Books.Calibre
         void Test(CalibreSettings settings);
     }
 
-    public class CalibreProxy : ICalibreProxy
+    public partial class CalibreProxy : ICalibreProxy
     {
         private const int PAGE_SIZE = 750;
 
@@ -188,30 +188,6 @@ namespace NzbDrone.Core.Books.Calibre
             var idString = books.Where(x => x.CalibreId != 0).Select(x => x.CalibreId).ConcatToString(",");
             var request = GetBuilder($"cdb/delete-books/{idString}/{settings.Library}", settings).Build();
             _httpClient.Post(request);
-        }
-
-        private void AddFormat(BookFile file, CalibreSettings settings)
-        {
-            var format = Path.GetExtension(file.Path);
-            var bookData = Convert.ToBase64String(File.ReadAllBytes(file.Path));
-
-            var payload = new CalibreChangesPayload
-            {
-                LoadedBookIds = new List<int> { file.CalibreId },
-                Changes = new CalibreChanges
-                {
-                    AddedFormats = new List<CalibreAddFormat>
-                    {
-                        new CalibreAddFormat
-                        {
-                            Ext = format,
-                            Data = bookData
-                        }
-                    }
-                }
-            };
-
-            ExecuteSetFields(file.CalibreId, payload, settings);
         }
 
         public void RemoveFormats(int calibreId, IEnumerable<string> formats, CalibreSettings settings)

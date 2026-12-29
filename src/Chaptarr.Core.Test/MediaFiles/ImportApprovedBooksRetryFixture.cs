@@ -5,6 +5,7 @@ using Moq;
 using NLog;
 using NUnit.Framework;
 using NzbDrone.Common.Disk;
+using NzbDrone.Core.Books.Calibre;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.MediaFiles.BookImport;
 using NzbDrone.Core.Qualities;
@@ -29,13 +30,40 @@ namespace Chaptarr.Core.Test.MediaFiles
             Assert.That(outcome.MediaFileService.FilesByBook, Has.Count.EqualTo(2));
         }
 
-        private static IRootFolderService ExampleImportRoot(string path)
+        private static IRootFolderService ExampleImportRoot(string path, bool calibre = false)
         {
             var roots = new Mock<IRootFolderService>();
-            var root = new RootFolder { Path = path };
+            var root = new RootFolder { Path = path, IsCalibreLibrary = calibre, CalibreSettings = calibre ? new CalibreSettings() : null };
             roots.Setup(service => service.All()).Returns(new List<RootFolder> { root });
             roots.Setup(service => service.GetBestRootFolder(It.IsAny<string>())).Returns(root);
             return roots.Object;
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void calibre_adds_a_free_format_and_preserves_existing_formats(bool sameFormat)
+        {
+            var outcome = RunDuplicateImportScenario(Quality.EPUB, sameFormat ? Quality.EPUB : Quality.MOBI,
+                isManualImport: true, calibreUpgrade: true);
+
+            Assert.That(outcome.Results.Single().Result, Is.EqualTo(sameFormat ? ImportResultType.Skipped : ImportResultType.Imported));
+            Assert.That(outcome.ExistingFilesOnDisk, Is.True);
+            Assert.That(outcome.RecycleBin.DeletedFiles, Is.Empty);
+            Assert.That(outcome.MediaFileService.FilesByBook, Has.Count.EqualTo(sameFormat ? 1 : 2));
+        }
+
+        private static ICalibreProxy ExampleCalibre(string destination)
+        {
+            var calibre = new Mock<ICalibreProxy>();
+            calibre.Setup(proxy => proxy.AddAndConvert(It.IsAny<BookFile>(), It.IsAny<CalibreSettings>()))
+                .Returns((BookFile file, CalibreSettings _) =>
+                {
+                    Assert.That(file.CalibreId, Is.EqualTo(83));
+                    File.Copy(file.Path, destination);
+                    file.Path = destination;
+                    return file;
+                });
+            return calibre.Object;
         }
 
         private static void LeavePendingUpgrade(string library, StubMediaFileService media, List<string> originals,

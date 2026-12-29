@@ -74,6 +74,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             public List<string> ProposedReplicas { get; init; }
             public TransferMode UpgradeTransferMode { get; set; }
             public bool InPlace { get; init; }
+            public bool Relocation { get; init; }
             public List<BookFile> DatabaseRowsToReplace { get; } = new();
         }
 
@@ -744,6 +745,14 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                         }
                     }
                 }
+
+                    if (bookDecisions.Count > 1 &&
+                        bookDecisions.Any(decision => GetCalibreDestination(decision.Item, decision.Item.Path) != null))
+                    {
+                        importResults.AddRange(bookDecisions.Select(decision => new ImportResult(decision,
+                            "Import each Calibre format separately so the server can confirm the destination format is free.")));
+                        continue;
+                    }
 
                     if (conversionDownloadId.IsNotNullOrWhiteSpace())
                     {
@@ -1529,6 +1538,19 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     }
                 }
 
+                    var calibreRoot = GetCalibreDestination(localBook, localBook.Path);
+                    if (calibreRoot != null)
+                    {
+                        if (!localBook.ExistingFile && existingFiles.Any(file => file.CalibreId > 0 &&
+                            string.Equals(Path.GetExtension(file.Path), Path.GetExtension(localBook.Path), StringComparison.OrdinalIgnoreCase)))
+                        {
+                            return (new ImportResult(decision, "Calibre already has this format. Remove it in Calibre before importing a replacement."), null);
+                        }
+
+                        // Calibre owns the sibling formats on the record. Adding one does not replace the others.
+                        filesToReplace.Clear();
+                    }
+
                     if (replaceExisting && filesToReplace.Count > 0 && batchState?.HasRejectedReplacementParts == true)
                     {
                         return (new ImportResult(decision,
@@ -1600,7 +1622,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     BookFile bookFile;
                     if (relocateExistingFile != null)
                     {
-                        bookFile = relocateExistingFile;
+                        bookFile = batchState?.RequireCompleteUpgrade == true ? relocateExistingFile.CopyForRelocation() : relocateExistingFile;
                         bookFile.EditionId = edition.Id;
                         bookFile.Edition = edition;
                         if (existingFileWasUnmapped)
@@ -1754,7 +1776,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 }
                 else
                 {
-                    if (_rootFolderService != null && GetCalibreDestination(localBook, bookFile) == null)
+                    if (_rootFolderService != null && calibreRoot == null)
                     {
                         RequireRecoveredUpgradePaths(new[] { _bookFileMover.GetImportDestinationPath(bookFile, localBook) });
                     }
@@ -1812,21 +1834,21 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                             copyOnly = false;
                         }
 
-                        var calibreRoot = GetCalibreDestination(localBook, bookFile);
                         if (filesToReplace.Count > 0 && batchState?.RequireCompleteUpgrade != true)
                         {
                             return (new ImportResult(decision, "Existing files changed while planning the upgrade. Retry the import."), null);
                         }
 
-                        if (batchState?.RequireCompleteUpgrade == true)
+                        if (calibreRoot == null && batchState?.RequireCompleteUpgrade == true)
                         {
-                            if (calibreRoot != null || relocateExistingFile != null)
-                            {
-                                return (new ImportResult(decision, "This upgrade requires a managed transfer outside the book transaction."), null);
-                            }
-
-                            pendingFileCommit = PlanUpgradeFile(bookFile, localBook, edition, author, filesToReplace, copyOnly, batchState);
+                            pendingFileCommit = PlanUpgradeFile(bookFile, localBook, edition, author, filesToReplace,
+                                copyOnly, batchState, relocation: relocateExistingFile != null);
                             return (new ImportResult(decision), bookFile);
+                        }
+
+                        if (relocateExistingFile != null && calibreRoot == null)
+                        {
+                            RequireFreeRelocationDestination(bookFile, _bookFileMover.GetImportDestinationPath(bookFile, localBook));
                         }
 
                         var transferStopwatch = Stopwatch.StartNew();

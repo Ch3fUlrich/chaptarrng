@@ -292,7 +292,7 @@ namespace NzbDrone.Core.MediaFiles
 
         public string GetImportDestinationPath(BookFile bookFile, LocalBook localBook)
         {
-            return GetImportDestinationPath(bookFile, localBook, out _);
+            return GetImportDestinationPath(bookFile, localBook, out _, cleanupReplicas: false);
         }
 
         /// <summary>

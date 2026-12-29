@@ -13,6 +13,8 @@ namespace NzbDrone.Core.MediaFiles
 {
     public class BookFile : ModelBase
     {
+        internal BookFile CopyForRelocation() => (BookFile)MemberwiseClone();
+
         internal static readonly HashSet<string> DisplayColumns = new HashSet<string>
         {
             nameof(Id), nameof(EditionId), nameof(Path), nameof(Size), nameof(DurationSeconds)

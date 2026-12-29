@@ -5,6 +5,7 @@ using System.Linq;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Books;
+using NzbDrone.Core.MediaFiles.Events;
 using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.MediaFiles.BookImport
@@ -45,7 +46,12 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 }
 
                 EnsureImportedEditionMonitored(commit.ImportedEdition, commit.LocalBook, commit.LocalBook.Book);
-                TryWriteTags(commit.BookFile, !commit.InPlace, commit.InPlace ? "SCAN" : "TRANSFER");
+                if (commit.Relocation)
+                {
+                    _eventAggregator.PublishEvent(new BookFileRenamedEvent(commit.Author, commit.BookFile, commit.SourcePath));
+                }
+
+                TryWriteTags(commit.BookFile, !commit.InPlace && !commit.Relocation, commit.InPlace ? "SCAN" : "TRANSFER");
                 if (!commit.InPlace)
                 {
                     ImportCommittedExtras(commit.LocalBook, commit.BookFile, commit.CopyOnly);

@@ -2156,7 +2156,7 @@ namespace Chaptarr.Core.Test.MediaFiles
             bool isGeneratedConversion = false,
             string existingContent = "existing",
             string incomingContent = "incoming", bool blockSecondDestination = false, bool blockFirstDestination = false,
-            int failUpgradeTransferAt = 0, string incompletePart = null, bool withReplica = false, bool retryInterrupted = false, bool sameUpgradeNames = false, bool keepFirstPart = false, bool convertNewBook = false)
+            int failUpgradeTransferAt = 0, string incompletePart = null, bool withReplica = false, bool retryInterrupted = false, bool sameUpgradeNames = false, bool keepFirstPart = false, bool relocateTracked = false, bool calibreUpgrade = false, bool convertNewBook = false)
         {
             var tempDir = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"duplicate-import-{Guid.NewGuid():N}");
             var libraryDir = Path.Combine(tempDir, "library");
@@ -2260,7 +2260,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                     File.WriteAllText(replicaPath, existingContent);
                 }
 
-                var mediaFileService = new StubMediaFileService { AllowUpdates = existingAtDestination || existingUnmappedAtSource || sameUpgradeNames || keepFirstPart };
+                var mediaFileService = new StubMediaFileService { AllowUpdates = existingAtDestination || existingUnmappedAtSource || sameUpgradeNames || keepFirstPart || relocateTracked };
                 var existingPaths = new List<string>();
                 for (var i = 0; i < (existingFileCount ?? fileCount); i++)
                 {
@@ -2280,6 +2280,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                     var existingFile = new BookFile
                     {
                         Id = 9001 + i,
+                        CalibreId = calibreUpgrade ? 83 : 0,
                         Path = existingPath,
                         EditionId = otherEdition?.Id ?? edition.Id,
                         Edition = otherEdition ?? edition,
@@ -2300,8 +2301,8 @@ namespace Chaptarr.Core.Test.MediaFiles
                 for (var i = 0; i < fileCount; i++)
                 {
                     var keepPart = keepFirstPart && i == 0;
-                    var sourcePath = keepPart ? existingPaths[0] : Path.Combine(incomingDir, $"part-{i + 1}{ExtensionForQuality(incomingQuality)}");
-                    if (!keepPart)
+                    var sourcePath = relocateTracked ? existingPaths[i] : keepPart ? existingPaths[0] : Path.Combine(incomingDir, $"part-{i + 1}{ExtensionForQuality(incomingQuality)}");
+                    if (!keepPart && !relocateTracked)
                     {
                         File.WriteAllText(sourcePath, incomingContent);
                     }
@@ -2333,6 +2334,8 @@ namespace Chaptarr.Core.Test.MediaFiles
                         Quality = new QualityModel { Quality = incomingQuality, Revision = incomingRevision ?? new Revision() },
                         IsManualImport = isManualImport,
                         ExistingFile = existingUnmappedAtSource || keepPart,
+                        HasManualImportDestination = relocateTracked,
+                        ManualImportFolder = relocateTracked ? libraryDir : null,
                         IsGeneratedConversion = isGeneratedConversion,
                         Size = new FileInfo(sourcePath).Length,
                         Modified = File.GetLastWriteTimeUtc(sourcePath)
@@ -2409,7 +2412,8 @@ namespace Chaptarr.Core.Test.MediaFiles
                         keepExistingLibraryFileOnImportConflict: keepExistingLibraryFileOnImportConflict,
                         bookshelfMatchCompatibility: bookshelfMatchCompatibility),
                     customFormatCalculationService: customFormats,
-                    rootFolderService: retryInterrupted ? ExampleImportRoot(libraryDir) : null);
+                    rootFolderService: retryInterrupted || calibreUpgrade ? ExampleImportRoot(libraryDir, calibreUpgrade) : null,
+                    calibre: calibreUpgrade ? ExampleCalibre(destinationPath) : null);
 
                 var results = service.Import(
                     decisions,

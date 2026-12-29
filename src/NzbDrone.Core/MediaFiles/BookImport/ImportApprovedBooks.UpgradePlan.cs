@@ -49,10 +49,10 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 InPlace = true
             };
 
-        private RootFolder GetCalibreDestination(LocalBook localBook, BookFile bookFile)
+        private RootFolder GetCalibreDestination(LocalBook localBook, string source)
         {
             if (_rootFolderService == null || _calibre == null ||
-                MediaFileExtensions.AudioExtensions.Contains(Path.GetExtension(bookFile.Path).ToLowerInvariant()))
+                !MediaFileExtensions.TextExtensions.Contains(Path.GetExtension(source) ?? string.Empty))
             {
                 return null;
             }
@@ -64,9 +64,18 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         }
 
         private PendingFileCommit PlanUpgradeFile(BookFile bookFile, LocalBook localBook, Edition edition, Author author,
-            List<BookFile> filesToReplace, bool copyOnly, BookImportBatchState batch)
+            List<BookFile> filesToReplace, bool copyOnly, BookImportBatchState batch, bool relocation)
         {
             var (destination, replicas) = _bookFileMover.GetUpgradeDestination(bookFile, localBook);
+            if (relocation)
+            {
+                RequireFreeRelocationDestination(bookFile, destination);
+                if (bookFile.ReplicaPaths?.Count > 0 || replicas?.Count > 0)
+                {
+                    throw new IOException("Relocation with managed replicas must be done through Organize.");
+                }
+            }
+
             bookFile.Path = destination;
             bookFile.CalibreId = bookFile.CalibreId == 0
                 ? filesToReplace.FirstOrDefault(file => file.CalibreId != 0)?.CalibreId ?? 0
@@ -81,12 +90,27 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 DestinationPath = destination,
                 CopyOnly = copyOnly,
                 PlannedUpgrade = true,
-                ProposedReplicas = replicas
+                ProposedReplicas = replicas,
+                Relocation = relocation
             };
 
             commit.DatabaseRowsToReplace.AddRange(filesToReplace);
-            ResolveBookFilePathConflict(bookFile, localBook, commit, batch);
+            if (!relocation)
+            {
+                ResolveBookFilePathConflict(bookFile, localBook, commit, batch);
+            }
+
             return commit;
+        }
+
+        private void RequireFreeRelocationDestination(BookFile file, string destination)
+        {
+            if (!file.Path.PathEquals(destination) &&
+                (File.Exists(destination) || Directory.Exists(destination) || new FileInfo(destination).LinkTarget != null ||
+                 _mediaFileService.GetFileWithPath(destination) != null))
+            {
+                throw new IOException($"Relocation destination '{destination}' is occupied or tracked. Choose a free destination.");
+            }
         }
 
         private bool CommitBookUpgrade(List<BookFile> filesToAdd, List<PendingFileCommit> commits,
