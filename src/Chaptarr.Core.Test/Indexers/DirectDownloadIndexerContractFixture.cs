@@ -197,7 +197,8 @@ namespace Chaptarr.Core.Test.Indexers
             });
 
             Assert.That(releases, Has.Count.EqualTo(1));
-            Assert.That(releases.Single().Title, Is.EqualTo("Frank Herbert - Dune [epub]"));
+            Assert.That(releases.Single().Title, Is.EqualTo("Dune [epub]"));
+            Assert.That(releases.Single().Author, Is.Null, "Catalog results must not inherit an author that the source did not report");
             Assert.That(releases.Single().Isbn, Is.EqualTo("9780441172719"));
             Assert.That(releases.Single().DownloadUrl, Does.Contain("/md5/"), "Download URL should be the info URI for grab-time resolution");
             Assert.That(releases.Single().DownloadProtocol, Is.EqualTo(NzbDrone.Core.Indexers.DownloadProtocol.Direct));
