@@ -5,17 +5,16 @@
 // precache fetches are *not* authenticated (they don't carry the browser's
 // cached credentials) → 401 → install fails → SW is discarded.
 // Runtime caching is auth-safe because it intercepts the page's
-// already-authenticated requests.  self.__WB_MANIFEST (injected by
-// InjectManifest) is intentionally unused.
+// already-authenticated requests. InjectManifest still needs its marker
+// to survive bundling, so the manifest is checked below and kept empty.
 //
-// This file is processed by workbox-webpack-plugin at build time.
-// self.__WB_MANIFEST is injected by InjectManifest but intentionally unused
-// (see "no precache" note above).
 // Workbox replaces this reference with the generated manifest at build time.
-// eslint-disable-next-line no-underscore-dangle, no-unused-vars
-const _WB_MANIFEST = self.__WB_MANIFEST || [];
-if (!Array.isArray(_WB_MANIFEST)) {
-  throw new Error('Workbox precache manifest must be an array.');
+// Keep it live through minification; webpack configures an empty manifest so
+// authenticated assets are never fetched during service-worker installation.
+// eslint-disable-next-line no-underscore-dangle
+const wbManifest = self.__WB_MANIFEST || [];
+if (wbManifest.length > 0) {
+  console.warn('Ignoring unexpected service-worker precache entries.');
 }
 
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
