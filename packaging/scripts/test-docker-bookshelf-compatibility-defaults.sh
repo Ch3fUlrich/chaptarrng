@@ -69,10 +69,11 @@ case "$2" in
   *) exit 2 ;;
 esac
 SH
-  printf '#!/bin/sh\nexit 0\n' > "$app_dir/Chaptarr"
+  printf '#!/bin/sh\ntouch "$CHAPTARR_STARTED"\nexit 0\n' > "$app_dir/Chaptarr"
   chmod 0755 "$stub_bin/zenity" "$app_dir/Chaptarr.Console" "$app_dir/Chaptarr"
   export ZENITY_CALLS="$test_root/desktop-zenity-calls"
   export DESKTOP_CONSOLE_CALLS="$test_root/desktop-console-calls"
+  export CHAPTARR_STARTED="$test_root/desktop-app-started"
   export PATH="$stub_bin:$PATH"
   export BOOKSHELFNG_MIGRATION_MODE=ask
 
@@ -84,7 +85,11 @@ SH
   fi
   test "$status" -eq 0
   grep -Fq -- '--question --default-cancel --ok-label=Replace now --cancel-label=Not now' "$ZENITY_CALLS"
-  test ! -s "$DESKTOP_CONSOLE_CALLS"
+  if grep -Eq -- '-preview-bookshelf-migration|-migrate-bookshelf' "$DESKTOP_CONSOLE_CALLS"; then
+    echo 'The default-No choice unexpectedly started a migration preflight or apply.' >&2
+    return 1
+  fi
+  test ! -e "$CHAPTARR_STARTED"
   test "$(sha256sum "$data_dir/readarr.db" | cut -d' ' -f1)" = "$database_hash"
   state_file="$data_dir/.chaptarrng-bookshelfng-desktop-handoff"
   test ! -e "$state_file"
@@ -103,6 +108,7 @@ SH
     return 1
   fi
   test "$(cat "$state_file")" = intervention-required
+  test ! -e "$CHAPTARR_STARTED"
   test "$(sha256sum "$data_dir/readarr.db" | cut -d' ' -f1)" = "$database_hash"
   grep -Fq 'BookshelfNG migration preflight failed' "$test_root/desktop-yes.log"
   preview_log="$(find "$data_dir" -maxdepth 1 -type f -name '.chaptarrng-bookshelfng-preview.*' -print -quit)"
@@ -362,7 +368,7 @@ run_case 'fresh and migrated installations publish one standard image target' ba
 
 run_case 'Alpine build inputs use the same digest-pinned public mirror' bash -c '
   set -euo pipefail
-  expected="mirror.gcr.io/library/alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc"
+  expected="mirror.gcr.io/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e"
   for image_dockerfile in "$@"; do
     grep -Fq "$expected" "$image_dockerfile"
     [[ "$(grep -Fc "$expected" "$image_dockerfile")" -eq 1 ]]
