@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using Moq;
+using NzbDrone.Core.RootFolders;
 using NUnit.Framework;
 using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Download;
@@ -42,6 +44,34 @@ namespace Chaptarr.Core.Test.MediaFiles
             }
 
             return results;
+        }
+
+        [Test]
+        public void off_keeps_existing_shelf_parts_without_calling_the_merger()
+        {
+            var root = Directory.CreateTempSubdirectory("synthetic-shelf-").FullName;
+            try
+            {
+                var source = Directory.CreateDirectory(Path.Combine(root, "unfiled")).FullName;
+                var target = Directory.CreateDirectory(Path.Combine(root, "target")).FullName;
+                var (profile, author, book, edition) = CreateAudiobookConversionGraph(39);
+                profile.MergeMultiPartFiles = true;
+                var decisions = MultiPartDecisions(source, author, book, edition, 2);
+                var converter = new SuccessfulM4bConversionService();
+                var roots = new Mock<IRootFolderService>();
+                roots.Setup(service => service.GetBestRootFolder(It.IsAny<string>())).Returns(new RootFolder { Path = root });
+                var subject = CreateServiceForPartNaming(edition, converter, target, transferFilesOnDisk: true,
+                    diskProvider: CreateDiskProviderProxy(), rootFolderService: roots.Object);
+
+                subject.Import(decisions, replaceExisting: false, importMode: ImportMode.Move);
+
+                Assert.That(converter.ConvertCalls, Is.Zero);
+                Assert.That(Directory.GetFiles(source, "*.mp3"), Has.Length.EqualTo(2));
+            }
+            finally
+            {
+                Directory.Delete(root, recursive: true);
+            }
         }
 
         [Test]

@@ -2519,7 +2519,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     inputFiles = inputFiles.OrderBy(p => p, NaturalSortComparer.Instance).ToArray();
                 }
 
-                if (inputFiles.Length == 0)
+                if (inputFiles.Length == 0 || inputFiles.Any(path => IsProtectedLibrarySource(path, author)))
                 {
                     return (bookDecisions, null, false, null);
                 }
@@ -3447,7 +3447,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 {
                     try
                     {
-                        if (_diskProvider?.FileExists(sourcePath) == true)
+                        if (!IsProtectedLibrarySource(sourcePath, importedBook.Author ?? importedBook.Book?.Author) &&
+                            _diskProvider?.FileExists(sourcePath) == true)
                         {
                             _diskProvider.DeleteFile(sourcePath);
                             _logger.Debug("[CONVERSION] Removed source track after importing merged M4B: {0}", sourcePath);
@@ -4444,6 +4445,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
         private bool ShouldMoveFile(LocalBook localBook, Author author)
         {
+            if (IsProtectedLibrarySource(localBook.Path, author))
+            {
+                return false;
+            }
+
             // Only used for new downloads. If file already resides under the configured root
             // folder for its media type, don't move it.
             var fileDirectory = System.IO.Path.GetDirectoryName(localBook.Path);

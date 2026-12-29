@@ -27,6 +27,7 @@ using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Profiles.Qualities;
 using NzbDrone.Core.Qualities;
+using NzbDrone.Core.RootFolders;
 
 namespace Chaptarr.Core.Test.MediaFiles
 {
@@ -3136,7 +3137,8 @@ namespace Chaptarr.Core.Test.MediaFiles
             string destinationDir,
             bool transferFilesOnDisk = false,
             IDiskProvider diskProvider = null,
-            IBookService bookService = null)
+            IBookService bookService = null,
+            IRootFolderService rootFolderService = null)
         {
             var mover = new StubMoveBookFiles
             {
@@ -3165,7 +3167,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                 Proxy<IQualityProfileService>(),
                 conversion,
                 LogManager.GetLogger("ImportApprovedBooksAdditionalCopyFixture"),
-                diskProvider: diskProvider);
+                diskProvider: diskProvider, rootFolderService: rootFolderService);
         }
 
         private static IDiskProvider CreateDiskProviderProxy()
