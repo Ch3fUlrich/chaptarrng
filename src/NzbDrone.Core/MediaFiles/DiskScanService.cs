@@ -161,10 +161,8 @@ namespace NzbDrone.Core.MediaFiles
                     continue;
                 }
 
-                if (_diskProvider.FolderExists(rootFolder.Path) &&
-                    ShelfMountSafety.IsEmptyWithTrackedFiles(rootFolder.Path, _diskProvider, _mediaFileService))
+                if (!CanScanShelf(rootFolder.Path, folder))
                 {
-                    _logger.Warn("Skipping scan of {0}: root folder {1} is empty but has tracked files. Check that the shelf is mounted.", folder, rootFolder.Path);
                     continue;
                 }
 
@@ -180,7 +178,7 @@ namespace NzbDrone.Core.MediaFiles
                     {
                         _logger.Warn("Skipping scan cleanup for {0} because its root folder {1} is not visible. This may be a missing mount or unavailable root folder.", folder, rootFolder.Path);
                     }
-                    else
+                    else if (CanCleanMissingFolder(folder))
                     {
                         _logger.Info("Folder {0} no longer exists but root folder {1} is available; cleaning up its tracked files.", folder, rootFolder.Path);
                         CleanMediaFiles(folder, new List<string>(), rootFolder);
@@ -194,7 +192,6 @@ namespace NzbDrone.Core.MediaFiles
 
                 try
                 {
-                    var backupsResolved = UpgradeBackupRecovery.RestoreBeforeScan(folder, _logger);
                     // Process this folder using ImportOrchestrator
                     // This follows the 12-step workflow from the import bible
                     // Get command ID from context for progress tracking
@@ -218,9 +215,9 @@ namespace NzbDrone.Core.MediaFiles
                     LogMemorySnapshot("Disk scan folder after inventory reconciliation {0}/{1}: {2}", processedFolders + 1, folders.Count, folder);
 
                     // Only clean after a complete enumeration. Import results are not a safe substitute for the full scan list.
-                    if (!backupsResolved || !result.CleanupSafe)
+                    if (!result.CleanupSafe)
                     {
-                        _logger.Warn("Skipping scan cleanup for {0} because upgrade backups or file enumeration could not be resolved safely", folder);
+                        _logger.Warn("Skipping scan cleanup for {0} because file enumeration could not be resolved safely", folder);
                     }
                     else if (!result.ScannedFilePaths.Any())
                     {
@@ -233,7 +230,7 @@ namespace NzbDrone.Core.MediaFiles
                         if (subfolderOfHealthyRoot)
                         {
                             _logger.Debug("Scan of {0} found no media files but root folder {1} is populated; cleaning up files tracked under it", folder, rootFolder.Path);
-                            CleanMediaFiles(folder, result.ScannedFilePaths, rootFolder);
+                            CleanMediaFiles(folder, result.ScannedFilePaths, rootFolder, result.UnreadableFolders);
                         }
                         else
                         {
@@ -242,7 +239,7 @@ namespace NzbDrone.Core.MediaFiles
                     }
                     else
                     {
-                        CleanMediaFiles(folder, result.ScannedFilePaths, rootFolder);
+                        CleanMediaFiles(folder, result.ScannedFilePaths, rootFolder, result.UnreadableFolders);
                     }
 
                     LogMemorySnapshot("Disk scan folder after cleanup {0}/{1}: {2}", processedFolders + 1, folders.Count, folder);
@@ -432,10 +429,8 @@ namespace NzbDrone.Core.MediaFiles
                     continue;
                 }
 
-                if (!_diskProvider.FolderExists(rootFolder.Path) ||
-                    ShelfMountSafety.IsEmptyWithTrackedFiles(rootFolder.Path, _diskProvider, _mediaFileService))
+                if (!CanScanShelf(rootFolder.Path, folder))
                 {
-                    _logger.Warn("Skipping file scan under unavailable root folder '{0}'.", rootFolder.Path);
                     continue;
                 }
 
@@ -629,7 +624,8 @@ namespace NzbDrone.Core.MediaFiles
                         .ToList();
         }
 
-        private void CleanMediaFiles(string folder, List<string> currentFilePaths, RootFolder rootFolder = null)
+        private void CleanMediaFiles(string folder, List<string> currentFilePaths, RootFolder rootFolder = null,
+            IReadOnlyCollection<string> unreadableFolders = null)
         {
             _logger.Debug("Cleaning up media files in DB for folder: {0}", folder);
             
@@ -640,18 +636,34 @@ namespace NzbDrone.Core.MediaFiles
                 
                 // Clean audiobook files separately
                 _logger.Debug("Cleaning audiobook files");
-                _mediaFileTableCleanupService.Clean(folder, currentFilePaths, "audiobook");
+                Clean("audiobook");
                 
                 // Clean ebook files separately  
                 _logger.Debug("Cleaning ebook files");
-                _mediaFileTableCleanupService.Clean(folder, currentFilePaths, "ebook");
+                Clean("ebook");
             }
             else
             {
                 // For single media type folders, use the original cleanup (no MediaType filtering)
-                _mediaFileTableCleanupService.Clean(folder, currentFilePaths);
+                Clean(null);
                 // Do not delete files solely because their extension differs from the root folder type. Those files
                 // remain visible as unmapped so users can match in place and organize them into the correct root.
+            }
+
+            void Clean(string mediaType)
+            {
+                if (unreadableFolders?.Count > 0)
+                {
+                    _mediaFileTableCleanupService.Clean(folder, currentFilePaths, mediaType, unreadableFolders);
+                }
+                else if (mediaType == null)
+                {
+                    _mediaFileTableCleanupService.Clean(folder, currentFilePaths);
+                }
+                else
+                {
+                    _mediaFileTableCleanupService.Clean(folder, currentFilePaths, mediaType);
+                }
             }
         }
 

@@ -13,6 +13,9 @@ namespace NzbDrone.Core.MediaFiles
     {
         void Clean(string folder, List<string> filesOnDisk);
         void Clean(string folder, List<string> filesOnDisk, string mediaType);
+        void Clean(string folder, List<string> filesOnDisk, string mediaType, IReadOnlyCollection<string> unreadableFolders)
+            => Clean(folder, filesOnDisk, mediaType);
+
     }
 
     public class MediaFileTableCleanupService : IMediaFileTableCleanupService
@@ -36,6 +39,9 @@ namespace NzbDrone.Core.MediaFiles
         }
 
         public void Clean(string folder, List<string> filesOnDisk, string mediaType)
+            => Clean(folder, filesOnDisk, mediaType, null);
+
+        public void Clean(string folder, List<string> filesOnDisk, string mediaType, IReadOnlyCollection<string> unreadableFolders)
         {
             // Cleanup only needs id/path/media-type for the scan comparison. Avoid loading persisted
             // tag/media-info JSON for every tracked file in a large root folder.
@@ -88,7 +94,8 @@ namespace NzbDrone.Core.MediaFiles
                 // A tracked row is only still present when its path resolves to the same file the
                 // write layer could safely mutate. Loose Unicode recovery may find a renamed file,
                 // but must not keep the stale row alive forever.
-                if (_diskProvider.FileExistsCanonical(file.Path) || UpgradeBackupRecovery.IsActive(file.Path))
+                if (unreadableFolders?.Any(path => path.IsParentPath(file.Path)) == true ||
+                    _diskProvider.FileExistsCanonical(file.Path) || UpgradeBackupRecovery.IsActive(file.Path))
                 {
                     _logger.Debug("File still exists on disk, skipping deletion: {0}", file.Path);
                     stillPresent.Add(file);

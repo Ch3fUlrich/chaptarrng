@@ -53,6 +53,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         private readonly Logger _logger;
         private readonly IEventAggregator _eventAggregator;
         private readonly IConfigService _configService;
+        private readonly IRecycleBinProvider _recycleBin;
         private int? _commandId;
         private int _stagingTotal;
         private int _stagingProcessed;
@@ -79,6 +80,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 public int SkippedKnownUnchangedCount { get; set; }
                 public List<string> SeenFilePaths { get; } = new List<string>();
                 public bool CleanupSafe { get; set; }
+                public HashSet<string> UnreadableFolders { get; } = new(PathEqualityComparer.Instance);
             }
 
             public ImportOrchestratorV2(
@@ -99,8 +101,9 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             IAuthorFolderMatchingService authorFolderMatchingService,
             IEventAggregator eventAggregator,
             IConfigService configService,
-            Logger logger)
+            Logger logger, IRecycleBinProvider recycleBin = null)
             {
+                _recycleBin = recycleBin;
                 _ingestQueue = ingestQueue;
                 _fileMatching = fileMatching;
                 _discoveryWorker = discoveryWorker;
@@ -201,6 +204,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 var stageResult = await stageTask;
                 result.ScannedFilePaths = stageResult.SeenFilePaths;
                 result.CleanupSafe = stageResult.CleanupSafe;
+                result.UnreadableFolders = stageResult.UnreadableFolders;
                 _logger.Debug("Staged {0} files for processing ({1} known unchanged files skipped)", stageResult.StagedCount, stageResult.SkippedKnownUnchangedCount);
                 LogMemorySnapshot("[ORCHESTRATOR] after staging path='{0}' staged={1} seen={2} skipped={3}",
                     path,
@@ -1555,11 +1559,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             try
             {
                 var enumerationHadErrors = false;
-                foreach (var filePath in EnumerateFilesSkippingExcludedFolders(path, ex =>
-                         {
-                             enumerationHadErrors = true;
-                             _logger.Warn(ex, "[STAGE] File enumeration under '{0}' was incomplete; database cleanup will be skipped", path);
-                         }))
+                var walker = new UpgradeScanWalker(_diskProvider, _mediaFileRepository as MediaFileRepository, _recycleBin, _logger);
+                foreach (var filePath in walker.Enumerate(path, rootFolder?.Path, result.UnreadableFolders))
                 {
                     CheckForPauseAndWait(commandId, ImportStage.ScanningFolders);
 
@@ -1772,110 +1773,6 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             catch
             {
                 return null;
-            }
-        }
-
-        private IEnumerable<string> EnumerateFilesSkippingExcludedFolders(string rootPath, Action<Exception> onEnumerationError = null)
-        {
-            if (string.IsNullOrWhiteSpace(rootPath))
-            {
-                yield break;
-            }
-
-            var normalizedRoot = NormalizeDirectory(rootPath);
-            if (string.IsNullOrWhiteSpace(normalizedRoot))
-            {
-                yield break;
-            }
-
-            var stack = new Stack<string>();
-            var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            stack.Push(normalizedRoot);
-
-            bool ShouldSkipDirectory(string candidateDir)
-            {
-                try
-                {
-                    if (string.IsNullOrWhiteSpace(candidateDir))
-                    {
-                        return true;
-                    }
-
-                    var name = Path.GetFileName(candidateDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-                    if (!string.IsNullOrWhiteSpace(name) && name.StartsWith(".", StringComparison.Ordinal))
-                    {
-                        return true;
-                    }
-
-                    string relative;
-                    try
-                    {
-                        relative = normalizedRoot.GetRelativePath(candidateDir);
-                    }
-                    catch
-                    {
-                        // Defensive: avoid following symlinks/junctions outside the configured root folder.
-                        return true;
-                    }
-
-                    if (DiskScanService.ExcludedSubFoldersRegex.IsMatch(relative + Path.DirectorySeparatorChar))
-                    {
-                        return true;
-                    }
-                }
-                catch
-                {
-                    // best-effort only
-                }
-
-                return false;
-            }
-
-            while (stack.Count > 0)
-            {
-                var current = stack.Pop();
-                var normalizedCurrent = NormalizeDirectory(current) ?? current;
-                if (!visited.Add(normalizedCurrent))
-                {
-                    continue;
-                }
-
-                IEnumerable<string> subdirs;
-                try
-                {
-                    subdirs = _diskProvider.GetDirectories(current);
-                }
-                catch (Exception ex)
-                {
-                    onEnumerationError?.Invoke(ex);
-                    subdirs = Enumerable.Empty<string>();
-                }
-
-                foreach (var subdir in subdirs)
-                {
-                    if (ShouldSkipDirectory(subdir))
-                    {
-                        continue;
-                    }
-
-                    stack.Push(subdir);
-                }
-
-                IEnumerable<string> files;
-                try
-                {
-                    files = _diskProvider.GetFiles(current, recursive: false);
-                }
-                catch (Exception ex)
-                {
-                    onEnumerationError?.Invoke(ex);
-                    files = Enumerable.Empty<string>();
-                }
-
-                foreach (var file in files)
-                {
-                    yield return file;
-                }
             }
         }
 
