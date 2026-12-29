@@ -2,7 +2,7 @@
 category: fixed
 audience: users
 area: localization
-action: update
+action: none
 breaking: false
 ---
 
