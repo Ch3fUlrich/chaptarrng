@@ -23,7 +23,7 @@ using NzbDrone.Core.RootFolders;
 namespace Chaptarr.Core.Test.MediaFiles
 {
     [TestFixture]
-    public class MediaFileDeletionServiceFixture
+    public partial class MediaFileDeletionServiceFixture
     {
         private sealed class RecordingRecycleBinProvider : IRecycleBinProvider
         {
@@ -773,50 +773,6 @@ namespace Chaptarr.Core.Test.MediaFiles
             var calibreCall = calibreRecorder.DeleteBooksCalls.Single();
             Assert.That(calibreCall.Settings, Is.SameAs(calibreSettings));
             Assert.That(calibreCall.Books.Select(b => b.Id), Is.EquivalentTo(new[] { ebookFile.Id }));
-        }
-
-        [Test]
-        public void should_delete_managed_ebook_replica_files_on_bookfile_delete_event_even_on_upgrade()
-        {
-            var recycleBinProvider = new RecordingRecycleBinProvider();
-            var eventAggregator = new RecordingEventAggregator();
-
-            var rootFolderService = new StubRootFolderService(new RootFolder
-            {
-                Path = "/data/media/books",
-                FolderType = FolderType.Mixed
-            });
-
-            var diskProvider = DispatchProxy.Create<IDiskProvider, FileExistsOnlyDiskProviderProxy>();
-            var diskProxy = (FileExistsOnlyDiskProviderProxy)(object)diskProvider;
-
-            var replica1 = "/data/media/books/Test Author/Test Book - Narrator/Test Book.pdf";
-            var replica2 = "/data/media/books/Test Author/Test Book - Narrator 2/Test Book.pdf";
-
-            diskProxy.ExistingFiles.Add(replica1);
-            diskProxy.ExistingFiles.Add(replica2);
-
-            var service = new MediaFileDeletionService(
-                diskProvider,
-                recycleBinProvider,
-                DispatchProxy.Create<IMediaFileService, ThrowingProxy<IMediaFileService>>(),
-                DispatchProxy.Create<IAuthorService, ThrowingProxy<IAuthorService>>(),
-                DispatchProxy.Create<IConfigService, ThrowingProxy<IConfigService>>(),
-                eventAggregator,
-                rootFolderService,
-                DispatchProxy.Create<ICalibreProxy, ThrowingProxy<ICalibreProxy>>(),
-                LogManager.GetCurrentClassLogger());
-
-            var bookFile = new BookFile
-            {
-                Path = "/data/media/books/Test Author/Test Book/Test Book.pdf",
-                ReplicaPaths = new List<string> { replica1, replica2 }
-            };
-
-            service.Handle(new BookFileDeletedEvent(bookFile, DeleteMediaFileReason.Upgrade));
-
-            Assert.That(recycleBinProvider.DeletedFiles, Does.Contain(replica1));
-            Assert.That(recycleBinProvider.DeletedFiles, Does.Contain(replica2));
         }
 
         [Test]

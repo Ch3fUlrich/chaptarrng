@@ -16,6 +16,9 @@ namespace NzbDrone.Core.MediaFiles
             type == typeof(ConvertBookFilesCommand) || type == typeof(ConvertAuthorCommand) ||
             type == typeof(RetagFilesCommand) || type == typeof(RetagAuthorCommand)) && config?.AllowReplacingAndMovingLibraryFiles != true;
 
+        internal static bool KeepsMissingFileCompanions(DeleteMediaFileReason reason, IConfigService config) =>
+            reason == DeleteMediaFileReason.MissingFromDisk && config?.AllowReplacingAndMovingLibraryFiles != true;
+
         internal static void RequireAllowed(IConfigService config)
         {
             if (config?.AllowReplacingAndMovingLibraryFiles != true)

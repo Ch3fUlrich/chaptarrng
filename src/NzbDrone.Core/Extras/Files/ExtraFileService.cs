@@ -6,6 +6,7 @@ using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Books;
+using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Books.Events;
 using NzbDrone.Core.Extras;
 using NzbDrone.Core.MediaFiles;
@@ -36,18 +37,21 @@ namespace NzbDrone.Core.Extras.Files
         private readonly IAuthorService _authorService;
         private readonly IDiskProvider _diskProvider;
         private readonly IRecycleBinProvider _recycleBinProvider;
+        private readonly IConfigService _configService;
         private readonly Logger _logger;
 
         public ExtraFileService(IExtraFileRepository<TExtraFile> repository,
                                 IAuthorService authorService,
                                 IDiskProvider diskProvider,
                                 IRecycleBinProvider recycleBinProvider,
+                                IConfigService configService,
                                 Logger logger)
         {
             _repository = repository;
             _authorService = authorService;
             _diskProvider = diskProvider;
             _recycleBinProvider = recycleBinProvider;
+            _configService = configService;
             _logger = logger;
         }
 
@@ -145,7 +149,8 @@ namespace NzbDrone.Core.Extras.Files
         {
             var bookFile = message.BookFile;
 
-            if (message.Reason == DeleteMediaFileReason.NoLinkedEpisodes)
+            if (message.Reason == DeleteMediaFileReason.NoLinkedEpisodes ||
+                LibraryFileChanges.KeepsMissingFileCompanions(message.Reason, _configService))
             {
                 _logger.Debug("Removing track file from DB as part of cleanup routine, not deleting extra files from disk.");
             }

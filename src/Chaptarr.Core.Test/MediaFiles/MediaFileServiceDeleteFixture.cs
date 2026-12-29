@@ -15,7 +15,7 @@ using NzbDrone.Core.Messaging.Events;
 namespace Chaptarr.Core.Test.MediaFiles
 {
     [TestFixture]
-    public class MediaFileServiceDeleteFixture
+    public partial class MediaFileServiceDeleteFixture
     {
         private sealed class RecordingEventAggregator : IEventAggregator
         {

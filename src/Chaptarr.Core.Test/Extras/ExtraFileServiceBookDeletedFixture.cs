@@ -3,11 +3,13 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using Moq;
 using NLog;
 using NUnit.Framework;
 using NzbDrone.Common.Disk;
 using NzbDrone.Core.Books;
 using NzbDrone.Core.Books.Events;
+using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Extras.Files;
 using NzbDrone.Core.Extras.Metadata;
@@ -37,6 +39,7 @@ namespace Chaptarr.Core.Test.Extras
         private ExtraFileRepositoryProxy _repository;
         private RecordingRecycleBinProvider _recycleBin;
         private MetadataFileService _subject;
+        private Mock<IConfigService> _config;
         private Author _author;
         private Book _book;
 
@@ -68,11 +71,13 @@ namespace Chaptarr.Core.Test.Extras
             var authorService = DispatchProxy.Create<IAuthorService, AuthorServiceProxy>();
             ((AuthorServiceProxy)(object)authorService).Author = _author;
 
+            _config = new Mock<IConfigService>();
             _subject = new MetadataFileService(
                 repository,
                 authorService,
                 DispatchProxy.Create<IDiskProvider, DiskProviderProxy>(),
                 _recycleBin,
+                _config.Object,
                 LogManager.GetLogger("ExtraFileServiceBookDeletedFixture"));
         }
 
@@ -105,6 +110,30 @@ namespace Chaptarr.Core.Test.Extras
 
             Assert.That(_recycleBin.DeletedFiles, Is.Empty);
             Assert.That(_repository.DeletedForBook, Is.Empty);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void missing_media_file_should_only_recycle_linked_extras_when_enabled(bool allowLibraryChanges)
+        {
+            _config.SetupGet(config => config.AllowReplacingAndMovingLibraryFiles).Returns(allowLibraryChanges);
+            var file = new BookFile { Id = 4002, Path = Path.Combine(AudiobookFolder, "example.m4b"), Author = _author };
+            var cover = BookCover();
+            cover.BookFileId = file.Id;
+            _repository.Files.Add(cover);
+            _repository.Files.Add(new MetadataFile
+            {
+                Id = 12,
+                BookFileId = file.Id,
+                RelativePath = Path.Combine(Path.GetDirectoryName(CoverRelativePath), "example.nfo")
+            });
+
+            _subject.Handle(new BookFileDeletedEvent(file, DeleteMediaFileReason.MissingFromDisk));
+
+            Assert.That(_recycleBin.DeletedFiles, Is.EquivalentTo(allowLibraryChanges
+                ? new[] { Path.Combine(AudiobookFolder, "cover.jpg"), Path.Combine(AudiobookFolder, "example.nfo") }
+                : Array.Empty<string>()));
+            Assert.That(_repository.DeletedForBookFile, Is.EqualTo(new[] { file.Id }));
         }
 
         [Test]

@@ -8,6 +8,7 @@ using NzbDrone.Common;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Books.Events;
 using NzbDrone.Core.Books;
+using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Datastore.Events;
 using NzbDrone.Core.MediaFiles.Events;
@@ -100,14 +101,16 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IMediaFileRepository _mediaFileRepository;
         private readonly IIngestQueueRepository _ingestQueueRepository;
         private readonly IRootFolderService _rootFolderService;
+        private readonly IConfigService _configService;
         private readonly Logger _logger;
 
-        public MediaFileService(IMediaFileRepository mediaFileRepository, IEventAggregator eventAggregator, IIngestQueueRepository ingestQueueRepository, Logger logger, IRootFolderService rootFolderService = null)
+        public MediaFileService(IMediaFileRepository mediaFileRepository, IEventAggregator eventAggregator, IIngestQueueRepository ingestQueueRepository, Logger logger, IRootFolderService rootFolderService = null, IConfigService configService = null)
         {
             _mediaFileRepository = mediaFileRepository;
             _eventAggregator = eventAggregator;
             _ingestQueueRepository = ingestQueueRepository;
             _rootFolderService = rootFolderService;
+            _configService = configService;
             _logger = logger;
         }
 
@@ -156,8 +159,17 @@ namespace NzbDrone.Core.MediaFiles
 
         public void DeleteMany(List<BookFile> bookFiles, DeleteMediaFileReason reason)
         {
-            PurgeIngestQueueEntries(bookFiles);
             var eventBookFiles = HydrateForDeleteEvents(bookFiles);
+
+            if (eventBookFiles.Count > 0 && LibraryFileChanges.KeepsMissingFileCompanions(reason, _configService))
+            {
+                // Retain the primary row so a returning ebook can still find its replicas.
+                var replicaOwnerIds = eventBookFiles.Where(file => file.ReplicaPaths?.Count > 0).Select(file => file.Id).ToHashSet();
+                bookFiles = bookFiles.Where(file => !replicaOwnerIds.Contains(file.Id)).ToList();
+                eventBookFiles.RemoveAll(file => replicaOwnerIds.Contains(file.Id));
+            }
+
+            PurgeIngestQueueEntries(bookFiles);
             _mediaFileRepository.DeleteMany(bookFiles);
 
             foreach (var bookFile in eventBookFiles)

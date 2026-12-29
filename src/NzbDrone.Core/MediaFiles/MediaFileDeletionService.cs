@@ -437,14 +437,14 @@ namespace NzbDrone.Core.MediaFiles
         [EventHandleOrder(EventHandleOrder.Last)]
         public void Handle(BookFileDeletedEvent message)
         {
-            DeleteManagedEbookReplicas(message.ReplicasManagedByUpgrade ? null : message.BookFile);
-
-            if (message.Reason == DeleteMediaFileReason.Upgrade)
+            if (!LibraryFileChanges.KeepsMissingFileCompanions(message.Reason, _configService))
             {
-                return;
+                DeleteManagedEbookReplicas(message.ReplicasManagedByUpgrade ? null : message.BookFile);
+                if (message.Reason != DeleteMediaFileReason.Upgrade)
+                {
+                    CleanupEmptyFolders(message.BookFile.Author, message.BookFile.Path.GetParentPath());
+                }
             }
-
-            CleanupEmptyFolders(message.BookFile.Author, message.BookFile.Path.GetParentPath());
         }
 
         /// <summary>
