@@ -16,6 +16,30 @@ namespace Chaptarr.Core.Test.MediaFiles
             }
         }
 
+        [TestCase("rejected-unmatched")]
+        [TestCase("rejected")]
+        public void an_incomplete_new_book_can_import_without_converting_its_approved_parts(string extra)
+        {
+            var outcome = RunDuplicateImportScenario(Quality.MP3, Quality.MP3, fileCount: 3,
+                existingFileCount: 0, incompletePart: extra, convertNewBook: true);
+
+            Assert.That(outcome.Results.Count(result => result.Result == ImportResultType.Imported), Is.EqualTo(2));
+            Assert.That(outcome.MediaFileService.FilesByBook.Select(file => file.Quality.Quality), Is.All.EqualTo(Quality.MP3));
+        }
+
+        [TestCase(0, "unmatched", 2)]
+        [TestCase(0, "rejected", 2)]
+        [TestCase(0, "image", 2)]
+        [TestCase(3, "image", 2)]
+        public void a_new_book_or_a_replacement_with_an_unmatched_cover_can_import(int existing, string extra, int imported)
+        {
+            var outcome = RunDuplicateImportScenario(Quality.MP3, Quality.M4B, fileCount: 3,
+                existingFileCount: existing, incompletePart: extra);
+
+            Assert.That(outcome.Results.Count(result => result.Result == ImportResultType.Imported), Is.EqualTo(imported));
+            Assert.That(outcome.TransferCalls, Is.EqualTo(imported));
+        }
+
         [Test]
         public void replacing_one_part_never_recycles_a_part_kept_by_the_batch()
         {

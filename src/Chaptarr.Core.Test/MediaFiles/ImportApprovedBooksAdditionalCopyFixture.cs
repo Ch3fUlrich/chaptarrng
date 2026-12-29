@@ -2156,7 +2156,7 @@ namespace Chaptarr.Core.Test.MediaFiles
             bool isGeneratedConversion = false,
             string existingContent = "existing",
             string incomingContent = "incoming", bool blockSecondDestination = false, bool blockFirstDestination = false,
-            int failUpgradeTransferAt = 0, string incompletePart = null, bool withReplica = false, bool retryInterrupted = false, bool sameUpgradeNames = false, bool keepFirstPart = false)
+            int failUpgradeTransferAt = 0, string incompletePart = null, bool withReplica = false, bool retryInterrupted = false, bool sameUpgradeNames = false, bool keepFirstPart = false, bool convertNewBook = false)
         {
             var tempDir = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"duplicate-import-{Guid.NewGuid():N}");
             var libraryDir = Path.Combine(tempDir, "library");
@@ -2172,6 +2172,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                     Name = "Audiobooks",
                     ProfileType = ProfileType.Audiobook,
                     UpgradeAllowed = upgradeAllowed,
+                    ConvertToQualityId = convertNewBook ? Quality.M4B.Id : null,
                     Items = new List<QualityProfileQualityItem>
                     {
                         new() { Allowed = true, Quality = Quality.MP3 },
@@ -2341,6 +2342,16 @@ namespace Chaptarr.Core.Test.MediaFiles
                 if (incompletePart == "unmatched")
                 {
                     decisions[1].Item.Book = null;
+                }
+                else if (incompletePart == "rejected-unmatched")
+                {
+                    decisions[1].Item.Book = null;
+                    decisions[1].Reject(new Rejection("example unmatched audio part"));
+                }
+                else if (incompletePart == "image")
+                {
+                    decisions[1].Item.Book = null;
+                    decisions[1].Item.Path = Path.ChangeExtension(decisions[1].Item.Path, ".jpg");
                 }
                 else if (incompletePart == "rejected")
                 {
@@ -2694,9 +2705,10 @@ namespace Chaptarr.Core.Test.MediaFiles
         }
 
         [Test]
-        public void should_not_convert_tracked_download_when_any_file_was_rejected_by_matching()
+        public void should_import_matched_tracks_without_merging_an_incomplete_new_book()
         {
             var tempPath = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"conversion-match-gate-{Guid.NewGuid():N}.mp3");
+            var destination = Path.ChangeExtension(tempPath, ".imported.mp3");
             File.WriteAllText(tempPath, "fake mp3");
 
             try
@@ -2705,15 +2717,16 @@ namespace Chaptarr.Core.Test.MediaFiles
                 var conversion = new FailingM4bConversionService();
                 var mover = new StubMoveBookFiles
                 {
-                    DestinationPath = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"conversion-match-gate-destination-{Guid.NewGuid():N}", "Black Sheep.m4b")
+                    DestinationPath = destination,
+                    TransferFilesOnDisk = true
                 };
 
                 var service = new ImportApprovedBooks(
                     new StubMediaFileService(),
                     new StubMetadataTagService(),
-                    Proxy<IMediaInfoExtractor>(),
+                    new StubMediaInfoExtractor(),
                     Proxy<IAuthorService>(),
-                    Proxy<IBookService>(),
+                    CreateBookService(new List<Book> { book }).Service,
                     CreateEditionService(new List<Edition> { edition }),
                     Proxy<IRecycleBinProvider>(),
                     Proxy<IExtraService>(),
@@ -2755,16 +2768,15 @@ namespace Chaptarr.Core.Test.MediaFiles
                     cancellationToken: CancellationToken.None);
 
                 Assert.That(results, Has.Count.EqualTo(2));
-                Assert.That(results.SelectMany(r => r.Errors), Has.Some.Contains("Fix the match failure"));
-                Assert.That(conversion.ConvertCalls, Is.EqualTo(0));
-                Assert.That(mover.PreviewCalls, Is.EqualTo(0));
+                Assert.That(results.Single(result => result.ImportDecision.Item == matched).Result, Is.EqualTo(ImportResultType.Imported));
+                Assert.That(results.Single(result => result.ImportDecision.Item == unmatched).Errors, Has.Some.Contains("NO_MATCH"));
+                Assert.That(conversion.ConvertCalls, Is.Zero);
+                Assert.That(File.ReadAllText(destination), Is.EqualTo("fake mp3"));
             }
             finally
             {
-                if (File.Exists(tempPath))
-                {
-                    File.Delete(tempPath);
-                }
+                File.Delete(destination);
+                File.Delete(tempPath);
             }
         }
 

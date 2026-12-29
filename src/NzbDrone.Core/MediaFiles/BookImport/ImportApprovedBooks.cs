@@ -98,6 +98,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         internal sealed class BookImportBatchState
         {
             public bool RequireCompleteUpgrade { get; init; }
+            public bool HasRejectedReplacementParts { get; init; }
             public Action<LocalBook, Book, Edition> LogShelfRouting { get; set; }
             public HashSet<string> ProtectedDestinationPaths { get; } = new(StringComparer.OrdinalIgnoreCase);
             public HashSet<int> ProtectedFileIds { get; } = new();
@@ -388,9 +389,9 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     }
                 }
 
-                var hasRejectedTrackedDownloadDecisions = downloadClientItem != null && decisions.Any(c => !c.Approved);
-
-                var booksWithRejectedParts = importResults.Select(result => result.ImportDecision.Item?.Book?.Id ?? 0).ToHashSet();
+                var rejectedParts = importResults.Select(result => result.ImportDecision.Item).ToArray();
+                var booksWithRejectedParts = rejectedParts.Where(part => part?.Book?.Id > 0).Select(part => part.Book.Id).ToHashSet();
+                var hasUnmatchedAudio = rejectedParts.Any(IsUnmatchedAudioPart);
 
                 // Group matched files by book
                 var bookGroups = matchedDecisions
@@ -492,10 +493,6 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                         importResults.Add(new ImportResult(duplicate, BookshelfSameFileCompatibility.RejectionReason));
                         bookDecisions.Remove(duplicate);
                         booksWithRejectedParts.Add(book.Id);
-                        if (downloadClientItem != null)
-                        {
-                            hasRejectedTrackedDownloadDecisions = true;
-                        }
                     }
 
                     if (bookDecisions.Count == 0)
@@ -506,13 +503,9 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 }
 
                 using var bookLease = AcquireUpgradeBook(book.Id, replaceExisting || bookDecisions.Count > 1);
-                if (bookLease == null ||
-                    ((replaceExisting && existingFiles.Count > 0 || bookDecisions.Count > 1) &&
-                    (booksWithRejectedParts.Contains(book.Id) || booksWithRejectedParts.Contains(0))))
+                if (bookLease == null)
                 {
-                    var reason = bookLease == null ? "An import for this book is already running." :
-                        "Upgrade deferred because a file for this book was rejected or could not be matched.";
-                    importResults.AddRange(bookDecisions.Select(decision => new ImportResult(decision, reason)));
+                    importResults.AddRange(bookDecisions.Select(decision => new ImportResult(decision, "An import for this book is already running.")));
                     continue;
                 }
 
@@ -563,19 +556,15 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 _logger.Debug("[UPGRADE-CHECK] replaceExisting={0}, existingFiles.Any()={1}, filesToReplace={2}, UpgradeAllowed={3}",
                     replaceExisting, existingFiles.Any(), filesToReplace, qualityProfile?.UpgradeAllowed ?? true);
 
-                    var hasRejectedLegacyM4bTracks = downloadClientItem != null &&
-                                                     BookshelfM4bCompatibility.HasRejectedTracksForEdition(
-                                                         decisions,
-                                                         book.Id,
-                                                         bookDecisions.FirstOrDefault()?.Item?.Edition?.Id ?? 0);
+                    var hasRejectedReplacementParts = booksWithRejectedParts.Contains(book.Id) ||
+                        (hasUnmatchedAudio && book.MediaType == BookMediaType.Audiobook);
                     var conversionResult = ConvertBookGroupIfNeeded(
                         bookDecisions,
                         book,
                         author,
                         downloadClientItem,
                         replaceExisting,
-                        hasRejectedTrackedDownloadDecisions,
-                        hasRejectedLegacyM4bTracks,
+                        hasRejectedReplacementParts,
                         downloadForced,
                         cancellationToken);
                     conversionWorkFolder = conversionResult.WorkFolder;
@@ -766,6 +755,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     var pendingFileCommits = new List<PendingFileCommit>();
                     var batchState = new BookImportBatchState
                     {
+                        HasRejectedReplacementParts = hasRejectedReplacementParts,
                         RequireCompleteUpgrade = (bookDecisions.Count > 1 || (replaceExisting && newBookInstance == null && existingFiles.Count > 0)) &&
                             bookDecisions.Any(decision => !decision.Item.ExistingFile || decision.Item.IsGeneratedConversion)
                     };
@@ -1538,6 +1528,12 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                         _logger.Debug("[MULTI-FILE]   File to replace: {0} (ID: {1})", f.Path, f.Id);
                     }
                 }
+
+                    if (replaceExisting && filesToReplace.Count > 0 && batchState?.HasRejectedReplacementParts == true)
+                    {
+                        return (new ImportResult(decision,
+                            "Upgrade deferred because a file for this book was rejected or could not be matched."), null);
+                    }
 
                     if (filesToReplace.Any() && !replaceExisting)
                     {
@@ -2386,12 +2382,13 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 Author author,
                 DownloadClientItem downloadClientItem,
                 bool replaceExisting,
-                bool hasRejectedTrackedDownloadDecisions,
-                bool hasRejectedLegacyM4bTracks,
+                bool hasRejectedParts,
                 bool downloadForced,
                 CancellationToken cancellationToken)
             {
-                if (bookDecisions == null || bookDecisions.Count == 0)
+                // Importing individual files keeps a partial new book usable without creating a misleading merged file.
+                // Any replacement with rejected parts is checked against the actual files it would displace.
+                if (bookDecisions == null || bookDecisions.Count == 0 || hasRejectedParts)
                 {
                     return (bookDecisions, null, false, null);
                 }
@@ -2416,7 +2413,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     downloadClientItem != null && BookshelfM4bCompatibility.LegacyMergeEnabled,
                     qualityProfile,
                     bookDecisions,
-                    hasRejectedLegacyM4bTracks);
+                    hasRejectedTracksForEdition: false);
                 var targetQuality = legacyM4bMerge
                     ? Qualities.Quality.M4B
                     : QualityConversionHelper.GetPlannedConversionTarget(author, first?.Quality);
@@ -2464,19 +2461,6 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     _conversionTrackingService?.Clear(downloadClientItem.DownloadId);
                     CleanupConversionWorkFolder(fallbackCleanupRoot);
                     return (bookDecisions, null, false, null);
-                }
-
-                if (hasRejectedTrackedDownloadDecisions && isOptionalMerge)
-                {
-                    return (bookDecisions, null, false, null);
-                }
-
-                if (hasRejectedTrackedDownloadDecisions)
-                {
-                    var error = "Conversion skipped because one or more files in the completed download did not match a local book. Fix the match failure, then retry import.";
-                    _conversionTrackingService?.Fail(conversionId, error);
-                    PublishConversionFailed(first, inputFiles, book, author, new QualityModel(Qualities.Quality.M4B), null, error, downloadClientItem);
-                    return (bookDecisions, null, true, error);
                 }
 
                 var convertedQuality = new QualityModel(Qualities.Quality.M4B);

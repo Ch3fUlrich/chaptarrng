@@ -32,6 +32,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             }
         }
 
+        private static bool IsUnmatchedAudioPart(LocalBook part) =>
+            part?.Book?.Id is not > 0 && part?.Path is { } path &&
+            MediaFileExtensions.AudioExtensions.Contains(Path.GetExtension(path)) &&
+            !string.Equals(Path.GetFileNameWithoutExtension(path), "sample", StringComparison.OrdinalIgnoreCase);
+
         private static PendingFileCommit PlanInPlaceUpgradeFile(BookFile bookFile, LocalBook localBook, Edition edition, Author author) =>
             new()
             {
