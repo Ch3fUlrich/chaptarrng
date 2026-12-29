@@ -22,6 +22,9 @@ namespace NzbDrone.Core.MediaFiles
         public string Summary { get; set; }
         public long? ImportSourceSize { get; set; }
         public DateTime? ImportSourceModified { get; set; }
+        public string ImportSourceDownloadId { get; set; }
+        public int? ImportSourceClientId { get; set; }
+        public List<ConversionArtifactSource> ImportConversionSources { get; set; }
         public List<string> AuthorProviderIds { get; set; } = new List<string>();
         public List<string> BookProviderIds { get; set; } = new List<string>();
         public List<string> EditionProviderIds { get; set; } = new List<string>();
@@ -56,6 +59,9 @@ namespace NzbDrone.Core.MediaFiles
                 Summary = Summary,
                 ImportSourceSize = ImportSourceSize,
                 ImportSourceModified = ImportSourceModified,
+                ImportSourceDownloadId = ImportSourceDownloadId,
+                ImportSourceClientId = ImportSourceClientId,
+                ImportConversionSources = ImportConversionSources?.ToList(),
                 AuthorProviderIds = Distinct(AuthorProviderIds),
                 BookProviderIds = Distinct(BookProviderIds),
                 EditionProviderIds = Distinct(EditionProviderIds),

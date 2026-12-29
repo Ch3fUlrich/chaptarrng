@@ -20,6 +20,18 @@ namespace NzbDrone.Core.MediaFiles
                 stat.BirthNanoseconds, stat.ModifiedSeconds, stat.ModifiedNanoseconds, stat.Size);
         }
 
+        public static bool IsSameFile(string first, string second)
+        {
+            try
+            {
+                return Read(first) == Read(second);
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+        }
+
         // Linux statx has the same explicitly sized ABI on supported Linux architectures.
         [StructLayout(LayoutKind.Explicit, Size = 256)]
         private struct StatInfo

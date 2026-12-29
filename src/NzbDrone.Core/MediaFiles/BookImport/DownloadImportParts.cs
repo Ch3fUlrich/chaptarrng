@@ -41,11 +41,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         internal static bool IsAudioPart(LocalBook part) =>
             part != null && (part.Book?.MediaType == BookMediaType.Audiobook || IsAudioPath(part.Path));
 
-        private static bool IsAudioPath(string path) =>
+        internal static bool IsAudioPath(string path) =>
             path.IsNotNullOrWhiteSpace() && MediaFileExtensions.AudioExtensions.Contains(Path.GetExtension(path)) &&
             !string.Equals(Path.GetFileNameWithoutExtension(path), "sample", StringComparison.OrdinalIgnoreCase);
 
-        private static bool HasFullLibraryFile(BookFile file)
+        internal static bool HasFullLibraryFile(BookFile file)
         {
             if (file == null)
             {

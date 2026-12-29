@@ -10,6 +10,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport
     {
         List<ImportResult> Import(List<ImportDecision<LocalBook>> decisions, bool replaceExisting, DownloadClientItem downloadClientItem = null, ImportMode importMode = ImportMode.Auto, CancellationToken cancellationToken = default);
 
+        List<ImportResult> RecoverDownloadCleanup(DownloadClientItem download, RemoteBook remoteBook, ImportMode mode) => null;
+
         // chaptarr #184: exposes the same "does a tracked file already occupy this book's managed
         // destination" check that Import() only runs at actual-import time, so callers that need to
         // warn about it earlier (the Manual Import preview) don't have to duplicate the logic. Returns

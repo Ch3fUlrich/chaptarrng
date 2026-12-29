@@ -116,6 +116,11 @@ namespace NzbDrone.Core.MediaFiles
                 _logger.Debug("[DOWNLOAD-IMPORT] Processing path: {0}, mode: {1}, downloadClient: {2}",
                     path, importMode, downloadClientItem?.Title ?? "none");
 
+                if (_importApprovedBooks?.RecoverDownloadCleanup(downloadClientItem, remoteBook, importMode) is { } recovered)
+                {
+                    return recovered;
+                }
+
                 if (_diskProvider.FolderExists(path))
                 {
                     var directoryInfo = _diskProvider.GetDirectoryInfo(path);

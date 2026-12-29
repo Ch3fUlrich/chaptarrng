@@ -1990,7 +1990,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
                         // If the destination path is already tracked, either include it in the staged
                         // upgrade transaction or preserve the established stale-row adoption path.
-                        bookFile = ResolveBookFilePathConflict(bookFile, localBook, pendingFileCommit, batchState, missingRowId);
+                        bookFile = ResolveBookFilePathConflict(bookFile, localBook, pendingFileCommit, batchState, missingRowId, downloadClientItem);
                         if (pendingFileCommit != null)
                         {
                             pendingFileCommit.DestinationPath = bookFile.Path;
@@ -2062,7 +2062,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
                 if (bookFile.Id == 0 && (pendingFileCommit != null || _configService?.AllowReplacingAndMovingLibraryFiles != true))
                 {
-                    RecordImportSource(bookFile, localBook);
+                    RecordImportSource(bookFile, localBook, downloadClientItem);
                 }
 
                 if (_configService?.AllowReplacingAndMovingLibraryFiles != true && bookFile.Id == 0)
@@ -4371,7 +4371,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     .ToList() ?? new List<BookFile>();
             }
 
-            private BookFile ResolveBookFilePathConflict(BookFile bookFile, LocalBook localBook, PendingFileCommit pendingFileCommit, BookImportBatchState batchState, int? missingRowId = null)
+            private BookFile ResolveBookFilePathConflict(BookFile bookFile, LocalBook localBook, PendingFileCommit pendingFileCommit, BookImportBatchState batchState, int? missingRowId = null, DownloadClientItem downloadClientItem = null)
             {
                 if (bookFile == null || bookFile.Path.IsNullOrWhiteSpace())
                 {
@@ -4390,7 +4390,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 {
                     var replacement = bookFile.CopyForRelocation();
                     replacement.Id = existingAtDestination.Id;
-                    RecordImportSource(replacement, localBook);
+                    RecordImportSource(replacement, localBook, downloadClientItem);
                     _mediaFileService.Update(replacement);
                     pendingFileCommit.DatabaseCommitted = true;
                     return replacement;

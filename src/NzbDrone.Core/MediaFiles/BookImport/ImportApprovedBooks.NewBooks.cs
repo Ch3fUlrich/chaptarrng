@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Books;
+using NzbDrone.Core.Download;
 using NzbDrone.Core.History;
 using NzbDrone.Core.Parser.Model;
 
@@ -56,7 +57,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
             if (file.MatchProvenance?.ImportSourceSize is { } sourceSize)
             {
-                return sourceSize == part.Size && file.MatchProvenance.ImportSourceModified == part.Modified;
+                return sourceSize == part.Size &&
+                    (file.MatchProvenance.ImportSourceModified == part.Modified || UpgradeFileIdentity.IsSameFile(part.Path, file.Path));
             }
 
             return (file.Size == part.Size && file.Modified == part.Modified) ||
@@ -68,12 +70,20 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     long.TryParse(entry.Data.GetValueOrDefault("Size"), out var size) && size == part.Size) == true;
         }
 
-        private static void RecordImportSource(BookFile file, LocalBook source)
+        private static void RecordImportSource(BookFile file, LocalBook source, DownloadClientItem download)
         {
             file.OriginalFilePath = source.Path;
             file.MatchProvenance ??= new MatchProvenance();
             file.MatchProvenance.ImportSourceSize = source.Size;
             file.MatchProvenance.ImportSourceModified = source.Modified;
+            file.MatchProvenance.ImportSourceDownloadId = download?.DownloadId;
+            file.MatchProvenance.ImportSourceClientId = download?.DownloadClientInfo?.Id;
+            file.MatchProvenance.ImportConversionSources = source.GeneratedConversionSourcePaths?
+                .Where(path => path.IsNotNullOrWhiteSpace())
+                .Select(path => new FileInfo(path))
+                .Where(info => info.Exists)
+                .Select(info => new ConversionArtifactSource { Path = info.FullName, Size = info.Length, ModifiedUtcTicks = info.LastWriteTimeUtc.Ticks })
+                .ToList();
         }
     }
 }
