@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
+using NzbDrone.Core.Books;
+using NzbDrone.Core.Extras;
 using NzbDrone.Core.RootFolders;
 using NzbDrone.Core.MediaFiles.BookImport;
 
@@ -10,6 +13,26 @@ namespace NzbDrone.Core.MediaFiles
 {
     internal static class ShelfMountSafety
     {
+        internal const string MissingAuthorFolderHoldPrefix = "Library shelf unavailable:";
+
+        internal static string FindMissingAuthorFolder(Author author, IReadOnlyCollection<BookFile> bookFiles,
+            IDiskProvider disk, IRootFolderService roots, IMediaFileService media)
+        {
+            if (bookFiles.Count == 0 || disk == null || roots == null)
+            {
+                return null;
+            }
+
+            var missingFolder = ExtraFilePathHelper.GetAuthorBasePaths(author).FirstOrDefault(folder =>
+                !disk.FolderExists(folder) && bookFiles.Any(file =>
+                    file.Path.IsNotNullOrWhiteSpace() && folder.IsParentPath(file.Path) && IsMissingOnAvailableShelf(file, disk, roots)));
+
+            return missingFolder != null && media.GetFilesByAuthor(author.Id).All(file =>
+                !disk.FileExists(file.Path) && (file.ReplicaPaths?.All(path => !disk.FileExists(path)) ?? true))
+                ? missingFolder
+                : null;
+        }
+
         internal static bool IsMissingOnAvailableShelf(BookFile file, IDiskProvider disk, IRootFolderService roots)
         {
             if (disk == null || roots == null || file.Path.IsNullOrWhiteSpace() || file.CalibreId > 0)

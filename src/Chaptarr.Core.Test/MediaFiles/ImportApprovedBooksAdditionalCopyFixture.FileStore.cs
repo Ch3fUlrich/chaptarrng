@@ -114,7 +114,8 @@ namespace Chaptarr.Core.Test.MediaFiles
             }
             public void DeleteMany(List<BookFile> bookFiles, DeleteMediaFileReason reason) => throw new NotImplementedException();
             public List<System.IO.Abstractions.IFileInfo> FilterUnchangedFiles(List<System.IO.Abstractions.IFileInfo> files, FilterFilesType filter) => throw new NotImplementedException();
-            public List<BookFile> GetFilesByAuthor(int authorId) => throw new NotImplementedException();
+            public List<BookFile> GetFilesByAuthor(int authorId) =>
+                FilesByBook.Where(file => file.Edition?.Book?.AuthorId == authorId).ToList();
             public List<BookFile> GetFilesByBook(int bookId) => FilesByBook.Where(f => f.Edition?.BookId == bookId || f.EditionId == bookId || f.Edition?.Book?.Id == bookId).ToList();
             public List<BookFile> GetFilesByBooks(List<int> bookIds) => throw new NotImplementedException();
             public List<BookFile> GetFilesByEdition(int editionId) => throw new NotImplementedException();

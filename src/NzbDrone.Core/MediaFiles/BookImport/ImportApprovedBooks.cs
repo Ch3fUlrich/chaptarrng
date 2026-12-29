@@ -417,16 +417,21 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 var book = group.First().Item.Book;
                 var author = book.Author ?? _authorService.GetAuthor(book.AuthorId);
                 var existingFiles = author == null ? null : _mediaFileService.GetFilesByBook(book.Id);
-                if (!allowLibraryChanges && existingFiles != null)
+                var missingAuthorFolder = existingFiles != null
+                    ? ShelfMountSafety.FindMissingAuthorFolder(author, existingFiles, _diskProvider, _rootFolderService, _mediaFileService)
+                    : null;
+                if (!allowLibraryChanges && missingAuthorFolder == null)
                 {
-                    existingFiles.RemoveAll(IsMissingLibraryFile);
+                    existingFiles?.RemoveAll(IsMissingLibraryFile);
                 }
 
                 var committed = existingFiles == null ? new List<BookFile>() :
                     existingFiles.Where(file => bookDecisions.Any(decision => IsCommittedPart(file, decision.Item))).ToList();
                 var blocked = !allowLibraryChanges && author != null &&
                     bookDecisions.Any(decision => RefusesLibraryChanges(decision.Item, existingFiles.Except(committed), replaceExisting));
-                var holdReason = blocked ? LibraryFileChanges.DisabledMessage : enforceShelf && author != null
+                var holdReason = missingAuthorFolder != null
+                    ? $"{ShelfMountSafety.MissingAuthorFolderHoldPrefix} '{missingAuthorFolder}' and all tracked files for this author are missing. Check that the shelf is mounted."
+                    : blocked ? LibraryFileChanges.DisabledMessage : enforceShelf && author != null
                     ? PlanAudiobookShelf(shelfRouting, shelfMode.HasValue, bookDecisions, book, author, existingFiles)
                     : null;
                 return (bookDecisions, book, author, existingFiles, holdReason, committed);
