@@ -161,9 +161,10 @@ namespace Chaptarr.Core.Test.Common
             Assert.That(File.ReadAllText(Path.Combine(sibling, "unrelated.m4b")), Is.EqualTo("sibling"));
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public void new_author_folder_move_checks_space_and_rolls_back_partial_transfers(bool enoughSpace)
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void new_author_folder_move_checks_space_and_rolls_back_transfer_or_commit_failure(bool enoughSpace, bool failCommit)
         {
             var source = Directory.CreateDirectory(Path.Combine(_tempDir, "source")).FullName;
             var target = Path.Combine(_tempDir, "target");
@@ -185,7 +186,7 @@ namespace Chaptarr.Core.Test.Common
             disk.Setup(x => x.MoveFile(It.IsAny<string>(), It.IsAny<string>(), false))
                 .Callback((string from, string to, bool _) =>
                 {
-                    if (from == Path.Combine(source, "2.m4b"))
+                    if (!failCommit && from == Path.Combine(source, "2.m4b"))
                     {
                         throw new IOException("example transfer failure");
                     }
@@ -195,8 +196,21 @@ namespace Chaptarr.Core.Test.Common
 
             var subject = new DiskTransferService(disk.Object, LogManager.GetCurrentClassLogger());
 
-            Assert.Throws<IOException>(() => subject.MoveFolderToNewPath(source, target));
+            if (failCommit)
+            {
+                Assert.Throws<InvalidOperationException>(() => subject.MoveFolderToNewPath(source, target, () =>
+                {
+                    Assert.That(Directory.GetFiles(target), Has.Length.EqualTo(2));
+                    throw new InvalidOperationException("example database write failure");
+                }));
+            }
+            else
+            {
+                Assert.Throws<IOException>(() => subject.MoveFolderToNewPath(source, target));
+            }
+
             Assert.That(Directory.GetFiles(source), Has.Length.EqualTo(2));
+            Assert.That(Directory.Exists(target), Is.False);
             if (!enoughSpace)
             {
                 disk.Verify(x => x.MoveFile(It.IsAny<string>(), It.IsAny<string>(), false), Times.Never);

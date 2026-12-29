@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.IO;
 using Moq;
 using NUnit.Framework;
@@ -8,6 +10,7 @@ using NzbDrone.Core.Books.Commands;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Organizer;
+using NzbDrone.Core.RootFolders;
 
 namespace Chaptarr.Core.Test.Books
 {
@@ -21,6 +24,9 @@ namespace Chaptarr.Core.Test.Books
         private Mock<IDiskTransferService> _diskTransferService;
         private Mock<IEventAggregator> _eventAggregator;
         private MoveAuthorService _service;
+        private Mock<IRootFolderService> _roots;
+        private Mock<IMediaFileService> _files;
+        private string _sourceRoot;
         private Author _author;
         private string _sourcePath;
         private string _destinationPath;
@@ -28,7 +34,8 @@ namespace Chaptarr.Core.Test.Books
         [SetUp]
         public void Setup()
         {
-            _sourcePath = Path.Combine(Path.GetTempPath(), "bookshelf-author-source");
+            _sourceRoot = Path.Combine(Path.GetTempPath(), "example-author-source-root");
+            _sourcePath = Path.Combine(_sourceRoot, "Example Author");
             _destinationPath = Path.Combine(Path.GetTempPath(), "chaptarr-author-destination");
             _author = new Author
             {
@@ -46,11 +53,20 @@ namespace Chaptarr.Core.Test.Books
             _filenameBuilder = new Mock<IBuildFileNames>();
             _diskProvider = new Mock<IDiskProvider>();
             _diskProvider.Setup(provider => provider.FolderExists(_sourcePath)).Returns(true);
+            _diskProvider.Setup(provider => provider.FolderExists(_sourceRoot)).Returns(true);
+            _roots = new Mock<IRootFolderService>();
+            _roots.Setup(service => service.GetBestRootFolder(_sourcePath)).Returns(new RootFolder { Path = _sourceRoot });
+            _files = new Mock<IMediaFileService>();
+            _files.Setup(service => service.GetFilesWithBasePath(_sourcePath, null)).Returns(new List<BookFile>());
             _rootFolderWatchingService = new Mock<IRootFolderWatchingService>();
             _diskTransferService = new Mock<IDiskTransferService>();
             _diskTransferService
-                .Setup(service => service.MoveFolderToNewPath(_sourcePath, _destinationPath))
-                .Returns(TransferMode.Move);
+                .Setup(service => service.MoveFolderToNewPath(_sourcePath, _destinationPath, It.IsAny<Action>()))
+                .Returns((string _, string _, Action commit) =>
+                {
+                    commit();
+                    return TransferMode.Move;
+                });
             _eventAggregator = new Mock<IEventAggregator>();
 
             _service = new MoveAuthorService(
@@ -60,7 +76,7 @@ namespace Chaptarr.Core.Test.Books
                 _rootFolderWatchingService.Object,
                 _diskTransferService.Object,
                 _eventAggregator.Object,
-                LogManager.GetCurrentClassLogger());
+                LogManager.GetCurrentClassLogger(), _roots.Object, _files.Object);
         }
 
         [Test]
@@ -119,7 +135,7 @@ namespace Chaptarr.Core.Test.Books
 
             Assert.That(_author.Path, Is.EqualTo(_sourcePath));
             Assert.That(_author.AudiobookPath, Is.EqualTo(_sourcePath));
-            _diskTransferService.Verify(service => service.MoveFolderToNewPath(_sourcePath, _destinationPath), Times.Never);
+            _diskTransferService.Verify(service => service.MoveFolderToNewPath(_sourcePath, _destinationPath, It.IsAny<Action>()), Times.Never);
             _eventAggregator.Verify(service => service.PublishEvent(It.IsAny<NzbDrone.Core.Books.Events.AuthorMovedEvent>()), Times.Never);
         }
 
@@ -127,7 +143,7 @@ namespace Chaptarr.Core.Test.Books
         public void should_revert_primary_path_and_keep_format_paths_when_move_fails()
         {
             _diskTransferService
-                .Setup(service => service.MoveFolderToNewPath(_sourcePath, _destinationPath))
+                .Setup(service => service.MoveFolderToNewPath(_sourcePath, _destinationPath, It.IsAny<Action>()))
                 .Throws(new IOException("move failed"));
 
             _service.Execute(new MoveAuthorCommand
@@ -145,6 +161,33 @@ namespace Chaptarr.Core.Test.Books
             });
 
             _authorService.Verify(service => service.UpdateAuthor(_author), Times.Once);
+        }
+
+        [TestCase(false, false)]
+        [TestCase(true, true)]
+        public void missing_source_is_held_when_its_root_is_unavailable_or_files_are_tracked(bool rootExists, bool tracked)
+        {
+            _author.Path = _sourcePath;
+            _author.AudiobookRootFolderPath = _sourceRoot;
+            _diskProvider.Setup(provider => provider.FolderExists(_sourcePath)).Returns(false);
+            _diskProvider.Setup(provider => provider.FolderExists(_sourceRoot)).Returns(rootExists);
+            if (tracked)
+            {
+                _files.Setup(service => service.GetFilesWithBasePath(_sourcePath, null))
+                    .Returns(new List<BookFile> { new BookFile { Path = Path.Combine(_sourcePath, "Part.m4b") } });
+            }
+
+            _service.Execute(new MoveAuthorCommand
+            {
+                AuthorId = _author.Id,
+                SourcePath = _sourcePath,
+                DestinationPath = _destinationPath,
+                AudiobookRootFolderPath = Path.GetDirectoryName(_destinationPath)
+            });
+
+            Assert.That(_author.Path, Is.EqualTo(_sourcePath));
+            Assert.That(_author.AudiobookRootFolderPath, Is.EqualTo(_sourceRoot));
+            _authorService.Verify(service => service.UpdateAuthor(It.IsAny<Author>()), Times.Never);
         }
 
         [Test]
@@ -170,7 +213,7 @@ namespace Chaptarr.Core.Test.Books
                 Assert.That(_author.EbookRootFolderPath, Is.EqualTo(newRoot));
                 Assert.That(_author.EbookPath, Is.EqualTo(Path.Combine(_destinationPath, "ebooks")));
             });
-            _diskTransferService.Verify(service => service.MoveFolderToNewPath(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+            _diskTransferService.Verify(service => service.MoveFolderToNewPath(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Action>()), Times.Never);
         }
     }
 }

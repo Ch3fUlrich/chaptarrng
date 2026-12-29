@@ -10,11 +10,16 @@ namespace NzbDrone.Common.Disk
     public partial interface IDiskTransferService
     {
         TransferMode MoveFolderToNewPath(string sourcePath, string targetPath);
+        TransferMode MoveFolderToNewPath(string sourcePath, string targetPath, Action commit) =>
+            throw new NotSupportedException("This transfer service cannot roll back a folder move after a commit failure.");
     }
 
     public partial class DiskTransferService
     {
-        public TransferMode MoveFolderToNewPath(string sourcePath, string targetPath)
+        public TransferMode MoveFolderToNewPath(string sourcePath, string targetPath) =>
+            MoveFolderToNewPath(sourcePath, targetPath, null);
+
+        public TransferMode MoveFolderToNewPath(string sourcePath, string targetPath, Action commit)
         {
             Ensure.That(sourcePath, () => sourcePath).IsValidPath(PathValidationType.CurrentOs);
             Ensure.That(targetPath, () => targetPath).IsValidPath(PathValidationType.CurrentOs);
@@ -76,8 +81,10 @@ namespace NzbDrone.Common.Disk
                     MoveAuthorEntry(file.Source, file.Target, file.Size, file.CrossMount);
                     moved.Push((file.Source, file.Target, file.Size, file.CrossMount));
                 }
+
+                commit?.Invoke();
             }
-            catch (Exception moveError) when (moveError is IOException or UnauthorizedAccessException or FileAlreadyExistsException)
+            catch (Exception moveError)
             {
                 var rollbackErrors = new List<Exception>();
                 foreach (var file in moved)

@@ -1,15 +1,18 @@
 using System;
 using System.IO;
+using System.Linq;
 using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Core.Books.Commands;
 using NzbDrone.Core.Books.Events;
+using NzbDrone.Core.Datastore;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Organizer;
+using NzbDrone.Core.RootFolders;
 
 namespace NzbDrone.Core.Books
 {
@@ -22,6 +25,8 @@ namespace NzbDrone.Core.Books
         private readonly IDiskTransferService _diskTransferService;
         private readonly IEventAggregator _eventAggregator;
         private readonly Logger _logger;
+        private readonly IRootFolderService _rootFolderService;
+        private readonly IMediaFileService _mediaFileService;
 
         public MoveAuthorService(IAuthorService authorService,
                                  IBuildFileNames filenameBuilder,
@@ -29,7 +34,9 @@ namespace NzbDrone.Core.Books
                                  IRootFolderWatchingService rootFolderWatchingService,
                                  IDiskTransferService diskTransferService,
                                  IEventAggregator eventAggregator,
-                                 Logger logger)
+                                 Logger logger,
+                                 IRootFolderService rootFolderService,
+                                 IMediaFileService mediaFileService)
         {
             _authorService = authorService;
             _filenameBuilder = filenameBuilder;
@@ -38,6 +45,8 @@ namespace NzbDrone.Core.Books
             _diskTransferService = diskTransferService;
             _eventAggregator = eventAggregator;
             _logger = logger;
+            _rootFolderService = rootFolderService;
+            _mediaFileService = mediaFileService;
         }
 
         private bool MoveSingleAuthor(
@@ -68,7 +77,15 @@ namespace NzbDrone.Core.Books
             {
                 if (string.IsNullOrWhiteSpace(sourcePath) || !_diskProvider.FolderExists(sourcePath))
                 {
-                    persistMove?.Invoke();
+                    var root = string.IsNullOrWhiteSpace(sourcePath) ? null : _rootFolderService.GetBestRootFolder(sourcePath)?.Path;
+                    if (root == null || !_diskProvider.FolderExists(root) ||
+                        ShelfMountSafety.IsEmptyWithTrackedFiles(root, _diskProvider, _mediaFileService) || HasTrackedSourceFiles(sourcePath))
+                    {
+                        _logger.Warn("Cannot move author '{0}': the previous folder '{1}' is missing and its shelf or tracked files need attention.", author.Name, sourcePath);
+                        return false;
+                    }
+
+                    PersistMove(author, sourcePath, destinationPath, persistMove, moveFiles: false);
                     _logger.Debug("Saved new folder for '{0}'; previous folder '{1}' does not exist.", author.Name, sourcePath);
                     return true;
                 }
@@ -80,9 +97,8 @@ namespace NzbDrone.Core.Books
 
                 _rootFolderWatchingService.ReportFileSystemChangeBeginning(sourcePath, destinationPath);
 
-                _diskTransferService.MoveFolderToNewPath(sourcePath, destinationPath);
-
-                persistMove?.Invoke();
+                _diskTransferService.MoveFolderToNewPath(sourcePath, destinationPath,
+                    () => PersistMove(author, sourcePath, destinationPath, persistMove, moveFiles: true));
 
                 _logger.ProgressInfo("{0} moved successfully to {1}", author.Name, destinationPath);
 
@@ -95,6 +111,43 @@ namespace NzbDrone.Core.Books
 
                 RevertPathIfNeeded(author.Id, sourcePath, destinationPath, mediaType);
                 return false;
+            }
+        }
+
+        private bool HasTrackedSourceFiles(string sourcePath) =>
+            _mediaFileService is MediaFileService concrete
+                ? concrete.HasTrackedFiles(sourcePath)
+                : _mediaFileService.GetFilesWithBasePath(sourcePath, null)?.Any() == true;
+
+        private void PersistMove(Author author, string sourcePath, string destinationPath, Action persistMove, bool moveFiles)
+        {
+            var paths = (author.Path, author.AudiobookPath, author.EbookPath, author.AudiobookRootFolderPath, author.EbookRootFolderPath);
+            try
+            {
+                using var operation = DatabaseAtomicOperation.Begin();
+                persistMove?.Invoke();
+                if (moveFiles)
+                {
+                    var files = _mediaFileService.GetFilesWithBasePath(sourcePath, null);
+                    if (files?.Count > 0)
+                    {
+                        var updates = files.Select(file => file.CopyForRelocation()).ToList();
+                        foreach (var file in updates)
+                        {
+                            file.Path = MovePath(sourcePath, destinationPath, file.Path);
+                            file.ReplicaPaths = file.ReplicaPaths?.Select(path => MovePath(sourcePath, destinationPath, path)).ToList();
+                        }
+
+                        _mediaFileService.Update(updates);
+                    }
+                }
+
+                operation.Complete();
+            }
+            catch (Exception ex)
+            {
+                (author.Path, author.AudiobookPath, author.EbookPath, author.AudiobookRootFolderPath, author.EbookRootFolderPath) = paths;
+                throw new IOException($"Could not save the author move from '{sourcePath}' to '{destinationPath}'.", ex);
             }
         }
 

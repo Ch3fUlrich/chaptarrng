@@ -91,7 +91,6 @@ namespace NzbDrone.Core.MediaFiles
     }
 
     public partial class MediaFileService : IMediaFileService,
-        IHandle<AuthorMovedEvent>,
         IHandle<AuthorDeletedEvent>,
         IHandleAsync<BookDeletedEvent>,
         IHandleAsync<ModelEvent<RootFolder>>,
@@ -444,19 +443,6 @@ namespace NzbDrone.Core.MediaFiles
         public void UpdateMatchAttempts(List<BookFile> bookFiles)
         {
             _mediaFileRepository.SetFields(bookFiles, file => file.LastMatchAttempt, file => file.LastRemoteSearchTime, file => file.MatchDetails);
-        }
-
-        public void Handle(AuthorMovedEvent message)
-        {
-            var files = _mediaFileRepository.GetFilesWithBasePath(message.SourcePath);
-
-            foreach (var file in files)
-            {
-                var newPath = message.DestinationPath + file.Path.Substring(message.SourcePath.Length);
-                file.Path = newPath;
-            }
-
-            Update(files);
         }
 
         public void HandleAsync(BookDeletedEvent message)
