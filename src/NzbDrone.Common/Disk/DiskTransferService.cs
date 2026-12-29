@@ -532,7 +532,7 @@ namespace NzbDrone.Common.Disk
             }
             catch (Exception ex)
             {
-                if (ex is not FileAlreadyExistsException)
+                if (ex is not (FileAlreadyExistsException or DestinationAlreadyExistsException))
                 {
                     RollbackPartialMove(sourcePath, targetPath);
                 }

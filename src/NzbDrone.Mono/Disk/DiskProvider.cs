@@ -357,16 +357,11 @@ namespace NzbDrone.Mono.Disk
             // - In 6.6 it'll leave a zero length file
             // Catch the exception and attempt to handle these edgecases
 
-            // Mono 6.x till 6.10 doesn't properly try use rename first.
-            if (move)
+            // Prefer atomic no-replace on Linux. Old kernels and filesystems retain the compatibility fallback.
+            if (move && TryRenameFile(source, destination))
             {
-                if (Syscall.lstat(source, out var sourcestat) == 0 &&
-                    Syscall.lstat(destination, out var deststat) != 0 &&
-                    Syscall.rename(source, destination) == 0)
-                {
-                    _logger.Trace("Moved '{0}' -> '{1}' using Syscall.rename", source, destination);
-                    return;
-                }
+                _logger.Trace("Renamed '{0}' -> '{1}'", source, destination);
+                return;
             }
 
             try
@@ -453,7 +448,9 @@ namespace NzbDrone.Mono.Disk
 
         public override bool TryRenameFile(string source, string destination)
         {
-            return Syscall.rename(source, destination) == 0;
+            return NoReplaceRename.TryLinux(source, destination) ||
+                (Syscall.lstat(source, out _) == 0 && Syscall.lstat(destination, out _) != 0 &&
+                 Syscall.rename(source, destination) == 0);
         }
 
         public override bool TryCreateHardLink(string source, string destination)
