@@ -286,7 +286,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             // An unreadable mode cannot authorize automatic audiobook placement.
             var enforceShelf = shelfMode is null or AudiobookShelfRoutingMode.Enforce;
             var allowLibraryChanges = _configService?.AllowReplacingAndMovingLibraryFiles == true;
-            var preserveDownload = !allowLibraryChanges && decisions.Count > 1;
+            var preserveDownload = decisions.Count > 1 && (!allowLibraryChanges ||
+                (downloadClientItem != null && decisions.Count(decision => DownloadImportParts.IsAudioPart(decision.Item)) > 1));
             var downloadForced = downloadClientItem?.DownloadForced == true;
             if (_logger.IsDebugEnabled)
             {
@@ -807,9 +808,10 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 // Process each file in the book group
                 foreach (var decision in bookDecisions.TakeWhile(_ => allowLibraryChanges || !cancellationToken.IsCancellationRequested))
                 {
-                    if (committed.Any(file => IsCommittedPart(file, decision.Item)))
+                    var committedPart = committed.FirstOrDefault(file => IsCommittedPart(file, decision.Item));
+                    if (committedPart != null)
                     {
-                        importResults.Add(new ImportResult(decision));
+                        importResults.Add(new ImportResult(decision) { LibraryFile = committedPart });
                         continue;
                     }
 
@@ -989,7 +991,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                         .Where(r => r.ImportDecision?.Item?.IsGeneratedConversion == true)
                         .ToList();
                     var generatedImport = generatedResults.FirstOrDefault(r => r.Result == ImportResultType.Imported);
-                    if (allowLibraryChanges && generatedImport != null)
+                    if (allowLibraryChanges && !preserveDownload && generatedImport != null)
                     {
                         RemoveMergedM4bSourcesAfterImport(generatedImport.ImportDecision?.Item, importMode, downloadClientItem);
                     }
@@ -1025,7 +1027,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     }
             }
 
-            if (!allowLibraryChanges && !cancellationToken.IsCancellationRequested && importResults.All(result => result.Result == ImportResultType.Imported))
+            if ((!allowLibraryChanges || preserveDownload) && !cancellationToken.IsCancellationRequested &&
+                importResults.All(result => result.Result == ImportResultType.Imported) && DownloadImportParts.AreComplete(importResults, downloadClientItem))
             {
                 foreach (var part in importResults.Select(result => result.ImportDecision.Item).DistinctBy(part => part.Path))
                 {
@@ -1758,7 +1761,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     if (batchState?.RequireCompleteUpgrade == true)
                     {
                         pendingFileCommit = PlanInPlaceUpgradeFile(bookFile, localBook, edition, author);
-                        return (new ImportResult(decision), bookFile);
+                        return (new ImportResult(decision) { LibraryFile = bookFile }, bookFile);
                     }
 
                     _logger.Debug("[SCAN] Existing file detected during scan, will not move: {0}", localBook.Path);
@@ -1772,7 +1775,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     // Return the BookFile to be batch inserted by the caller
                     // No file movement, no extras import for existing files
                     _logger.Debug("[SCAN] Tracked existing file without moving: {0}", localBook.Path);
-                    return (new ImportResult(decision), bookFile);
+                    return (new ImportResult(decision) { LibraryFile = bookFile }, bookFile);
                 }
 
                 if (isAudioMedia && batchState?.LogShelfRouting is { } logShelfRouting)
@@ -1786,7 +1789,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     if (batchState?.RequireCompleteUpgrade == true)
                     {
                         pendingFileCommit = PlanInPlaceUpgradeFile(bookFile, localBook, edition, author);
-                        return (new ImportResult(decision), bookFile);
+                        return (new ImportResult(decision) { LibraryFile = bookFile }, bookFile);
                     }
 
                     var editionLinkChanged = existingFileOriginalEditionId.HasValue &&
@@ -1886,7 +1889,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                         {
                             pendingFileCommit = PlanUpgradeFile(bookFile, localBook, edition, author, filesToReplace,
                                 copyOnly, batchState, relocation: relocateExistingFile != null);
-                            return (new ImportResult(decision), bookFile);
+                            return (new ImportResult(decision) { LibraryFile = bookFile }, bookFile);
                         }
 
                         if (relocateExistingFile != null && calibreRoot == null)
@@ -2056,7 +2059,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 _logger.Debug("[EDITION-IMPORT] IMPORT COMPLETE: File '{0}' imported to edition {1} with narrator '{2}'",
                     Path.GetFileName(localBook.Path), edition.Id, narratorName ?? "NONE");
 
-                return (new ImportResult(decision), bookFile);
+                return (new ImportResult(decision) { LibraryFile = bookFile }, bookFile);
             }
             catch (Exception ex)
             {

@@ -1489,6 +1489,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Manual
                 return false;
             }
 
+            if (!DownloadImportParts.AreComplete(importResults, trackedDownload?.ImportItem ?? trackedDownload?.DownloadItem))
+            {
+                return false;
+            }
+
             var importedResults = importResults
                 .Where(result => result.Result == ImportResultType.Imported)
                 .ToList();
@@ -1516,11 +1521,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Manual
                 return false;
             }
 
-            // Another part of an expected book that was rejected or failed (for example a vanished file)
-            // means the download is incomplete even though a sibling part imported that same book.
-            if (importResults.Any(result => result.Result != ImportResultType.Imported &&
-                                            result.ImportDecision?.Item?.Book != null &&
-                                            expectedBookIds.Contains(result.ImportDecision.Item.Book.Id)))
+            if (DownloadImportParts.HasFailedSibling(importResults, expectedBookIds))
             {
                 return false;
             }
@@ -1562,33 +1563,10 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Manual
 
             var importedPaths = importedResults
                 .Where(result => result.Result == ImportResultType.Imported)
-                .SelectMany(result => GetImportedSourcePaths(result.ImportDecision?.Item))
+                .SelectMany(result => DownloadImportParts.GetImportedSourcePaths(result.ImportDecision?.Item))
                 .ToHashSet(PathEqualityComparer.Instance);
 
             return previewPathsForExpectedBooks.All(importedPaths.Contains);
-        }
-
-        private static IEnumerable<string> GetImportedSourcePaths(LocalBook item)
-        {
-            if (item == null)
-            {
-                yield break;
-            }
-
-            if (item.Path.IsNotNullOrWhiteSpace())
-            {
-                yield return item.Path;
-            }
-
-            if (item.GeneratedConversionSourcePaths == null)
-            {
-                yield break;
-            }
-
-            foreach (var path in item.GeneratedConversionSourcePaths.Where(p => p.IsNotNullOrWhiteSpace()))
-            {
-                yield return path;
-            }
         }
 
         private static List<Book> GetExpectedTrackedBooks(TrackedDownload trackedDownload)

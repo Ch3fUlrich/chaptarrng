@@ -423,7 +423,7 @@ namespace NzbDrone.Core.MediaFiles
             }
 
             var importResults = _importApprovedBooks.Import(decisions, replaceExisting: true, downloadClientItem: downloadClientItem, importMode: effectiveMode);
-            var deferCleanup = importResults.Any(result => result.Result == ImportResultType.Pending || result.IsAudiobookShelfHold ||
+            var deferCleanup = !DownloadImportParts.AreComplete(importResults, downloadClientItem) || importResults.Any(result => result.Result == ImportResultType.Pending || result.IsAudiobookShelfHold ||
                 (_configService.AllowReplacingAndMovingLibraryFiles == false && result.Result != ImportResultType.Imported));
 
             // Import extra files if configured

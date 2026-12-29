@@ -216,6 +216,14 @@ namespace NzbDrone.Core.Download
                     return;
                 }
 
+                if (importResults.Any(result => result.Result == ImportResultType.Imported) &&
+                    !DownloadImportParts.AreComplete(importResults, trackedDownload.ImportItem ?? trackedDownload.DownloadItem))
+                {
+                    BlockImport(trackedDownload, new TrackedDownloadStatusMessage(trackedDownload.DownloadItem.Title,
+                        "Some audiobook parts are missing or incomplete in the library. The download was kept for retry."));
+                    return;
+                }
+
                 var strictVerificationFailure = GetStrictVerificationFailure(trackedDownload, importResults);
                 if (strictVerificationFailure != null)
                 {
@@ -385,6 +393,11 @@ namespace NzbDrone.Core.Download
                 duplicateBookIds.Add(bookId);
             }
 
+            if (!DownloadImportParts.CoversAudioPaths(trackedDownload.ImportItem ?? trackedDownload.DownloadItem, importResults))
+            {
+                return false;
+            }
+
             _logger.Info("Download {0} only duplicates book(s) {1} that were already imported from another download; marking it imported without importing a second copy.",
                 trackedDownload.DownloadItem.Title,
                 string.Join(", ", duplicateBookIds.Distinct()));
@@ -513,7 +526,8 @@ namespace NzbDrone.Core.Download
 
         public bool VerifyImport(TrackedDownload trackedDownload, List<ImportResult> importResults)
         {
-            if (importResults.Any(result => result.IsAudiobookShelfHold))
+            if (importResults.Any(result => result.IsAudiobookShelfHold) ||
+                !DownloadImportParts.AreComplete(importResults, trackedDownload.ImportItem ?? trackedDownload.DownloadItem))
             {
                 return false;
             }

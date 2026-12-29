@@ -11,6 +11,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         private readonly ImportResultType? _result;
 
         public ImportDecision<LocalBook> ImportDecision { get; private set; }
+        internal BookFile LibraryFile { get; set; }
         public List<string> Errors { get; private set; }
         internal bool IsAudiobookShelfHold => Errors.Any(error => error.StartsWith(ImportApprovedBooks.AudiobookShelfHoldPrefix, StringComparison.Ordinal));
 

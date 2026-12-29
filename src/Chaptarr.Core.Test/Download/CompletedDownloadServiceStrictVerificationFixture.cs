@@ -22,7 +22,7 @@ using NzbDrone.Core.Qualities;
 namespace Chaptarr.Core.Test.Download
 {
     [TestFixture]
-    public class CompletedDownloadServiceStrictVerificationFixture
+    public partial class CompletedDownloadServiceStrictVerificationFixture
     {
         private sealed class RecordingEventAggregator : IEventAggregator
         {
