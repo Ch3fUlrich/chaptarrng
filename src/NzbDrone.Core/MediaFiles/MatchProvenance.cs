@@ -20,6 +20,8 @@ namespace NzbDrone.Core.MediaFiles
         public string MatchedVia { get; set; }
         public string SelectionSource { get; set; }
         public string Summary { get; set; }
+        public long? ImportSourceSize { get; set; }
+        public DateTime? ImportSourceModified { get; set; }
         public List<string> AuthorProviderIds { get; set; } = new List<string>();
         public List<string> BookProviderIds { get; set; } = new List<string>();
         public List<string> EditionProviderIds { get; set; } = new List<string>();
@@ -52,6 +54,8 @@ namespace NzbDrone.Core.MediaFiles
                 MatchedVia = MatchedVia,
                 SelectionSource = SelectionSource,
                 Summary = Summary,
+                ImportSourceSize = ImportSourceSize,
+                ImportSourceModified = ImportSourceModified,
                 AuthorProviderIds = Distinct(AuthorProviderIds),
                 BookProviderIds = Distinct(BookProviderIds),
                 EditionProviderIds = Distinct(EditionProviderIds),

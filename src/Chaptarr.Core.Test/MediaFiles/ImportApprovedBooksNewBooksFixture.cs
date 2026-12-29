@@ -18,12 +18,23 @@ namespace Chaptarr.Core.Test.MediaFiles
     {
         private static List<ImportResult> ImportWithOptionalRestart(ImportApprovedBooks service, Func<ImportApprovedBooks> createImporter,
             List<ImportDecision<LocalBook>> decisions, bool replaceExisting, bool downloadForced, ImportMode mode, bool restartNew,
-            StubMediaFileService mediaFileService, List<string> sourcePaths)
+            StubMediaFileService mediaFileService, List<string> sourcePaths, bool retagFirstPart = false)
         {
             using var interrupted = new CancellationTokenSource();
             if (restartNew)
             {
-                mediaFileService.AfterAdd = interrupted.Cancel;
+                mediaFileService.AfterAdd = () =>
+                {
+                    if (retagFirstPart)
+                    {
+                        var row = mediaFileService.FilesByBook.Single();
+                        File.AppendAllText(row.Path, "synthetic tags");
+                        row.Size = new FileInfo(row.Path).Length;
+                        row.Modified = File.GetLastWriteTimeUtc(row.Path);
+                    }
+
+                    interrupted.Cancel();
+                };
             }
 
             var results = service.Import(
@@ -93,6 +104,15 @@ namespace Chaptarr.Core.Test.MediaFiles
             Assert.That(outcome.Results.Select(result => result.Result), Is.All.EqualTo(ImportResultType.Imported));
             Assert.That(outcome.StagedFiles, Is.Zero);
             Assert.That(outcome.SourceFilesOnDisk, Is.EqualTo(mode == ImportMode.Copy));
+        }
+
+        [Test]
+        public void retry_recognizes_the_committed_part_after_the_library_tags_change()
+        {
+            var outcome = RunDuplicateImportScenario(Quality.MP3, Quality.MP3, fileCount: 2, existingFileCount: 0,
+                restartNew: true, allowLibraryChanges: false, mode: ImportMode.Copy, retagFirstPart: true);
+            Assert.That(outcome.Results.Select(result => result.Result), Is.All.EqualTo(ImportResultType.Imported));
+            Assert.That(outcome.TransferCalls, Is.EqualTo(2));
         }
 
         [Test]

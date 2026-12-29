@@ -1,9 +1,10 @@
 using System.Collections.Generic;
-using System.Linq;
 using System.IO;
+using System.Linq;
 using NzbDrone.Common.Extensions;
-using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Books;
+using NzbDrone.Core.History;
+using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.MediaFiles.BookImport
 {
@@ -40,8 +41,39 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 .Any(rootPath => rootPath.IsNotNullOrWhiteSpace() && UpgradeJournal.CanonicalDirectory(rootPath).IsParentPath(canonical));
         }
 
-        private static bool IsCommittedPart(BookFile file, LocalBook part) =>
-            file.EditionId == part.Edition?.Id && file.OriginalFilePath.PathEquals(part.Path) &&
-            file.Size == part.Size && file.Modified == part.Modified && File.Exists(file.Path);
+        private bool IsCommittedPart(BookFile file, LocalBook part)
+        {
+            if (file.EditionId != part.Edition?.Id || !file.OriginalFilePath.PathEquals(part.Path))
+            {
+                return false;
+            }
+
+            var libraryFile = new FileInfo(file.Path);
+            if (!libraryFile.Exists || libraryFile.Length != file.Size)
+            {
+                return false;
+            }
+
+            if (file.MatchProvenance?.ImportSourceSize is { } sourceSize)
+            {
+                return sourceSize == part.Size && file.MatchProvenance.ImportSourceModified == part.Modified;
+            }
+
+            return (file.Size == part.Size && file.Modified == part.Modified) ||
+                _historyService?.GetByBook(part.Book.Id, EntityHistoryEventType.BookFileImported)?.Any(entry =>
+                    entry.Date >= part.Modified && entry.EditionId == file.EditionId &&
+                    entry.Data.GetValueOrDefault("FileId") == file.Id.ToString() &&
+                    entry.Data.GetValueOrDefault("DroppedPath").PathEquals(part.Path) &&
+                    entry.Data.GetValueOrDefault("ImportedPath").PathEquals(file.Path) &&
+                    long.TryParse(entry.Data.GetValueOrDefault("Size"), out var size) && size == part.Size) == true;
+        }
+
+        private static void RecordImportSource(BookFile file, LocalBook source)
+        {
+            file.OriginalFilePath = source.Path;
+            file.MatchProvenance ??= new MatchProvenance();
+            file.MatchProvenance.ImportSourceSize = source.Size;
+            file.MatchProvenance.ImportSourceModified = source.Modified;
+        }
     }
 }

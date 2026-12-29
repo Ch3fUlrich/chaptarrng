@@ -2058,14 +2058,13 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     TryWriteTags(bookFile, false, "TRACKED-RELINK");
                 }
 
-                if (_configService?.AllowReplacingAndMovingLibraryFiles == true && bookFile.Id == 0 && pendingFileCommit != null)
+                if (bookFile.Id == 0 && (pendingFileCommit != null || _configService?.AllowReplacingAndMovingLibraryFiles != true))
                 {
-                    bookFile.OriginalFilePath = localBook.Path;
+                    RecordImportSource(bookFile, localBook);
                 }
 
                 if (_configService?.AllowReplacingAndMovingLibraryFiles != true && bookFile.Id == 0)
                 {
-                    bookFile.OriginalFilePath = localBook.Path;
                     _mediaFileService.Add(bookFile);
                     WriteTagsForCommittedFiles(new[] { pendingFileCommit }.Where(commit => commit != null));
                     pendingFileCommit = null;
@@ -4389,7 +4388,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 {
                     var replacement = bookFile.CopyForRelocation();
                     replacement.Id = existingAtDestination.Id;
-                    replacement.OriginalFilePath = localBook.Path;
+                    RecordImportSource(replacement, localBook);
                     _mediaFileService.Update(replacement);
                     pendingFileCommit.DatabaseCommitted = true;
                     return replacement;
