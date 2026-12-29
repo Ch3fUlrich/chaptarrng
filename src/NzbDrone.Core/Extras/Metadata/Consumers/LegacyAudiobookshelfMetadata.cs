@@ -196,7 +196,7 @@ namespace NzbDrone.Core.Extras.Metadata.Consumers
             writer.WriteAttributeString("content", seriesTitle);
             writer.WriteEndElement();
 
-            var seriesIndex = seriesLink.Position;
+            var seriesIndex = BookSeriesLabel.ToSingleNumber(seriesLink.Position);
             if (string.IsNullOrWhiteSpace(seriesIndex) && seriesLink.SeriesPosition > 0)
             {
                 seriesIndex = seriesLink.SeriesPosition.ToString(CultureInfo.InvariantCulture);

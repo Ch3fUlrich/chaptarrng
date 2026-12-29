@@ -52,6 +52,7 @@ namespace Chaptarr.Core.Test.Extras.Metadata
                     new SeriesBookLink
                     {
                         Series = new Series { Id = 13, Title = "Fixture Series" },
+                        Position = "3, 3, part 1, 3, part 2",
                         SeriesPosition = 3
                     }
                 }
