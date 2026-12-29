@@ -49,6 +49,7 @@ namespace NzbDrone.Core.Parser.Model
         public string Narrator { get; set; }
         public bool IsInitialImport { get; set; }
         public bool IsManualImport { get; set; }
+        public bool DisableReleaseSwitching { get; set; }
 
         internal bool HasManualImportDestination { get; set; }
         internal string ManualImportFolder { get; set; }

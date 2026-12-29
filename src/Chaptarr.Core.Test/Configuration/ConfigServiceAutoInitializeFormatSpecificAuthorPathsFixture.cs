@@ -13,6 +13,21 @@ namespace Chaptarr.Core.Test.Configuration
     public class ConfigServiceAutoInitializeFormatSpecificAuthorPathsFixture
     {
         [Test]
+        public void replacement_setting_defaults_off_and_round_trips_through_media_management()
+        {
+            var repository = DispatchProxy.Create<IConfigRepository, InMemoryConfigRepositoryProxy>();
+            var events = Moq.Mock.Of<NzbDrone.Core.Messaging.Events.IEventAggregator>();
+            var service = new ConfigService(repository, events, null, LogManager.GetCurrentClassLogger());
+
+            Assert.That(MediaManagementConfigResourceMapper.ToResource(service).AllowReplacingAndMovingLibraryFiles, Is.False);
+            service.SaveConfigDictionary(new Dictionary<string, object>
+            {
+                [nameof(IConfigService.AllowReplacingAndMovingLibraryFiles)] = true
+            });
+            Assert.That(MediaManagementConfigResourceMapper.ToResource(service).AllowReplacingAndMovingLibraryFiles, Is.True);
+        }
+
+        [Test]
         public void should_default_to_off_and_persist_the_admin_choice()
         {
             var repository = DispatchProxy.Create<IConfigRepository, InMemoryConfigRepositoryProxy>();

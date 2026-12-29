@@ -284,6 +284,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 shelfRouting.Try<AudiobookShelfRoutingMode?>(() => _configService?.AudiobookShelfRoutingMode ?? AudiobookShelfRoutingMode.Off);
             // An unreadable mode cannot authorize automatic audiobook placement.
             var enforceShelf = shelfMode is null or AudiobookShelfRoutingMode.Enforce;
+            var allowLibraryChanges = _configService?.AllowReplacingAndMovingLibraryFiles == true;
             var downloadForced = downloadClientItem?.DownloadForced == true;
             if (_logger.IsDebugEnabled)
             {
@@ -412,7 +413,9 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 var book = group.First().Item.Book;
                 var author = book.Author ?? _authorService.GetAuthor(book.AuthorId);
                 var existingFiles = author == null ? null : _mediaFileService.GetFilesByBook(book.Id);
-                var holdReason = enforceShelf && author != null
+                var blocked = !allowLibraryChanges && author != null &&
+                    bookDecisions.Any(decision => RefusesLibraryChanges(decision.Item, existingFiles, replaceExisting));
+                var holdReason = blocked ? LibraryFileChanges.DisabledMessage : enforceShelf && author != null
                     ? PlanAudiobookShelf(shelfRouting, shelfMode.HasValue, bookDecisions, book, author, existingFiles)
                     : null;
                 return (bookDecisions, book, author, existingFiles, holdReason);
@@ -1438,6 +1441,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     var existingFileAtPath = _mediaFileService.GetFileWithPath(localBook.Path);
                     if (existingFileAtPath != null)
                     {
+                        if (!localBook.ExistingFile && _configService?.AllowReplacingAndMovingLibraryFiles != true)
+                        {
+                            return (new ImportResult(decision, LibraryFileChanges.DisabledMessage), null);
+                        }
+
                         // Check if this is an orphaned file (EditionId = 0) that can be relinked
                         if (existingFileAtPath.EditionId == 0)
                         {
@@ -1541,6 +1549,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
                     if (filesToReplace.Any())
                     {
+                        if (_configService?.AllowReplacingAndMovingLibraryFiles != true)
+                        {
+                            return (new ImportResult(decision, LibraryFileChanges.DisabledMessage), null);
+                        }
+
                         _logger.Debug("[MULTI-FILE] Found {0} files to potentially replace for edition {1}",
                             filesToReplace.Count, edition.Id);
                     foreach (var f in filesToReplace)
@@ -2130,6 +2143,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             if (filesToReplace.Any(f => f.Path.IsNotNullOrWhiteSpace() && f.Path.PathEquals(destinationPath)))
             {
                 return new OccupiedDestinationCheck();
+            }
+
+            if (_configService?.AllowReplacingAndMovingLibraryFiles != true && _mediaFileService.GetFileWithPath(destinationPath) != null)
+            {
+                return new OccupiedDestinationCheck { RejectionReason = LibraryFileChanges.DisabledMessage };
             }
 
             // FileExists on a missing path falls back to enumerating each directory along it for a
@@ -4312,6 +4330,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 {
                     return bookFile;
                 }
+
+                LibraryFileChanges.RequireAllowed(_configService);
 
                 // If we're relocating an existing tracked file (bookFile.Id > 0), delete the stale conflicting row.
                 if (bookFile.Id > 0)

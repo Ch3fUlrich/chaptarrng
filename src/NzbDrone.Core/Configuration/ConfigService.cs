@@ -371,6 +371,7 @@ namespace NzbDrone.Core.Configuration
             set { SetValue("CopyUsingHardlinks", value); }
         }
 
+        public bool AllowReplacingAndMovingLibraryFiles => GetValueBoolean(nameof(AllowReplacingAndMovingLibraryFiles), false);
         public bool KeepExistingLibraryFileOnImportConflict
         {
             get { return GetValueBoolean("KeepExistingLibraryFileOnImportConflict", false); }

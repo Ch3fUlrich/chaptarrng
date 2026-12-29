@@ -377,7 +377,8 @@ namespace Chaptarr.Core.Test.MediaFiles
                 Proxy<ISeriesService>(),
                 Proxy<IQualityProfileService>(),
                 Proxy<IM4bConversionService>(),
-                LogManager.GetLogger("ImportApprovedBooksNotificationFixture"));
+                LogManager.GetLogger("ImportApprovedBooksNotificationFixture"),
+                configService: ConfigServiceTestProxy.Create());
 
             var localBook = new LocalBook
             {
@@ -499,7 +500,8 @@ namespace Chaptarr.Core.Test.MediaFiles
                 Proxy<ISeriesService>(),
                 Proxy<IQualityProfileService>(),
                 Proxy<IM4bConversionService>(),
-                LogManager.GetLogger("ImportApprovedBooksNotificationFixture"));
+                LogManager.GetLogger("ImportApprovedBooksNotificationFixture"),
+                configService: ConfigServiceTestProxy.Create());
 
             var decisions = new[]
             {
@@ -644,7 +646,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                 Mock.Of<IExtraService>(), mover, Mock.Of<IHistoryService>(), Mock.Of<NzbDrone.Core.Download.History.IDownloadHistoryService>(),
                 events, Mock.Of<IManageCommandQueue>(), Mock.Of<ISeriesBookLinkService>(), Mock.Of<ISeriesService>(),
                 Mock.Of<IQualityProfileService>(), converter.Object, LogManager.GetCurrentClassLogger(),
-                configService: Mock.Of<IConfigService>(x => x.AudiobookShelfRoutingMode == AudiobookShelfRoutingMode.Enforce),
+                configService: Mock.Of<IConfigService>(x => x.AudiobookShelfRoutingMode == AudiobookShelfRoutingMode.Enforce && x.AllowReplacingAndMovingLibraryFiles),
                 shelfRouter: Mock.Of<IAudiobookShelfRouter>(x => x.GetRouting() == routing));
 
             var results = service.Import(decisions, replaceExisting: true,
@@ -745,7 +747,8 @@ namespace Chaptarr.Core.Test.MediaFiles
                 Proxy<ISeriesService>(),
                 Proxy<IQualityProfileService>(),
                 Proxy<IM4bConversionService>(),
-                LogManager.GetLogger("ImportApprovedBooksNotificationFixture"));
+                LogManager.GetLogger("ImportApprovedBooksNotificationFixture"),
+                configService: ConfigServiceTestProxy.Create());
 
             var localBook = new LocalBook
             {
@@ -872,7 +875,8 @@ namespace Chaptarr.Core.Test.MediaFiles
                 Proxy<ISeriesService>(),
                 Proxy<IQualityProfileService>(),
                 Proxy<IM4bConversionService>(),
-                LogManager.GetLogger("ImportApprovedBooksNotificationFixture"));
+                LogManager.GetLogger("ImportApprovedBooksNotificationFixture"),
+                configService: ConfigServiceTestProxy.Create());
 
             var localBook = new LocalBook
             {
@@ -1010,7 +1014,8 @@ namespace Chaptarr.Core.Test.MediaFiles
                 Proxy<ISeriesService>(),
                 Proxy<IQualityProfileService>(),
                 Proxy<IM4bConversionService>(),
-                LogManager.GetLogger("ImportApprovedBooksNotificationFixture"));
+                LogManager.GetLogger("ImportApprovedBooksNotificationFixture"),
+                configService: ConfigServiceTestProxy.Create());
 
             var localBook = new LocalBook
             {

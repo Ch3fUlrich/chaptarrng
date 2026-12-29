@@ -1,6 +1,7 @@
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.MediaFiles.BookImport;
 using NzbDrone.Core.Qualities;
 
@@ -14,6 +15,21 @@ namespace Chaptarr.Core.Test.MediaFiles
             {
                 Directory.CreateDirectory(destination);
             }
+        }
+
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void disabled_import_refuses_replacement_or_relocation_before_any_transfer(bool manual, bool relocate)
+        {
+            var outcome = RunDuplicateImportScenario(Quality.MP3, relocate ? Quality.MP3 : Quality.M4B,
+                isManualImport: manual, relocateTracked: relocate, replaceExisting: !relocate, allowLibraryChanges: false);
+
+            Assert.That(outcome.Results.Single().Errors, Does.Contain(LibraryFileChanges.DisabledMessage));
+            Assert.That(outcome.TransferCalls, Is.Zero);
+            Assert.That(outcome.ExistingFilesOnDisk && outcome.SourceFilesOnDisk, Is.True);
+            Assert.That(outcome.MediaFileService.ReplaceCalls, Is.Zero);
+            Assert.That(outcome.RecycleBin.DeletedFiles, Is.Empty);
         }
 
         [Test]

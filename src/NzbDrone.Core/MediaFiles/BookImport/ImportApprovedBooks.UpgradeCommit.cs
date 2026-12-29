@@ -14,14 +14,23 @@ namespace NzbDrone.Core.MediaFiles.BookImport
     {
         private void EnsureImportedEditionMonitored(Edition edition, LocalBook localBook, Book book)
         {
-            if (edition == null || (edition.Monitored && edition.Id == localBook.Edition.Id))
+            if (edition == null)
             {
                 return;
             }
 
             try
             {
-                _editionService.SetMonitored(edition, false);
+                if (localBook.DisableReleaseSwitching && book.AnyEditionOk)
+                {
+                    book.AnyEditionOk = false;
+                    _bookService.UpdateBook(book);
+                }
+
+                if (!edition.Monitored || edition.Id != localBook.Edition.Id)
+                {
+                    _editionService.SetMonitored(edition, false);
+                }
             }
             catch (Exception ex)
             {

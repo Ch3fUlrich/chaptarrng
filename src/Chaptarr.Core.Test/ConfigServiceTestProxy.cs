@@ -24,6 +24,7 @@ namespace Chaptarr.Core.Test
         public bool AutoInitializeFormatSpecificAuthorPaths { get; set; }
         public string DefaultAudiobookRootFolderPath { get; set; } = string.Empty;
         public string DefaultEbookRootFolderPath { get; set; } = string.Empty;
+        public bool AllowReplacingAndMovingLibraryFiles { get; set; } = true;
         public bool ImportExtraFiles { get; set; }
         public bool MoveExtraFilesOnRename { get; set; }
         public bool KeepExistingLibraryFileOnImportConflict { get; set; }
@@ -34,6 +35,11 @@ namespace Chaptarr.Core.Test
 
         protected override object Invoke(MethodInfo targetMethod, object[] args)
         {
+            if (targetMethod?.Name == "get_AllowReplacingAndMovingLibraryFiles")
+            {
+                return AllowReplacingAndMovingLibraryFiles;
+            }
+
             if (targetMethod?.Name == "get_BookMatchingStrictness")
             {
                 return BookMatchingStrictness;

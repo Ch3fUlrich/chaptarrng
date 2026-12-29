@@ -114,13 +114,27 @@ namespace Chaptarr.Core.Test.Commands
             }
         }
 
+        [TestCase("RenameAuthor")]
+        [TestCase("MoveAuthorMedia")]
+        [TestCase("MoveAuthorMediaBatch")]
+        public void disabled_library_command_is_refused_before_queueing(string commandName)
+        {
+            var queue = new StubCommandQueue();
+            var controller = CreateController(queue, "{}");
+
+            var exception = Assert.Throws<BadRequestException>(() => controller.StartCommand(new CommandResource { Name = commandName }));
+
+            Assert.That(exception.Content.ToString(), Does.Contain(NzbDrone.Core.MediaFiles.LibraryFileChanges.DisabledMessage));
+            Assert.That(queue.WasPushed, Is.False);
+        }
+
         [Test]
         public void rename_author_should_reject_unknown_media_type_before_queueing()
         {
             var queue = new StubCommandQueue();
             var controller = CreateController(queue, """{"name":"RenameAuthor","authorIds":[1],"mediaType":"audio"}""");
 
-            var exception = Assert.Throws<BadRequestException>(() => controller.StartCommand(new CommandResource { Name = "RenameAuthor" }));
+            var exception = Assert.Throws<BadRequestException>(() => controller.StartCommand(new CommandResource { Name = "RenameAuthor" }, ConfigServiceTestProxy.Create()));
 
             Assert.That(exception.Content.ToString(), Does.Contain("mediaType"));
             Assert.That(queue.WasPushed, Is.False);
@@ -132,7 +146,7 @@ namespace Chaptarr.Core.Test.Commands
             var queue = new StubCommandQueue();
             var controller = CreateController(queue, """{"name":"RenameAuthor","authorIds":[1],"mediaType":"all"}""");
 
-            var result = controller.StartCommand(new CommandResource { Name = "RenameAuthor" });
+            var result = controller.StartCommand(new CommandResource { Name = "RenameAuthor" }, ConfigServiceTestProxy.Create());
 
             Assert.That(queue.WasPushed, Is.True);
             Assert.That(result.Result, Is.TypeOf<CreatedAtActionResult>());
@@ -319,7 +333,7 @@ namespace Chaptarr.Core.Test.Commands
             var body = $"{{\"name\":\"{commandName}\"}}";
             var controller = CreateController(queue, body);
 
-            var exception = Assert.Throws<BadRequestException>(() => controller.StartCommand(new CommandResource { Name = commandName }));
+            var exception = Assert.Throws<BadRequestException>(() => controller.StartCommand(new CommandResource { Name = commandName }, ConfigServiceTestProxy.Create()));
 
             Assert.That(exception.Content.ToString(), Does.Contain("preview-validated"));
             Assert.That(queue.WasPushed, Is.False);

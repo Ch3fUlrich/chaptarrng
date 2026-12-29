@@ -17,9 +17,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         private readonly IRecycleBinProvider _recycle;
         private readonly Logger _logger;
         private readonly string[] _libraryRoots;
+        private readonly bool _recover;
 
-        public UpgradeScanWalker(IDiskProvider disk, MediaFileRepository media, IRecycleBinProvider recycle, Logger logger, string[] libraryRoots = null)
+        public UpgradeScanWalker(IDiskProvider disk, MediaFileRepository media, IRecycleBinProvider recycle, Logger logger, string[] libraryRoots = null, bool recover = true)
         {
+            _recover = recover;
             _disk = disk;
             _media = media;
             _recycle = recycle;
@@ -150,8 +152,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     var affected = UpgradeJournal.AffectedFolders(path);
                     if ((folder.PathEquals(Path.GetDirectoryName(path)) ||
                          affected.Any(directory => folder.PathEquals(directory) || folder.IsParentPath(directory))) &&
-                        !UpgradeJournal.Recover(path, id => _media?.HasUpgradeCommit(id) == true, id => _media?.ClearUpgradeCommit(id),
-                            _recycle, _logger, restored, file => _media?.GetTrackedUpgradeFile(file), _libraryRoots))
+                        (!_recover || !UpgradeJournal.Recover(path, id => _media?.HasUpgradeCommit(id) == true, id => _media?.ClearUpgradeCommit(id),
+                            _recycle, _logger, restored, file => _media?.GetTrackedUpgradeFile(file), _libraryRoots)))
                     {
                         retained.UnionWith(affected);
                     }

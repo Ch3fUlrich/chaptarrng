@@ -75,7 +75,7 @@ namespace Chaptarr.Core.Test.MediaFiles
             bool isGeneratedConversion = false,
             string existingContent = "existing",
             string incomingContent = "incoming", bool blockSecondDestination = false, bool blockFirstDestination = false,
-            int failUpgradeTransferAt = 0, string incompletePart = null, bool withReplica = false, bool retryInterrupted = false, bool sameUpgradeNames = false, bool keepFirstPart = false, bool relocateTracked = false, bool calibreUpgrade = false, long? batchFreeSpace = null, bool failCopyCommit = false, bool convertNewBook = false)
+            int failUpgradeTransferAt = 0, string incompletePart = null, bool withReplica = false, bool retryInterrupted = false, bool sameUpgradeNames = false, bool keepFirstPart = false, bool relocateTracked = false, bool calibreUpgrade = false, long? batchFreeSpace = null, bool failCopyCommit = false, bool convertNewBook = false, bool allowLibraryChanges = true)
         {
             var tempDir = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"duplicate-import-{Guid.NewGuid():N}");
             var libraryDir = Path.Combine(tempDir, "library");
@@ -335,7 +335,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                     diskProvider: duplicateScenarioDisk,
                     configService: CreateConfigService(
                         keepExistingLibraryFileOnImportConflict: keepExistingLibraryFileOnImportConflict,
-                        bookshelfMatchCompatibility: bookshelfMatchCompatibility),
+                        bookshelfMatchCompatibility: bookshelfMatchCompatibility, allowLibraryChanges: allowLibraryChanges),
                     customFormatCalculationService: customFormats,
                     rootFolderService: retryInterrupted || calibreUpgrade ? ExampleImportRoot(libraryDir, calibreUpgrade) : null,
                     calibre: calibreUpgrade ? ExampleCalibre(destinationPath) : null);

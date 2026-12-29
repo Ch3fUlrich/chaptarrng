@@ -8,6 +8,8 @@ using Chaptarr.Http.REST;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using NzbDrone.Core.Configuration;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Books;
 using NzbDrone.Core.Books.Commands;
@@ -107,8 +109,12 @@ namespace Chaptarr.Api.V1.Author
         }
 
         [HttpPost("start")]
-        public ActionResult<CommandResource> Start([FromBody] AuthorMediaMoveRequestResource resource)
+        public ActionResult<CommandResource> Start([FromBody] AuthorMediaMoveRequestResource resource, [FromServices] IConfigService config = null)
         {
+            if (config?.AllowReplacingAndMovingLibraryFiles != true)
+            {
+                throw new BadRequestException(LibraryFileChanges.DisabledMessage);
+            }
             ValidateResource(resource);
 
             if (resource.PreviewToken.IsNullOrWhiteSpace())
@@ -166,8 +172,12 @@ namespace Chaptarr.Api.V1.Author
         }
 
         [HttpPost("bulk/start")]
-        public ActionResult<CommandResource> StartBatch([FromBody] AuthorMediaMoveBatchRequestResource resource)
+        public ActionResult<CommandResource> StartBatch([FromBody] AuthorMediaMoveBatchRequestResource resource, [FromServices] IConfigService config = null)
         {
+            if (config?.AllowReplacingAndMovingLibraryFiles != true)
+            {
+                throw new BadRequestException(LibraryFileChanges.DisabledMessage);
+            }
             ValidateBatchResource(resource);
             ValidateBatchDestinationPaths(resource);
 

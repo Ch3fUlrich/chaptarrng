@@ -25,7 +25,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         {
             if (_rootFolderService != null)
             {
-                UpgradeRecoveryService.RequireRecovered(paths, _rootFolderService, _mediaFileService, _recycleBinProvider, _logger);
+                UpgradeRecoveryService.RequireRecovered(paths, _rootFolderService, _mediaFileService, _recycleBinProvider, _logger,
+                    recover: _configService?.AllowReplacingAndMovingLibraryFiles == true);
             }
         }
 

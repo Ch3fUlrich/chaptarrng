@@ -2373,7 +2373,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Books/Calibre/CalibreProxy.cs",
-          "line": 1160,
+          "line": 1166,
           "sourceLine": "return new ValidationFailure(\"Port\", \"Bad port. This is the container's remote Calibre GUI, not the Calibre content server.  Try mapping port 8081.\");",
           "sourceLineSha256": "9938c2ef0d680cf5473a2b5e22fde065b37d23acd30a4194e05e7ef20ac2bf27",
           "category": "validation-failure",
@@ -2548,7 +2548,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Books/Calibre/CalibreProxy.cs",
-          "line": 1170,
+          "line": 1176,
           "sourceLine": "return new ValidationFailure(\"Port\", \"Not a valid Calibre content server.  See https://manual.calibre-ebook.com/server.html\");",
           "sourceLineSha256": "69b639e2053951dffc41216d0b1face77c4843df20d0d8b9c377f36edb065fa0",
           "category": "validation-failure",
@@ -2834,7 +2834,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Author/AuthorMediaMoveController.cs",
-          "line": 87,
+          "line": 89,
           "sourceLine": ".WithMessage(\"Author IDs must be unique.\");",
           "sourceLineSha256": "9d6836e1d19663c505a9248d4abcb3daf41930c9151848276c918d9d258ff60d",
           "category": "validation-message",
@@ -5377,7 +5377,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Author/AuthorMediaMoveController.cs",
-          "line": 251,
+          "line": 261,
           "sourceLine": "throw new BadRequestException(\"Request body can't be empty\");",
           "sourceLineSha256": "06366bf5cde71adb62c23da7ce57e4ba4ea33b7f9d7a41ffefe89770931cb149",
           "category": "api-error",
@@ -5385,7 +5385,7 @@
         },
         {
           "file": "src/Chaptarr.Api.V1/Author/AuthorMediaMoveController.cs",
-          "line": 265,
+          "line": 275,
           "sourceLine": "throw new BadRequestException(\"Request body can't be empty\");",
           "sourceLineSha256": "06366bf5cde71adb62c23da7ce57e4ba4ea33b7f9d7a41ffefe89770931cb149",
           "category": "api-error",
@@ -5424,7 +5424,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Author/AuthorMediaMoveController.cs",
-          "line": 116,
+          "line": 122,
           "sourceLine": "throw new BadRequestException(\"Preview the move before starting it.\");",
           "sourceLineSha256": "2c72cb6cc6d9282a26300627ba9893174a94dedfa3a146e3ac366b89bab0dce6",
           "category": "api-error",
@@ -5432,7 +5432,7 @@
         },
         {
           "file": "src/Chaptarr.Api.V1/Author/AuthorMediaMoveController.cs",
-          "line": 176,
+          "line": 186,
           "sourceLine": "throw new BadRequestException(\"Preview the move before starting it.\");",
           "sourceLineSha256": "2c72cb6cc6d9282a26300627ba9893174a94dedfa3a146e3ac366b89bab0dce6",
           "category": "api-error",
@@ -7825,7 +7825,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Author/AuthorMediaMoveController.cs",
-          "line": 85,
+          "line": 87,
           "sourceLine": ".WithMessage(\"Author IDs must be positive numbers.\")",
           "sourceLineSha256": "28db4c642ae523314672414b714cf1bdb4c9b2b0afcc3bd3f86c22b5131e9bec",
           "category": "validation-message",
@@ -8679,7 +8679,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Author/AuthorMediaMoveController.cs",
-          "line": 123,
+          "line": 129,
           "sourceLine": "return Conflict(new { message = \"The library changed after this preview. Preview the move again.\", preview });",
           "sourceLineSha256": "372fe2b8b87c3581e69ff4b3b757709ef01738311e9105d974943ceb264f86b8",
           "category": "direct-api-result",
@@ -8687,7 +8687,7 @@
         },
         {
           "file": "src/Chaptarr.Api.V1/Author/AuthorMediaMoveController.cs",
-          "line": 183,
+          "line": 193,
           "sourceLine": "return Conflict(new { message = \"The library changed after this preview. Preview the move again.\", preview });",
           "sourceLineSha256": "372fe2b8b87c3581e69ff4b3b757709ef01738311e9105d974943ceb264f86b8",
           "category": "direct-api-result",
@@ -9691,7 +9691,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Author/AuthorMediaMoveController.cs",
-          "line": 128,
+          "line": 134,
           "sourceLine": "return Conflict(new { message = \"This move has conflicts or no movable files.\", preview });",
           "sourceLineSha256": "065d4257dab88128784dcf3f2a6cfefe81308d73dfbf764537414ae522d8654c",
           "category": "direct-api-result",
@@ -9699,7 +9699,7 @@
         },
         {
           "file": "src/Chaptarr.Api.V1/Author/AuthorMediaMoveController.cs",
-          "line": 188,
+          "line": 198,
           "sourceLine": "return Conflict(new { message = \"This move has conflicts or no movable files.\", preview });",
           "sourceLineSha256": "065d4257dab88128784dcf3f2a6cfefe81308d73dfbf764537414ae522d8654c",
           "category": "direct-api-result",
@@ -9722,7 +9722,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Books/Calibre/CalibreProxy.cs",
-          "line": 1155,
+          "line": 1161,
           "sourceLine": "return new ValidationFailure(\"Host\", \"Could not connect\");",
           "sourceLineSha256": "001c23a590cfc73278ee5148437101b9009fbca12a6e4f43e3068def7162806d",
           "category": "validation-failure",
@@ -10619,7 +10619,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Books/Calibre/CalibreProxy.cs",
-          "line": 1165,
+          "line": 1171,
           "sourceLine": "return new ValidationFailure(\"Port\", \"This is a Calibre-Web server, not the required Calibre content server.  See https://manual.calibre-ebook.com/server.html\");",
           "sourceLineSha256": "1aee51187dd63aa0936fdbda3ab2da4cd040d24e55b430b488f947c58f496b4c",
           "category": "validation-failure",
@@ -11072,7 +11072,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Books/Calibre/CalibreProxy.cs",
-          "line": 1150,
+          "line": 1156,
           "sourceLine": "return new NzbDroneValidationFailure(string.Empty, \"Unknown exception: \" + ex.Message);",
           "sourceLineSha256": "5907648dbeb4978bcd36290c1777d235279ee97300b0395adf2f251dcffcf762",
           "category": "validation-failure",
@@ -11190,7 +11190,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Author/AuthorMediaMoveController.cs",
-          "line": 65,
+          "line": 67,
           "sourceLine": ".WithMessage(\"Format must be 'ebook' or 'audiobook'.\");",
           "sourceLineSha256": "1fb7d27684aabb03afdd771e89ffac37faea664de30f8f56069b6c3c670cf7c7",
           "category": "validation-message",
@@ -11198,7 +11198,7 @@
         },
         {
           "file": "src/Chaptarr.Api.V1/Author/AuthorMediaMoveController.cs",
-          "line": 92,
+          "line": 94,
           "sourceLine": ".WithMessage(\"Format must be 'ebook' or 'audiobook'.\");",
           "sourceLineSha256": "1fb7d27684aabb03afdd771e89ffac37faea664de30f8f56069b6c3c670cf7c7",
           "category": "validation-message",
@@ -11370,9 +11370,9 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Commands/CommandController.cs",
-          "line": 180,
-          "sourceLine": "throw new BadRequestException(\"Author media moves must be started through the preview-validated author/media-move endpoint.\");",
-          "sourceLineSha256": "2693ca1da4f83d6df5ece1034f5cf092ca5ada41ebaaa6ccbc9d4c99cb9fddd5",
+          "line": 182,
+          "sourceLine": "throw new BadRequestException(denied ? LibraryFileChanges.DisabledMessage : \"Author media moves must be started through the preview-validated author/media-move endpoint.\");",
+          "sourceLineSha256": "588c89bb04c9394913058197b21f81bd2506af2d11107e830850b1e84482e2b6",
           "category": "api-error",
           "surface": "server/API text; may be user-visible"
         }
@@ -13167,7 +13167,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Books/Calibre/CalibreProxy.cs",
-          "line": 1175,
+          "line": 1181,
           "sourceLine": "return new ValidationFailure(\"Username\", \"Chaptarr needs write access. Configure a user or trusted IP in calibre. See https://manual.calibre-ebook.com/server.html\");",
           "sourceLineSha256": "1c6130ba0a39724d76940064292c2909affb17631a823c90adffa4a4ab347d8b",
           "category": "validation-failure",
@@ -14531,7 +14531,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Books/Calibre/CalibreProxy.cs",
-          "line": 1187,
+          "line": 1193,
           "sourceLine": "return new ValidationFailure(\"Library\", \"Not a valid library in calibre\");",
           "sourceLineSha256": "0a477457f5f96064c931c0d79797754c765bf6f955f0b501d78adee5594bd191",
           "category": "validation-failure",
@@ -15263,7 +15263,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Author/AuthorMediaMoveController.cs",
-          "line": 235,
+          "line": 245,
           "sourceLine": "throw new BadRequestException($\"Unable to determine the library folder for {author.Name}.\");",
           "sourceLineSha256": "9fc447403bad65f1de1cfdca8654267825940d40bba74800ae38b580a04d7c6f",
           "category": "api-error",
@@ -15782,7 +15782,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Books/Calibre/CalibreProxy.cs",
-          "line": 1144,
+          "line": 1150,
           "sourceLine": "return new NzbDroneValidationFailure(\"Host\", \"Unable to connect\")",
           "sourceLineSha256": "7d3ea9e9cfc6da8ae2446ddb2d3b5fbe7be5df5660a24590d116a01e6a86bde4",
           "category": "validation-failure",
@@ -17892,7 +17892,7 @@
       "callsites": [
         {
           "file": "src/Chaptarr.Api.V1/Author/AuthorMediaMoveController.cs",
-          "line": 83,
+          "line": 85,
           "sourceLine": ".WithMessage(\"Select no more than 1,000 authors for a single move.\")",
           "sourceLineSha256": "f518c47a1294d0635676e4cd01e350e40db0d035fe8e73644b81e70cbb065b65",
           "category": "validation-message",

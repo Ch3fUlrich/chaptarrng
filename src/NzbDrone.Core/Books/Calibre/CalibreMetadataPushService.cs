@@ -186,7 +186,8 @@ namespace NzbDrone.Core.Books.Calibre
 
         private Book PushBook(int bookId, ICollection<string> fields)
         {
-            var book = _bookService.GetBook(bookId);
+            var canWrite = _calibreProxy.CanSetIdentityFields || !fields.Any(field => IdentityFields.Contains(field, StringComparer.OrdinalIgnoreCase));
+            var book = canWrite ? _bookService.GetBook(bookId) : throw new InvalidOperationException(LibraryFileChanges.DisabledMessage);
 
             if (book == null)
             {

@@ -192,6 +192,7 @@ namespace NzbDrone.Core.MediaFiles
 
         public BookFile MoveBookFile(BookFile bookFile, Author author, BookFileMovePlan plan, RenameBatchContext renameBatchContext = null)
         {
+            LibraryFileChanges.RequireAllowed(_configService);
             var edition = GetEditionWithBookContext(bookFile);
             if (edition?.Book == null)
             {

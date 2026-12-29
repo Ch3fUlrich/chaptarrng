@@ -1123,7 +1123,7 @@ namespace Chaptarr.Api.V1.Author
         }
 
 	        [RestPutById]
-	        public ActionResult<AuthorResource> UpdateAuthor([FromBody] AuthorResource authorResource, bool moveFiles = false)
+	        public ActionResult<AuthorResource> UpdateAuthor([FromBody] AuthorResource authorResource, bool moveFiles = false, [FromServices] NzbDrone.Core.Configuration.IConfigService config = null)
 	        {
                 var facadeContext = HttpContext.GetReadarrFacadeContext();
                 if (ReadarrFacadeProviderIdTranslator.RequiresProviderPrefix(authorResource.ForeignAuthorId, facadeContext))
@@ -1138,7 +1138,7 @@ namespace Chaptarr.Api.V1.Author
                 var wasSyncEnabled = author.SyncMonitoredAcrossFormats == true;
                 var storedMonitoringState = StoredAuthorMonitoringState.Capture(author);
 
-                var (model, pendingMove) = ApplyAuthorEdit(authorResource, author, facadeContext, moveFiles);
+                var (model, pendingMove) = ApplyAuthorEdit(authorResource, author, facadeContext, moveFiles, config);
                 CascadeExplicitMonitoredIntoMediaTypeSettings(authorResource, model, facadeContext, storedMonitoringState);
                 var updatedAuthor = _authorService.UpdateAuthor(model);
                 if (pendingMove != null)

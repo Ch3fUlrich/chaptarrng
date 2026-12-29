@@ -1242,7 +1242,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Manual
                 localTrack.Edition = edition;
                 PopulateTagsAndDuration(localTrack, fileInfo);
 
-                if (file.DisableReleaseSwitching && book.Id > 0)
+                localTrack.DisableReleaseSwitching = file.DisableReleaseSwitching && _configService?.AllowReplacingAndMovingLibraryFiles != true;
+                if (file.DisableReleaseSwitching && !localTrack.DisableReleaseSwitching && book.Id > 0)
                 {
                     disableReleaseSwitchingBookIds.Add(book.Id);
                 }
@@ -1257,7 +1258,6 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Manual
                 fileCount += 1;
             }
 
-            // turn off anyReleaseOk if specified
             foreach (var bookId in disableReleaseSwitchingBookIds)
             {
                 if (bookId <= 0)

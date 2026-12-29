@@ -26,6 +26,7 @@ namespace NzbDrone.Core.Books.Calibre
 {
     public interface ICalibreProxy
     {
+        bool CanSetIdentityFields => true;
         BookFile AddAndConvert(BookFile file, CalibreSettings settings);
         void DeleteBook(BookFile book, CalibreSettings settings);
         void DeleteBooks(List<BookFile> books, CalibreSettings settings);
@@ -76,6 +77,8 @@ namespace NzbDrone.Core.Books.Calibre
             _logger = logger;
         }
 
+        public bool CanSetIdentityFields => _configService?.AllowReplacingAndMovingLibraryFiles == true;
+
         public static string GetOriginalFormat(Dictionary<string, CalibreBookFormat> formats)
         {
             return formats
@@ -95,6 +98,8 @@ namespace NzbDrone.Core.Books.Calibre
 
                 if (existingId > 0)
                 {
+                    LibraryFileChanges.RequireAllowed(_configService);
+
                     _logger.Debug("{0} already belongs to calibre record {1}; reusing it instead of adding", file.Path, existingId);
                     file.CalibreId = existingId;
                 }
@@ -106,6 +111,7 @@ namespace NzbDrone.Core.Books.Calibre
             }
             else
             {
+                LibraryFileChanges.RequireAllowed(_configService);
                 AddFormat(file, settings);
             }
 

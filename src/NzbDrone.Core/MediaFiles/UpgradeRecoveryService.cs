@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using NLog;
+using NzbDrone.Core.Configuration;
 using NzbDrone.Common;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Lifecycle;
@@ -17,13 +18,15 @@ namespace NzbDrone.Core.MediaFiles
     {
         internal const string JournalDirectory = ".chaptarr-upgrades";
 
+        private readonly IConfigService _libraryChangesConfig;
         private readonly IRootFolderService _roots;
         private readonly IMediaFileService _media;
         private readonly IRecycleBinProvider _recycle;
         private readonly Logger _logger;
 
-        public UpgradeRecoveryService(IRootFolderService roots, IMediaFileService media, IRecycleBinProvider recycle, Logger logger)
+        public UpgradeRecoveryService(IRootFolderService roots, IMediaFileService media, IRecycleBinProvider recycle, Logger logger, IConfigService libraryChangesConfig = null)
         {
+            _libraryChangesConfig = libraryChangesConfig;
             _roots = roots;
             _media = media;
             _recycle = recycle;
@@ -32,6 +35,11 @@ namespace NzbDrone.Core.MediaFiles
 
         public void Handle(ApplicationStartedEvent message)
         {
+            if (_libraryChangesConfig?.AllowReplacingAndMovingLibraryFiles != true)
+            {
+                return;
+            }
+
             lock (UpgradeJournal.ImportLock)
             {
                 var roots = _roots.All().Select(root => root.Path).ToArray();
@@ -60,6 +68,12 @@ namespace NzbDrone.Core.MediaFiles
 
         internal IDisposable AcquireForImport(IEnumerable<string> paths)
         {
+            if (_libraryChangesConfig?.AllowReplacingAndMovingLibraryFiles != true)
+            {
+                RequireRecovered(paths, _roots, _media, _recycle, _logger, recover: false);
+                return null;
+            }
+
             Monitor.Enter(UpgradeJournal.ImportLock);
             try
             {
@@ -79,7 +93,7 @@ namespace NzbDrone.Core.MediaFiles
         }
 
         internal static void RequireRecovered(IEnumerable<string> paths, IRootFolderService roots,
-            IMediaFileService media, IRecycleBinProvider recycle, Logger logger)
+            IMediaFileService media, IRecycleBinProvider recycle, Logger logger, bool recover = true)
         {
             var libraryRoots = (roots?.All() ?? new List<RootFolder>()).Select(root => root.Path).ToArray();
             var targetFolders = paths.Where(path => !string.IsNullOrWhiteSpace(path))
@@ -127,7 +141,7 @@ namespace NzbDrone.Core.MediaFiles
                     continue;
                 }
 
-                if (affected.Any(targetFolders.Contains) && !Recover(journal, media, recycle, logger, libraryRoots))
+                if (affected.Any(targetFolders.Contains) && (!recover || !Recover(journal, media, recycle, logger, libraryRoots)))
                 {
                     blocked ??= journal;
                 }

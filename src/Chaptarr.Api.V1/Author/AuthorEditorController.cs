@@ -4,6 +4,8 @@ using System.Linq;
 using Chaptarr.Http;
 using Chaptarr.Http.Middleware;
 using Microsoft.AspNetCore.Mvc;
+using NzbDrone.Core.Configuration;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Books;
 using NzbDrone.Core.Books.Commands;
@@ -61,7 +63,7 @@ namespace Chaptarr.Api.V1.Author
 
         [HttpPut] // nosemgrep: csharp.dotnet.security.mvc-missing-antiforgery.mvc-missing-antiforgery -- API fallback auth accepts API keys or bearer tokens, never browser cookies.
         [Consumes("application/json")]
-        public IActionResult SaveAll([FromBody] AuthorEditorResource resource)
+        public IActionResult SaveAll([FromBody] AuthorEditorResource resource, [FromServices] IConfigService config = null)
         {
             resource.ApplyBookshelfCompatibilityAliases();
             var authorsToUpdate = _authorService.GetAuthors(resource.AuthorIds);
@@ -222,6 +224,12 @@ namespace Chaptarr.Api.V1.Author
                             break;
                     }
                 }
+            }
+
+            if (config?.AllowReplacingAndMovingLibraryFiles != true && resource.MoveFiles &&
+                (audiobookMoves.Count > 0 || ebookMoves.Count > 0))
+            {
+                return BadRequest(new { message = LibraryFileChanges.DisabledMessage });
             }
 
             var updatedAuthors = _authorService.UpdateAuthors(authorsToUpdate, !resource.MoveFiles);

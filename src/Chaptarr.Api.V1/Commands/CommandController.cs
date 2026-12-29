@@ -19,6 +19,7 @@ using NzbDrone.Common.Serializer;
 using NzbDrone.Common.TPL;
 using NzbDrone.Core.Books;
 using NzbDrone.Core.Books.Commands;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Datastore.Events;
 using NzbDrone.Core.MediaFiles.BookImport.Manual;
 using NzbDrone.Core.MediaFiles.Commands;
@@ -168,18 +169,18 @@ namespace Chaptarr.Api.V1.Commands
         }
 
         [RestPostById]
-        public ActionResult<CommandResource> StartCommand([FromBody] CommandResource commandResource)
+        public ActionResult<CommandResource> StartCommand([FromBody] CommandResource commandResource, [FromServices] NzbDrone.Core.Configuration.IConfigService config = null)
         {
             var commandType =
                 _knownTypes.GetImplementations(typeof(Command))
                                .Single(c => c.Name.Replace("Command", "")
                                              .Equals(commandResource.Name, StringComparison.InvariantCultureIgnoreCase));
 
-            if (commandType == typeof(MoveAuthorMediaCommand) || commandType == typeof(MoveAuthorMediaBatchCommand))
+            var denied = LibraryFileChanges.RefusesCommand(commandType, config);
+            if (denied || commandType == typeof(MoveAuthorMediaCommand) || commandType == typeof(MoveAuthorMediaBatchCommand))
             {
-                throw new BadRequestException("Author media moves must be started through the preview-validated author/media-move endpoint.");
+                throw new BadRequestException(denied ? LibraryFileChanges.DisabledMessage : "Author media moves must be started through the preview-validated author/media-move endpoint.");
             }
-
             Request.Body.Seek(0, SeekOrigin.Begin);
             using var reader = new StreamReader(Request.Body);
             var body = reader.ReadToEnd();
@@ -244,7 +245,6 @@ namespace Chaptarr.Api.V1.Commands
             command.SuppressMessages = !command.SendUpdatesToClient;
             command.SendUpdatesToClient = true;
             command.ClientUserAgent = Request.Headers["User-Agent"];
-
             var trackedCommand = _commandQueueManager.Push(command, priority, CommandTrigger.Manual);
 
             return Created(trackedCommand.Id);

@@ -158,7 +158,7 @@ namespace Chaptarr.Core.Test.MediaFiles
             }
             var englishShelf = new RootFolder { Path = ownRoot };
             var routing = new AudiobookShelfRouting(new[] { germanShelf, englishShelf }, 2, null, null, null);
-            var config = Mock.Of<IConfigService>(x => x.AudiobookShelfRoutingMode == mode);
+            var config = Mock.Of<IConfigService>(x => x.AudiobookShelfRoutingMode == mode && x.AllowReplacingAndMovingLibraryFiles);
             var transfer = new Mock<IDiskTransferService>();
             var downloadPath = "/downloads/complete/Storm Front.m4b";
             if (additionalFormat == false)

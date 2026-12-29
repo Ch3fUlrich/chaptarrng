@@ -561,6 +561,7 @@ namespace Chaptarr.Core.Test.MediaFiles
 
         private class ConfigServiceProxy : DispatchProxy
         {
+            public bool AllowLibraryChanges { get; set; } = true;
             public bool SkipFreeSpaceCheckWhenImporting { get; set; }
             public bool KeepExistingLibraryFileOnImportConflict { get; set; }
             public bool BookshelfMatchCompatibility { get; set; }
@@ -571,6 +572,11 @@ namespace Chaptarr.Core.Test.MediaFiles
 
             protected override object Invoke(MethodInfo targetMethod, object[] args)
             {
+                if (targetMethod?.Name == "get_AllowReplacingAndMovingLibraryFiles")
+                {
+                    return AllowLibraryChanges;
+                }
+
                 if (targetMethod?.Name == "get_SkipFreeSpaceCheckWhenImporting")
                 {
                     return SkipFreeSpaceCheckWhenImporting;
@@ -703,7 +709,8 @@ namespace Chaptarr.Core.Test.MediaFiles
             int concurrentConversions = 1,
             int maxCpuThreads = 4,
             bool keepExistingLibraryFileOnImportConflict = false,
-            bool bookshelfMatchCompatibility = false)
+            bool bookshelfMatchCompatibility = false,
+            bool allowLibraryChanges = true)
         {
             var proxy = DispatchProxy.Create<IConfigService, ConfigServiceProxy>();
             var config = (ConfigServiceProxy)(object)proxy;
@@ -711,6 +718,7 @@ namespace Chaptarr.Core.Test.MediaFiles
             config.AudiobookConversionMaxCpuThreads = maxCpuThreads;
             config.KeepExistingLibraryFileOnImportConflict = keepExistingLibraryFileOnImportConflict;
             config.BookshelfMatchCompatibility = bookshelfMatchCompatibility;
+            config.AllowLibraryChanges = allowLibraryChanges;
             return proxy;
         }
 
@@ -1323,7 +1331,8 @@ namespace Chaptarr.Core.Test.MediaFiles
                     Proxy<ISeriesService>(),
                     Proxy<IQualityProfileService>(),
                     Proxy<IM4bConversionService>(),
-                    LogManager.GetLogger("ImportApprovedBooksAdditionalCopyFixture"));
+                    LogManager.GetLogger("ImportApprovedBooksAdditionalCopyFixture"),
+                    configService: CreateConfigService());
 
                 var localBook = new LocalBook
                 {
@@ -1529,7 +1538,8 @@ namespace Chaptarr.Core.Test.MediaFiles
                     Proxy<ISeriesService>(),
                     Proxy<IQualityProfileService>(),
                     Proxy<IM4bConversionService>(),
-                    LogManager.GetLogger("ImportApprovedBooksAdditionalCopyFixture"));
+                    LogManager.GetLogger("ImportApprovedBooksAdditionalCopyFixture"),
+                    configService: CreateConfigService());
 
                 var decisions = sourcePaths.Select((sourcePath, index) => new ImportDecision<LocalBook>(new LocalBook
                 {
@@ -1686,7 +1696,8 @@ namespace Chaptarr.Core.Test.MediaFiles
                     Proxy<ISeriesService>(),
                     Proxy<IQualityProfileService>(),
                     Proxy<IM4bConversionService>(),
-                    LogManager.GetLogger("ImportApprovedBooksAdditionalCopyFixture"));
+                    LogManager.GetLogger("ImportApprovedBooksAdditionalCopyFixture"),
+                    configService: CreateConfigService());
 
                 var decisions = sourcePaths.Select((sourcePath, index) => new ImportDecision<LocalBook>(new LocalBook
                 {
@@ -2213,6 +2224,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                     Proxy<IQualityProfileService>(),
                     Proxy<IM4bConversionService>(),
                     LogManager.GetLogger("ImportApprovedBooksAdditionalCopyFixture"),
+                    configService: CreateConfigService(),
                     diskProvider: diskProvider);
 
                 var localBook = new LocalBook
@@ -2344,7 +2356,8 @@ namespace Chaptarr.Core.Test.MediaFiles
                 Proxy<ISeriesService>(),
                 Proxy<IQualityProfileService>(),
                 Proxy<IM4bConversionService>(),
-                LogManager.GetLogger("ImportApprovedBooksAdditionalCopyFixture"));
+                LogManager.GetLogger("ImportApprovedBooksAdditionalCopyFixture"),
+                configService: CreateConfigService());
 
             var localBook = new LocalBook
             {
@@ -3344,7 +3357,8 @@ namespace Chaptarr.Core.Test.MediaFiles
                     Proxy<ISeriesService>(),
                     Proxy<IQualityProfileService>(),
                     conversion,
-                        LogManager.GetLogger("ImportApprovedBooksAdditionalCopyFixture"));
+                        LogManager.GetLogger("ImportApprovedBooksAdditionalCopyFixture"),
+                        configService: CreateConfigService());
 
                 var decisions = new List<ImportDecision<LocalBook>>();
                 foreach (var sourcePath in sourcePaths)
@@ -3516,7 +3530,8 @@ namespace Chaptarr.Core.Test.MediaFiles
                     Proxy<ISeriesService>(),
                     Proxy<IQualityProfileService>(),
                     conversion,
-                    LogManager.GetLogger("ImportApprovedBooksAdditionalCopyFixture"));
+                    LogManager.GetLogger("ImportApprovedBooksAdditionalCopyFixture"),
+                    configService: CreateConfigService());
 
                 var localBook = new LocalBook
                 {

@@ -141,7 +141,8 @@ namespace Chaptarr.Core.Test.MediaFiles
                 DispatchProxy.Create<IRootFolderService, NullRootFolderServiceProxy>(),
                 DispatchProxy.Create<ICalibreProxy, ThrowingProxy<ICalibreProxy>>(),
                 LogManager.GetCurrentClassLogger(),
-                null);
+                null,
+                libraryChangesConfig: Moq.Mock.Of<NzbDrone.Core.Configuration.IConfigService>(config => config.AllowReplacingAndMovingLibraryFiles));
 
             Assert.Throws<RootFolderNotFoundException>(() => subject.UpgradeBookFile(replacement, localBook));
         }
@@ -185,7 +186,8 @@ namespace Chaptarr.Core.Test.MediaFiles
                 DispatchProxy.Create<IRootFolderService, RootFolderServiceProxy>(),
                 DispatchProxy.Create<ICalibreProxy, ThrowingProxy<ICalibreProxy>>(),
                 LogManager.GetCurrentClassLogger(),
-                null);
+                null,
+                libraryChangesConfig: Moq.Mock.Of<NzbDrone.Core.Configuration.IConfigService>(config => config.AllowReplacingAndMovingLibraryFiles));
 
             Assert.DoesNotThrow(() => subject.UpgradeBookFile(replacement, localBook));
 
@@ -244,7 +246,8 @@ namespace Chaptarr.Core.Test.MediaFiles
                 DispatchProxy.Create<IRootFolderService, RootFolderServiceProxy>(),
                 DispatchProxy.Create<ICalibreProxy, ThrowingProxy<ICalibreProxy>>(),
                 LogManager.GetCurrentClassLogger(),
-                DispatchProxy.Create<NzbDrone.Core.Profiles.Qualities.IQualityProfileService, QualityProfileServiceProxy>());
+                DispatchProxy.Create<NzbDrone.Core.Profiles.Qualities.IQualityProfileService, QualityProfileServiceProxy>(),
+                libraryChangesConfig: Moq.Mock.Of<NzbDrone.Core.Configuration.IConfigService>(config => config.AllowReplacingAndMovingLibraryFiles));
             return (subject, recycleBin, mediaProxy, mover);
         }
 

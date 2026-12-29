@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NLog;
+using NzbDrone.Core.Configuration;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Books.Calibre;
@@ -20,6 +21,7 @@ namespace NzbDrone.Core.MediaFiles
 
     public class UpgradeMediaFileService : IUpgradeMediaFiles
     {
+        private readonly IConfigService _libraryChangesConfig;
         private readonly IRecycleBinProvider _recycleBinProvider;
         private readonly IMediaFileService _mediaFileService;
         private readonly IMetadataTagService _metadataTagService;
@@ -38,8 +40,10 @@ namespace NzbDrone.Core.MediaFiles
                                        IRootFolderService rootFolderService,
                                        ICalibreProxy calibre,
                                        Logger logger,
-                                       IQualityProfileService qualityProfileService)
+                                       IQualityProfileService qualityProfileService,
+                                       IConfigService libraryChangesConfig = null)
         {
+            _libraryChangesConfig = libraryChangesConfig;
             _recycleBinProvider = recycleBinProvider;
             _mediaFileService = mediaFileService;
             _metadataTagService = metadataTagService;
@@ -53,13 +57,18 @@ namespace NzbDrone.Core.MediaFiles
 
         public BookFileMoveResult UpgradeBookFile(BookFile bookFile, LocalBook localBook, bool copyOnly = false)
         {
+            if (_libraryChangesConfig?.AllowReplacingAndMovingLibraryFiles != true)
+            {
+                return UpgradeBookFileUnderLease(bookFile, localBook, copyOnly, allowReplacement: false);
+            }
+
             lock (UpgradeJournal.ImportLock)
             {
                 return UpgradeBookFileUnderLease(bookFile, localBook, copyOnly);
             }
         }
 
-        private BookFileMoveResult UpgradeBookFileUnderLease(BookFile bookFile, LocalBook localBook, bool copyOnly)
+        private BookFileMoveResult UpgradeBookFileUnderLease(BookFile bookFile, LocalBook localBook, bool copyOnly, bool allowReplacement = true)
         {
             var moveFileResult = new BookFileMoveResult();
 
@@ -70,6 +79,11 @@ namespace NzbDrone.Core.MediaFiles
                                                                                                         bookFile.Quality?.Quality ?? Quality.Unknown,
                                                                                                         localBook.Path))
                                               .ToList();
+
+            if (!allowReplacement && (filesToReplace.Count > 0 || _mediaFileService.GetFileWithPath(localBook.Path) != null))
+            {
+                throw new System.InvalidOperationException(LibraryFileChanges.DisabledMessage);
+            }
 
             // Last-line quality guard: an approved import (e.g. an edition
             // switch) must never destroy files that outrank the incoming one
@@ -121,7 +135,7 @@ namespace NzbDrone.Core.MediaFiles
                 var destinations = isCalibre ? new[] { Path.Combine(rootFolder.Path, ".calibre") } :
                     new[] { _bookFileMover.GetImportDestinationPath(bookFile, localBook) };
                 UpgradeRecoveryService.RequireRecovered(filesToReplace.Select(file => file.Path)
-                    .Concat(destinations).Append(localBook.Path), _rootFolderService, _mediaFileService, _recycleBinProvider, _logger);
+                    .Concat(destinations).Append(localBook.Path), _rootFolderService, _mediaFileService, _recycleBinProvider, _logger, recover: allowReplacement);
             }
 
             // If there are existing book files and the root folder is missing, throw, so the old file isn't left behind during the import process.

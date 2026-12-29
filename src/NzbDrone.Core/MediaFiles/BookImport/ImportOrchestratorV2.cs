@@ -1564,7 +1564,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             {
                 var enumerationHadErrors = false;
                 var walker = new UpgradeScanWalker(_diskProvider, _mediaFileRepository as MediaFileRepository, _recycleBin, _logger,
-                    _rootFolderService?.All()?.Select(root => root.Path).ToArray());
+                    _rootFolderService?.All()?.Select(root => root.Path).ToArray(), recover: _configService?.AllowReplacingAndMovingLibraryFiles == true);
                 foreach (var filePath in walker.Enumerate(path, rootFolder?.Path, result.UnreadableFolders, result.RetainedFolders))
                 {
                     CheckForPauseAndWait(commandId, ImportStage.ScanningFolders);

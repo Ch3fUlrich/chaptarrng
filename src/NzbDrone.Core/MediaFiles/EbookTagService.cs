@@ -239,6 +239,10 @@ namespace NzbDrone.Core.MediaFiles
 
         private void WriteTagsInternal(BookFile file, bool updateCover, bool embedMetadata)
         {
+            if (file.Id > 0 && file.CalibreId != 0)
+            {
+                LibraryFileChanges.RequireAllowed(_configService);
+            }
             _fileMutationSafetyService.EnsureMutableFile(file.Path);
 
             var rootFolder = _rootFolderService.GetBestRootFolder(file.Path);
@@ -263,11 +267,7 @@ namespace NzbDrone.Core.MediaFiles
             _calibre.SetFields(file, rootFolder.CalibreSettings, updateCover, embedMetadata);
         }
 
-        /// <summary>
-        /// Writes series metadata into the book file itself. Chaptarr already knows the series
-        /// and position for every book, but outside a Calibre library it previously had no way
-        /// to record them where a reader would look.
-        /// </summary>
+        /// <summary>Writes series metadata directly into ebook files outside Calibre.</summary>
         private void WriteSeriesTagsDirectly(BookFile file)
         {
             if (!MediaFileExtensions.CanWriteEbookSeriesTags(Path.GetExtension(file.Path)))

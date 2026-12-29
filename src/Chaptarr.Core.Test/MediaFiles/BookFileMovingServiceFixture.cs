@@ -234,7 +234,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                 DispatchProxy.Create<IRootFolderWatchingService, RootFolderWatchingServiceProxy>(),
                 DispatchProxy.Create<IMediaFileAttributeService, ThrowingProxy<IMediaFileAttributeService>>(),
                 DispatchProxy.Create<IEventAggregator, ThrowingProxy<IEventAggregator>>(),
-                DispatchProxy.Create<IConfigService, ThrowingProxy<IConfigService>>(),
+                Moq.Mock.Of<IConfigService>(config => config.AllowReplacingAndMovingLibraryFiles),
                 DispatchProxy.Create<IFileMutationSafetyService, ThrowingProxy<IFileMutationSafetyService>>(),
                 LogManager.GetCurrentClassLogger());
         }
@@ -578,7 +578,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                 DispatchProxy.Create<IRootFolderWatchingService, RootFolderWatchingServiceProxy>(),
                 DispatchProxy.Create<IMediaFileAttributeService, ThrowingProxy<IMediaFileAttributeService>>(),
                 DispatchProxy.Create<IEventAggregator, ThrowingProxy<IEventAggregator>>(),
-                DispatchProxy.Create<IConfigService, ThrowingProxy<IConfigService>>(),
+                Moq.Mock.Of<IConfigService>(config => config.AllowReplacingAndMovingLibraryFiles),
                 DispatchProxy.Create<IFileMutationSafetyService, ThrowingProxy<IFileMutationSafetyService>>(),
                 LogManager.GetCurrentClassLogger());
 
@@ -636,7 +636,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                 DispatchProxy.Create<IRootFolderWatchingService, RootFolderWatchingServiceProxy>(),
                 DispatchProxy.Create<IMediaFileAttributeService, NoOpProxy<IMediaFileAttributeService>>(),
                 DispatchProxy.Create<IEventAggregator, ThrowingProxy<IEventAggregator>>(),
-                DispatchProxy.Create<IConfigService, NoOpProxy<IConfigService>>(),
+                Moq.Mock.Of<IConfigService>(config => config.AllowReplacingAndMovingLibraryFiles),
                 DispatchProxy.Create<IFileMutationSafetyService, NoOpProxy<IFileMutationSafetyService>>(),
                 LogManager.GetCurrentClassLogger());
             var author = new Author
@@ -689,7 +689,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                 DispatchProxy.Create<IRootFolderWatchingService, RootFolderWatchingServiceProxy>(),
                 DispatchProxy.Create<IMediaFileAttributeService, ThrowingProxy<IMediaFileAttributeService>>(),
                 DispatchProxy.Create<IEventAggregator, ThrowingProxy<IEventAggregator>>(),
-                DispatchProxy.Create<IConfigService, ThrowingProxy<IConfigService>>(),
+                Moq.Mock.Of<IConfigService>(config => config.AllowReplacingAndMovingLibraryFiles),
                 DispatchProxy.Create<IFileMutationSafetyService, ThrowingProxy<IFileMutationSafetyService>>(),
                 LogManager.GetCurrentClassLogger());
 

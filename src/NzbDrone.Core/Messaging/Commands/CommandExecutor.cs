@@ -3,6 +3,8 @@ using System.Threading;
 using NLog;
 using NzbDrone.Common;
 using NzbDrone.Core.Lifecycle;
+using NzbDrone.Core.Configuration;
+using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.ProgressMessaging;
 
@@ -19,6 +21,7 @@ namespace NzbDrone.Core.Messaging.Commands
 
         internal static int ThreadLimit => THREAD_LIMIT;
 
+        private readonly IConfigService _configService;
         private readonly Logger _logger;
         private readonly IServiceFactory _serviceFactory;
         private readonly IManageCommandQueue _commandQueueManager;
@@ -29,8 +32,9 @@ namespace NzbDrone.Core.Messaging.Commands
         public CommandExecutor(IServiceFactory serviceFactory,
                                IManageCommandQueue commandQueueManager,
                                IEventAggregator eventAggregator,
-                               Logger logger)
+                               Logger logger, IConfigService configService = null)
         {
+            _configService = configService;
             _logger = logger;
             _serviceFactory = serviceFactory;
             _commandQueueManager = commandQueueManager;
@@ -73,6 +77,11 @@ namespace NzbDrone.Core.Messaging.Commands
 
             try
             {
+                if (LibraryFileChanges.RefusesCommand(typeof(TCommand), _configService))
+                {
+                    throw new CommandFailedException(LibraryFileChanges.DisabledMessage);
+                }
+
                 handler = (IExecute<TCommand>)_serviceFactory.Build(typeof(IExecute<TCommand>));
 
                 _logger.Trace("{0} -> {1}", command.GetType().Name, handler.GetType().Name);

@@ -20697,6 +20697,7 @@
           "copyUsingHardlinks": {
             "type": "boolean"
           },
+          "allowReplacingAndMovingLibraryFiles": {"type": "boolean", "default": false},
           "keepExistingLibraryFileOnImportConflict": {
             "type": "boolean"
           },
