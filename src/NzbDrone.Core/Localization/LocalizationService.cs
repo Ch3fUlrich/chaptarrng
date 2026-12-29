@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -26,6 +27,11 @@ namespace NzbDrone.Core.Localization
         string GetCurrentLocale();
 
         bool IsSupportedUiLanguage(int id) => Language.All.Any(language => language.Id == id);
+
+        // First-run setup follows the browser until a language has been saved.
+        int? MatchBrowserLanguage(string acceptLanguage) => null;
+        Dictionary<string, string> GetLocalizationDictionary(int languageId) => GetLocalizationDictionary();
+        string GetLocale(int languageId) => GetCurrentLocale();
 
         string GetLocalizedString(string phrase);
         string GetLocalizedString(string phrase, Dictionary<string, object> tokens);
@@ -61,6 +67,62 @@ namespace NzbDrone.Core.Localization
             // The UI registry adds interface languages (and regional variants) that
             // are not release languages, so they are absent from Language.All.
             return _uiLocales.ContainsKey(id) || Language.All.Any(language => language.Id == id);
+        }
+
+        public int? MatchBrowserLanguage(string acceptLanguage)
+        {
+            var tags = (acceptLanguage ?? string.Empty)
+                .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Take(20)
+                .Select((entry, position) =>
+                {
+                    var parts = entry.Split(';');
+                    var quality = 1.0;
+
+                    if (parts.Length > 1 &&
+                        double.TryParse(parts[1].Trim().Replace("q=", string.Empty), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+                    {
+                        quality = parsed;
+                    }
+
+                    return new { Tag = parts[0].Trim(), Quality = quality, Position = position };
+                })
+                .Where(x => x.Tag.Length > 0 && x.Quality > 0)
+                .OrderByDescending(x => x.Quality)
+                .ThenBy(x => x.Position);
+
+            var selectable = _uiLocales.Values.Where(x => x.UiSelectable).OrderBy(x => x.Id).ToList();
+
+            foreach (var entry in tags)
+            {
+                var tag = NormalizeBrowserTag(entry.Tag);
+                var primary = tag.Split('-')[0];
+
+                var match = selectable.FirstOrDefault(x => x.Tag.Equals(tag, StringComparison.OrdinalIgnoreCase)) ??
+                            selectable.FirstOrDefault(x => x.Tag.Equals(primary, StringComparison.OrdinalIgnoreCase)) ??
+                            selectable.FirstOrDefault(x => x.Tag.StartsWith(primary + "-", StringComparison.OrdinalIgnoreCase));
+
+                if (match != null)
+                {
+                    return match.Id;
+                }
+            }
+
+            return null;
+        }
+
+        public Dictionary<string, string> GetLocalizationDictionary(int languageId)
+        {
+            var prefix = Path.Combine(_appFolderInfo.StartUpFolder, "Localization", "Core");
+
+            return _cache.Get(
+                "localization-" + languageId,
+                () => GetDictionary(prefix, GetLocaleById(languageId), DefaultCulture + ".json").GetAwaiter().GetResult());
+        }
+
+        public string GetLocale(int languageId)
+        {
+            return GetLocaleById(languageId).Tag;
         }
 
         public string GetCurrentLocale()
@@ -146,14 +208,33 @@ namespace NzbDrone.Core.Localization
             });
         }
 
+        private static string NormalizeBrowserTag(string tag)
+        {
+            var parts = tag.Replace('_', '-').ToLowerInvariant().Split('-');
+
+            return parts[0] switch
+            {
+                "zh" => parts.Any(x => x is "hant" or "tw" or "hk" or "mo") ? "zh-Hant" : "zh-Hans",
+                "no" => "nb",
+                "iw" => "he",
+                "in" => "id",
+                _ => string.Join("-", parts)
+            };
+        }
+
         private UiLocale GetSetLocale()
         {
-            if (_uiLocales.TryGetValue(_configService.UILanguage, out var configuredLocale))
+            return GetLocaleById(_configService.UILanguage);
+        }
+
+        private UiLocale GetLocaleById(int languageId)
+        {
+            if (_uiLocales.TryGetValue(languageId, out var configuredLocale))
             {
                 return configuredLocale;
             }
 
-            var isoLanguage = IsoLanguages.Get((Language)_configService.UILanguage) ?? IsoLanguages.Get(Language.English);
+            var isoLanguage = IsoLanguages.Get((Language)languageId) ?? IsoLanguages.Get(Language.English);
             var file = isoLanguage.TwoLetterCode;
 
             if (isoLanguage.CountryCode.IsNotNullOrWhiteSpace())
@@ -164,7 +245,7 @@ namespace NzbDrone.Core.Localization
             var parts = file.Split('_');
             return new UiLocale
             {
-                Id = _configService.UILanguage,
+                Id = languageId,
                 Tag = file.Replace('_', '-'),
                 File = file,
                 Fallback = parts.Length > 1 ? parts[0] : null

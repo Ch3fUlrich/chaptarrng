@@ -11,6 +11,7 @@ using NLog;
 using NUnit.Framework;
 using NzbDrone.Common.Cache;
 using NzbDrone.Common.EnvironmentInfo;
+using NzbDrone.Core.Authentication;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Configuration.Events;
 using NzbDrone.Core.Localization;
@@ -141,7 +142,7 @@ namespace Chaptarr.Core.Test.Localization
             folders.SetupGet(info => info.StartUpFolder).Returns(_root);
             var service = new LocalizationService(config.Object, folders.Object, new CacheManager(), LogManager.GetCurrentClassLogger());
             var nativeBefore = service.GetLocalizationDictionary();
-            var controller = new LocalizationController(service)
+            var controller = new LocalizationController(service, config.Object, Mock.Of<IInitialSetupTokenService>())
             {
                 ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
             };

@@ -14,6 +14,7 @@ using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Authentication;
 using NzbDrone.Core.Configuration;
+using NzbDrone.Core.Localization;
 
 namespace Chaptarr.Http.Authentication
 {
@@ -37,7 +38,10 @@ namespace Chaptarr.Http.Authentication
         [HttpPost("setup")]
         [Consumes("application/x-www-form-urlencoded")]
         [RequestSizeLimit(4096)]
-        public async Task<IActionResult> Setup([FromServices] IInitialSetupTokenService tokens, [FromForm] string setupToken)
+        public async Task<IActionResult> Setup([FromServices] IInitialSetupTokenService tokens,
+                                               [FromServices] IConfigService configService,
+                                               [FromServices] ILocalizationService localizationService,
+                                               [FromForm] string setupToken)
         {
             if (!tokens.IsRequired)
             {
@@ -47,6 +51,16 @@ namespace Chaptarr.Http.Authentication
             if (!tokens.Validate(setupToken?.Trim()))
             {
                 return Redirect("~/login?setupFailed=true");
+            }
+
+            // Keep the language the setup page was shown in; it can be changed in UI settings.
+            var language = configService.IsDefined("UILanguage")
+                ? null
+                : localizationService.MatchBrowserLanguage(Request.Headers.AcceptLanguage);
+
+            if (language.HasValue)
+            {
+                configService.UILanguage = language.Value;
             }
 
             var principal = InitialSetupAuthenticationHandler.CreatePrincipal(_configFileProvider.AuthCookieStamp);
