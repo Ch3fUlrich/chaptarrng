@@ -499,8 +499,10 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 // ChaptarrNG's normal multi-edition behavior unchanged for fresh libraries.
                 if (_configService?.BookshelfMatchCompatibility == true)
                 {
+                    var otherFiles = existingFiles.Except(committed).ToList();
                     var sameSizeDuplicates = bookDecisions
-                        .Where(decision => BookshelfSameFileCompatibility.HasSameSizeCompatibleFile(decision.Item, existingFiles))
+                        .Where(decision => !committed.Any(file => IsCommittedPart(file, decision.Item)) &&
+                            BookshelfSameFileCompatibility.HasSameSizeCompatibleFile(decision.Item, otherFiles))
                         .ToList();
 
                     foreach (var duplicate in sameSizeDuplicates)

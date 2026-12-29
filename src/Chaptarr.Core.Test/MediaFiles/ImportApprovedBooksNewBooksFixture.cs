@@ -140,6 +140,18 @@ namespace Chaptarr.Core.Test.MediaFiles
         }
 
         [Test]
+        public void compatibility_retry_keeps_all_part_numbers_even_when_committed_part_has_the_same_size()
+        {
+            var outcome = RunDuplicateImportScenario(Quality.MP3, Quality.MP3, fileCount: 2, existingFileCount: 0,
+                bookshelfMatchCompatibility: true, restartNew: true, allowLibraryChanges: false, mode: ImportMode.Move);
+
+            Assert.That(outcome.Results.Select(result => result.Result), Is.All.EqualTo(ImportResultType.Imported));
+            Assert.That(outcome.MediaFileService.FilesByBook.OrderBy(file => file.Part).Select(file => (file.Part, file.PartCount)),
+                Is.EqualTo(new[] { (1, 2), (2, 2) }));
+            Assert.That(outcome.TransferCalls, Is.EqualTo(2));
+        }
+
+        [Test]
         public void new_book_leaves_an_untracked_destination_untouched_even_with_adoption_enabled()
         {
             var outcome = RunDuplicateImportScenario(Quality.MP3, Quality.MP3, existingUntracked: true, existingAtDestination: true,
