@@ -2,6 +2,7 @@ using System;
 using System.Reflection;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using System.Threading.Tasks;
 using Moq;
 using NLog;
@@ -11,6 +12,7 @@ using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.GrabBudget;
 using NzbDrone.Core.Qualities;
+using NzbDrone.Core.Lifecycle;
 
 namespace Chaptarr.Core.Test.Download
 {
@@ -80,6 +82,7 @@ namespace Chaptarr.Core.Test.Download
         {
             public List<GrabBudgetLog> Store { get; } = new();
             private int _nextId;
+            public Exception DeleteError { get; set; }
 
             protected override object Invoke(MethodInfo targetMethod, object[] args)
             {
@@ -97,7 +100,19 @@ namespace Chaptarr.Core.Test.Download
                         var before = (DateTime)args[0];
                         Store.RemoveAll(r => r.GrabbedAt < before);
                         return null;
+                    case "Update":
+                        var updated = (GrabBudgetLog)args[0];
+                        Store[Store.FindIndex(row => row.Id == updated.Id)] = updated;
+                        return updated;
+                    case "DeleteUnfinished":
+                        Store.RemoveAll(row => row.ReservationStartedAt != null);
+                        return null;
                     case "Delete":
+                        if (DeleteError != null)
+                        {
+                            throw DeleteError;
+                        }
+
                         Store.RemoveAll(row => row.Id == (int)args[0]);
                         return null;
                     case "All":
@@ -113,5 +128,61 @@ namespace Chaptarr.Core.Test.Download
             }
         }
 
+
+        [Test]
+        public async Task parallel_decisions_reserve_the_queue_slot()
+        {
+            var repo = InMemoryGrabBudgetLogRepository.Create();
+            var config = GrabBudgetConfigProxy.Create(enabled: true, maxPerRun: 5, maxPerDay: 5, maxActiveQueue: 1);
+            var gate = new GatedDownloadService();
+            var subject = BuildSubject(repo, config, Now, out _, out _, downloadService: gate);
+            var first = subject.ProcessDecisions(BuildDecisions(1, BookMediaType.Audiobook, Quality.M4B, startId: 45000));
+            await gate.FirstCallStarted.Task;
+            try
+            {
+                var second = await subject.ProcessDecisions(BuildDecisions(1, BookMediaType.Audiobook, Quality.M4B, startId: 45001));
+
+                Assert.That(second.Grabbed, Is.Empty);
+                Assert.That(second.Budget.StopReason, Is.EqualTo(GrabBudgetStopReason.MaxActiveQueueReached));
+            }
+            finally
+            {
+                gate.Release.TrySetResult(true);
+                await first;
+            }
+        }
+        [Test]
+        public void startup_releases_only_unfinished_reservations()
+        {
+            var repo = InMemoryGrabBudgetLogRepository.Create();
+            var config = GrabBudgetConfigProxy.Create(enabled: true);
+            var service = NewBudgetService(repo, config);
+            var (_, finished) = service.ReserveGrab(0, 0);
+            finished.Complete();
+            var (_, interrupted) = service.ReserveGrab(0, 0);
+            Assert.That(interrupted.StartedAt, Is.EqualTo(Now));
+
+            ((GrabBudgetService)NewBudgetService(repo, config)).Handle(new ApplicationStartedEvent());
+
+            Assert.That(repo.Store, Has.Count.EqualTo(1));
+            Assert.That(repo.Store.Single().ReservationStartedAt, Is.Null);
+        }
+
+        [Test]
+        public void rollback_database_error_preserves_the_first_failure()
+        {
+            var repo = InMemoryGrabBudgetLogRepository.Create();
+            var service = NewBudgetService(repo, GrabBudgetConfigProxy.Create(enabled: true));
+            var first = new IOException("example grab failure");
+            repo.DeleteError = new InvalidOperationException("example busy database");
+
+            var failure = Assert.Throws<IOException>(() =>
+            {
+                using var slot = service.ReserveGrab(0, 0).Reservation;
+                throw first;
+            });
+
+            Assert.That(failure, Is.SameAs(first));
+        }
     }
 }

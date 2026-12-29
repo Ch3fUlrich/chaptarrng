@@ -5,6 +5,8 @@ namespace NzbDrone.Core.Download.TrackedDownloads
 {
     public class TrackedDownloadRefreshedEvent : IEvent
     {
+        public long? ClientPollStarted { get; init; }
+
         public List<TrackedDownload> TrackedDownloads { get; private set; }
 
         public TrackedDownloadRefreshedEvent(List<TrackedDownload> trackedDownloads)

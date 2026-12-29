@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using NLog;
 using NzbDrone.Core.Configuration;
+using NzbDrone.Core.Lifecycle;
+using NzbDrone.Core.Messaging.Events;
+using NzbDrone.Core.Queue;
 
 namespace NzbDrone.Core.Download.GrabBudget
 {
@@ -22,7 +25,7 @@ namespace NzbDrone.Core.Download.GrabBudget
         void SetDryRun(bool dryRun);
     }
 
-    public partial class GrabBudgetService : IGrabBudgetService
+    public partial class GrabBudgetService : IGrabBudgetService, IHandle<ApplicationStartedEvent>, IHandle<QueueUpdatedEvent>
     {
         public static readonly TimeSpan RollingWindow = TimeSpan.FromHours(24);
         public static readonly TimeSpan BatchRetentionWindow = TimeSpan.FromDays(30);
@@ -32,18 +35,20 @@ namespace NzbDrone.Core.Download.GrabBudget
         private readonly IConfigService _configService;
         private readonly IGrabBudgetClock _clock;
         private readonly Logger _logger;
+        private readonly IQueueService _queueService;
 
         public GrabBudgetService(IGrabBudgetLogRepository repository,
                                  IConfigService configService,
                                  IGrabBudgetClock clock,
                                  Logger logger,
-                                 IGrabBudgetBatchRepository batchRepository = null)
+                                 IGrabBudgetBatchRepository batchRepository = null, IQueueService queueService = null)
         {
             _repository = repository;
             _configService = configService;
             _clock = clock;
             _logger = logger;
             _batchRepository = batchRepository;
+            _queueService = queueService;
         }
 
         public int GrabsInLastDay(DateTime utcNow)

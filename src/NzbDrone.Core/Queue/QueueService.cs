@@ -717,7 +717,7 @@ namespace NzbDrone.Core.Queue
                 Logger.Debug("[MEMORY] Queue refresh complete ({0} queue items): {1}", queue.Count, MemorySnapshot.CaptureDetailed());
             }
 
-            _eventAggregator.PublishEvent(new QueueUpdatedEvent());
+            _eventAggregator.PublishEvent(new QueueUpdatedEvent { ClientPollStarted = message.ClientPollStarted });
         }
 
         public void Handle(TrackedDownloadUpdatedEvent message)

@@ -166,6 +166,17 @@ namespace NzbDrone.Core.Download
                     continue;
                 }
 
+                if (cooldownIndexerIds.Contains(report.RemoteBook?.Release?.IndexerId ?? 0))
+                {
+                    skippedCount++;
+                    indexerCooldownSkipped = true;
+                    _logger.Debug("Skipping grab from Indexer {0} due to indexer cooldown.", report.RemoteBook?.Release?.IndexerId);
+
+                    batchDetails?.Add($"[skipped: {GrabBudgetStopReason.IndexerCooldown}] {report.RemoteBook?.Release?.Title}");
+
+                    continue;
+                }
+
                 using var bookClaim = isDryRun ? null : ClaimBooks(report, legacyBookIds);
                 if (!isDryRun && bookClaim == null)
                 {
@@ -204,16 +215,7 @@ namespace NzbDrone.Core.Download
                         }
                     }
 
-                    if (cooldownIndexerIds.Contains(report.RemoteBook?.Release?.IndexerId ?? 0))
-                    {
-                        skippedCount++;
-                        indexerCooldownSkipped = true;
-                        _logger.Debug("Skipping grab from Indexer {0} due to indexer cooldown.", report.RemoteBook?.Release?.IndexerId);
 
-                        batchDetails?.Add($"[skipped: {GrabBudgetStopReason.IndexerCooldown}] {report.RemoteBook?.Release?.Title}");
-
-                        continue;
-                    }
                 }
 
                 if (isDryRun)

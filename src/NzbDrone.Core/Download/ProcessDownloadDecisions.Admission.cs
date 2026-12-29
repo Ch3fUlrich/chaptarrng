@@ -56,16 +56,14 @@ namespace NzbDrone.Core.Download
                 return ProcessedDecisionResult.Skipped;
             }
 
-            var (budget, reservation) = PrepareGrab(budgetEnabled, isDryRun, 0, budgetEnabled ? GetActiveQueueCount() : 0, 0);
+            var cooldown = budgetEnabled && GetCooldownIndexerIds().Contains(decision.RemoteBook.Release?.IndexerId ?? 0);
+            var (budget, reservation) = cooldown
+                ? (GrabBudgetResult.Block(GrabBudgetStopReason.IndexerCooldown, "The indexer is on cooldown."), null)
+                : PrepareGrab(budgetEnabled, isDryRun, 0, budgetEnabled ? GetActiveQueueCount() : 0, 0);
             using var budgetReservation = reservation;
             if (budgetEnabled)
             {
                 var startedAt = DateTime.UtcNow;
-                if (budget.Allowed && GetCooldownIndexerIds().Contains(decision.RemoteBook.Release?.IndexerId ?? 0))
-                {
-                    budget = GrabBudgetResult.Block(GrabBudgetStopReason.IndexerCooldown, "The indexer is on cooldown.");
-                }
-
                 if (!budget.Allowed)
                 {
                     GrabBudgetResult = budget;

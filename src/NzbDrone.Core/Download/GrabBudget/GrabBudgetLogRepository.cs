@@ -9,6 +9,7 @@ namespace NzbDrone.Core.Download.GrabBudget
     {
         List<GrabBudgetLog> Since(DateTime cutoff);
         void DeleteBefore(DateTime cutoff);
+        void DeleteUnfinished();
     }
 
     public class GrabBudgetLogRepository : BasicRepository<GrabBudgetLog>, IGrabBudgetLogRepository
@@ -25,7 +26,11 @@ namespace NzbDrone.Core.Download.GrabBudget
 
         public void DeleteBefore(DateTime cutoff)
         {
-            Delete(x => x.GrabbedAt < cutoff);
+            Delete(x => x.GrabbedAt < cutoff && x.ReservationStartedAt == null);
+        }
+        public void DeleteUnfinished()
+        {
+            Delete(x => x.ReservationStartedAt != null);
         }
     }
 }

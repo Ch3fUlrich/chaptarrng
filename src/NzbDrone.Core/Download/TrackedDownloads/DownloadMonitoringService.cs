@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using NLog;
 using NzbDrone.Common.Extensions;
@@ -85,16 +86,21 @@ namespace NzbDrone.Core.Download.TrackedDownloads
                 }
 
                 var trackedDownloads = new List<TrackedDownload>();
+                var pollStarted = Stopwatch.GetTimestamp();
+                var queueRead = true;
 
                 foreach (var downloadClient in downloadClients)
                 {
-                    var clientTrackedDownloads = ProcessClientDownloads(downloadClient);
-
+                    var clientTrackedDownloads = ProcessClientDownloads(downloadClient, out var clientRead);
+                    queueRead &= clientRead;
                     trackedDownloads.AddRange(clientTrackedDownloads.Where(DownloadIsTrackable));
                 }
 
                 _trackedDownloadService.UpdateTrackable(trackedDownloads);
-                _eventAggregator.PublishEvent(new TrackedDownloadRefreshedEvent(trackedDownloads));
+                _eventAggregator.PublishEvent(new TrackedDownloadRefreshedEvent(trackedDownloads)
+                {
+                    ClientPollStarted = queueRead ? pollStarted : null
+                });
 
                 var processCommand = new ProcessMonitoredDownloadsCommand
                 {
@@ -109,7 +115,7 @@ namespace NzbDrone.Core.Download.TrackedDownloads
             }
         }
 
-        private List<TrackedDownload> ProcessClientDownloads(IDownloadClient downloadClient)
+        private List<TrackedDownload> ProcessClientDownloads(IDownloadClient downloadClient, out bool queueRead)
         {
             var downloadClientItems = new List<DownloadClientItem>();
             var trackedDownloads = new List<TrackedDownload>();
@@ -119,9 +125,11 @@ namespace NzbDrone.Core.Download.TrackedDownloads
                 downloadClientItems = downloadClient.GetItems().ToList();
 
                 _downloadClientStatusService.RecordSuccess(downloadClient.Definition.Id);
+                queueRead = true;
             }
             catch (Exception ex)
             {
+                queueRead = false;
                 _downloadClientStatusService.RecordFailure(downloadClient.Definition.Id);
                 _logger.Warn(ex, "Unable to retrieve queue and history items from " + downloadClient.Definition.Name);
             }

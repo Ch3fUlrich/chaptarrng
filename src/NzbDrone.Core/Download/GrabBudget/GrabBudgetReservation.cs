@@ -5,15 +5,18 @@ namespace NzbDrone.Core.Download.GrabBudget
 {
     public sealed class GrabBudgetReservation : IDisposable
     {
-        private Action _release;
+        private Action<bool> _finish;
 
-        internal GrabBudgetReservation(Action release)
+        internal GrabBudgetReservation(DateTime startedAt, Action<bool> finish)
         {
-            _release = release;
+            StartedAt = startedAt;
+            _finish = finish;
         }
 
-        public void Complete() => Interlocked.Exchange(ref _release, null);
+        public DateTime StartedAt { get; }
 
-        public void Dispose() => Interlocked.Exchange(ref _release, null)?.Invoke();
+        public void Complete() => Interlocked.Exchange(ref _finish, null)?.Invoke(true);
+
+        public void Dispose() => Interlocked.Exchange(ref _finish, null)?.Invoke(false);
     }
 }
