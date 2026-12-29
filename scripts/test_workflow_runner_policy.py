@@ -405,7 +405,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
                         f"{workflow_path}: {line}",
                     )
 
-    def test_manual_release_uses_hosted_linux_when_broker_does_not_admit_dispatch(self) -> None:
+    def test_manual_release_defaults_to_private_linux_jit(self) -> None:
         release = (WORKFLOW.parent / "release.yml").read_text(encoding="utf-8")
         docker = (WORKFLOW.parent / "docker-publish.yml").read_text(encoding="utf-8")
         distribution = (WORKFLOW.parent / "release-distribution.yml").read_text(encoding="utf-8")
@@ -425,9 +425,8 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             self.assertIn('"group":"ng-shared-main-jit"', source)
             self.assertIn("inputs.runner_pool == 'private'", source)
             self.assertIn("inputs.runner_pool == 'public'", source)
-        self.assertIn("automatic or untagged", release)
-        self.assertIn("release_tag as an input", release)
-        self.assertIn("default: public", event_block(release, "workflow_dispatch"))
+        self.assertIn("Use the approved private JIT Linux x64 runner", release)
+        self.assertIn("default: private", event_block(release, "workflow_dispatch"))
         self.assertIn("default: private", event_block(distribution, "workflow_dispatch"))
         for name in ("platform-runtime-packs", "standalone-assets", "rpm-source"):
             job = job_block(release, name)
@@ -463,9 +462,18 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIn('docker image inspect "$IMAGE" >/dev/null', installed)
         self.assertNotIn("--platform linux/386", installed)
         x86_fixture = (Path(__file__).resolve().parents[1] / "integration/standalone-handoff/Dockerfile.x86").read_text(encoding="utf-8")
-        self.assertIn("FROM public.ecr.aws/docker/library/ubuntu:24.04@sha256:77eb101c607d6e3d4f5ad0c8a02c2136c689b98aba1f359e6502ba517e5c57ec", x86_fixture)
+        self.assertIn("FROM mirror.gcr.io/library/ubuntu:24.04@sha256:77eb101c607d6e3d4f5ad0c8a02c2136c689b98aba1f359e6502ba517e5c57ec", x86_fixture)
         self.assertIn("libicu74:i386", x86_fixture)
         self.assertIn("libsqlite3-0:i386", x86_fixture)
+        runtime_packs = job_block(release, "platform-runtime-packs")
+        self.assertEqual(runtime_packs.count("- uses: actions/upload-artifact@"), 1)
+        self.assertLess(
+            runtime_packs.index("Qualify native x86 delegates, exception collection and nullable validation"),
+            runtime_packs.index("- uses: actions/upload-artifact@"),
+        )
+        dotnet_setup = runtime_packs.split("- uses: actions/setup-dotnet@", 1)[1].split("\n    - ", 1)[0]
+        self.assertNotIn("if: inputs.runtime_packs_run_id == ''", dotnet_setup)
+        self.assertIn("if: always()", runtime_packs[runtime_packs.index("- uses: actions/upload-artifact@"):])
         desktop = job_block(release, "installed-release-desktop")
         for rid in ("osx-x64", "osx-arm64", "win-x64", "win-x86"):
             self.assertIn(f"rid: {rid}", desktop)
@@ -679,8 +687,8 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIsNotNone(pool_input, "runner_pool")
         self.assertIn("          - public", pool_input.group("body"))
         self.assertIn("          - private", pool_input.group("body"))
-        self.assertIn("default: public", pool_input.group("body"))
-        self.assertIn("automatic or untagged", pool_input.group("body"))
+        self.assertIn("default: private", pool_input.group("body"))
+        self.assertIn("Use the approved private JIT Linux x64 runner", pool_input.group("body"))
         for field in ("macos_runner_pool", "windows_runner_pool"):
             input_match = re.search(
                 rf"(?ms)^      {field}:\n(?P<body>.*?)(?=^      [A-Za-z0-9_-]+:|\Z)",

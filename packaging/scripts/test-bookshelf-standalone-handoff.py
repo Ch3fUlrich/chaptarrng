@@ -730,13 +730,17 @@ def save_evidence(work: Path, output: Path, predecessor: Path, candidate: Path,
     retained = []
     for path in sorted(work.rglob("*")):
         relative = path.relative_to(work)
-        if relative.parts[0] in {"candidate", "predecessor"} or path.is_symlink() or not path.is_file():
+        if path.is_symlink() or not path.is_file():
+            continue
+        is_core_dump = path.name == "core" or path.name.startswith("core.")
+        if relative.parts[0] in {"candidate", "predecessor"} and not is_core_dump:
             continue
         is_handoff_journal = ".chaptarrng-bookshelfng-journal" in relative.parts
         is_handoff_state = relative.name == ".chaptarrng-bookshelfng-desktop-handoff"
         is_preview_diagnostic = relative.name.startswith(".chaptarrng-bookshelfng-preview.")
         if (path.suffix not in {".log", ".json"} and not path.name.startswith("readarr.db") and
-                not is_handoff_journal and not is_handoff_state and not is_preview_diagnostic):
+                not is_handoff_journal and not is_handoff_state and not is_preview_diagnostic and
+                not is_core_dump):
             continue
         destination = output / relative
         destination.parent.mkdir(parents=True, exist_ok=True)

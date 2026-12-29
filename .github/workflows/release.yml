@@ -17,10 +17,10 @@ on:
         options:
           - publish
       runner_pool:
-        description: Use hosted Linux because the broker currently marks main-ref release dispatches with release_tag as an input automatic or untagged
+        description: Use the approved private JIT Linux x64 runner for trusted release builds
         required: true
         type: choice
-        default: public
+        default: private
         options:
           - public
           - private
@@ -501,7 +501,6 @@ jobs:
       run: bash packaging/scripts/verify-release-source-sha.sh
 
     - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
-      if: inputs.runtime_packs_run_id == ''
       env:
         DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
       with:
@@ -544,12 +543,35 @@ jobs:
       if: inputs.runtime_packs_run_id != ''
       run: cp "$RUNNER_TEMP/runtime-pack-provenance.json" "$RUNNER_TEMP/chaptarrng-platform-runtime-packs/reuse-provenance.json"
 
+    - name: Qualify native x86 delegates, exception collection and nullable validation
+      run: |
+        set -euo pipefail
+        runtime_root="$RUNNER_TEMP/x86-qualified-runtime"
+        probe_output="$RUNNER_TEMP/x86-runtime-probe"
+        probe_intermediates="$RUNNER_TEMP/x86-runtime-probe-obj"
+        mkdir -p "$runtime_root" "$probe_output"
+        tar -xzf "$RUNNER_TEMP/chaptarrng-platform-runtime-packs/runtimes/linux-x86-runtime.tar.gz" \
+          -C "$runtime_root"
+        "$RUNNER_TEMP/dotnet/dotnet" build integration/runtime-x86/RuntimeProbe.csproj \
+          --configuration Release --output "$probe_output" \
+          -p:BaseIntermediateOutputPath="$probe_intermediates/"
+        docker build --platform linux/386 -t "chaptarrng-runtime-qualification:$GITHUB_RUN_ID" \
+          -f integration/standalone-handoff/Dockerfile.x86 integration/standalone-handoff
+        docker run --rm --platform linux/386 --network none \
+          --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \
+          --pids-limit 128 --memory 1g --cpus 2 \
+          -e DOTNET_ROOT=/runtime -e DOTNET_MULTILEVEL_LOOKUP=0 \
+          -v "$runtime_root:/runtime:ro" -v "$probe_output:/probe:ro" \
+          --entrypoint /runtime/dotnet "chaptarrng-runtime-qualification:$GITHUB_RUN_ID" \
+          /probe/RuntimeProbe.dll | tee "$RUNNER_TEMP/chaptarrng-platform-runtime-packs/x86-runtime-qualification.log"
+
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      if: always()
       with:
         name: chaptarrng-platform-runtime-packs
         path: ${{ runner.temp }}/chaptarrng-platform-runtime-packs/**
         retention-days: 7
-        if-no-files-found: error
+        if-no-files-found: ignore
 
   standalone-assets:
     name: Build ${{ matrix.rid }} standalone release asset
@@ -825,10 +847,12 @@ jobs:
             2>&1 | tee "$RUNNER_TEMP/standalone-handoff/acceptance.log"
         else
           fixture_options=()
+          ulimit_options=()
           fixture_library="$RUNNER_TEMP/standalone-handoff/library"
           mkdir -p "$fixture_library/Fixture Author/Ebooks" "$fixture_library/Fixture Author/Audiobooks"
           if [[ "$FLAVOR" == x86 ]]; then
             image="local/chaptarrng-release-x86-handoff-fixture:$GITHUB_RUN_ID"
+            ulimit_options=(--ulimit core=-1)
             fixture_options=(--preinitialized-source-auxiliary-databases --exclude-legacy-x86-mam-indexer)
             # The pinned BookshelfNG .76 x86 predecessor performs a startup
             # time-service request. Its bundled .NET 10 x86 runtime can exit
@@ -841,7 +865,7 @@ jobs:
             docker build -t "$image" -f "integration/standalone-handoff/Dockerfile.$FLAVOR" integration/standalone-handoff
             network=none
           fi
-          docker run --rm --network "$network" --user "$(id -u):$(id -g)" \
+          docker run --rm --network "$network" --user "$(id -u):$(id -g)" "${ulimit_options[@]}" \
             --cap-drop ALL --security-opt no-new-privileges --pids-limit 512 --memory 6g --cpus 2 \
             -e TMPDIR=/work/work -v "$PWD:/repo:ro" \
             -v "$RUNNER_TEMP/standalone-predecessor:/predecessor:ro" \
