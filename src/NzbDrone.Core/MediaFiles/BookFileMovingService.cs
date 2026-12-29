@@ -81,6 +81,7 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IFileMutationSafetyService _fileMutationSafetyService;
         private readonly Logger _logger;
         private readonly IMediaFileService _mediaFileService;
+        private readonly IRootFolderService _rootFolders;
 
         public BookFileMovingService(IEditionService editionService,
                                       IUpdateBookFileService updateBookFileService,
@@ -97,7 +98,7 @@ namespace NzbDrone.Core.MediaFiles
                                       IConfigService configService,
                                       IFileMutationSafetyService fileMutationSafetyService,
                                       Logger logger,
-                                      IMediaFileService mediaFileService = null)
+                                      IMediaFileService mediaFileService = null, IRootFolderService rootFolders = null)
         {
             _editionService = editionService;
             _updateBookFileService = updateBookFileService;
@@ -115,6 +116,7 @@ namespace NzbDrone.Core.MediaFiles
             _fileMutationSafetyService = fileMutationSafetyService;
             _logger = logger;
             _mediaFileService = mediaFileService;
+            _rootFolders = rootFolders;
         }
 
         public BookFileMovePlan GetOrganizeDestination(BookFile bookFile, Author author, bool moveToCanonicalAuthorFolder, RenameBatchContext renameBatchContext = null)
@@ -307,10 +309,7 @@ namespace NzbDrone.Core.MediaFiles
             var extension = Path.GetExtension(localBook.Path);
             var fileNameOnly = Path.GetFileName(newFileName) + extension;
             var shelfRoot = localBook.AudiobookShelfRoot;
-            if (shelfRoot != null)
-            {
-                ShelfMountSafety.RequireAvailable(shelfRoot, _diskProvider, _mediaFileService);
-            }
+            var authorRoot = localBook.Author.GetRootFolderForQuality(bookFile.Quality.Quality);
 
             // A library conversion changes a book's format, not where it lives. Tools that sit on
             // top of the library key books by folder: Audiobookshelf keeps listening progress per
@@ -321,10 +320,9 @@ namespace NzbDrone.Core.MediaFiles
             var libraryConversionFolder = GetLibraryConversionFolder(localBook, bookFile);
             if (libraryConversionFolder != null)
             {
-                return Path.Combine(libraryConversionFolder, fileNameOnly);
+                return RequireImportShelf(Path.Combine(libraryConversionFolder, fileNameOnly), shelfRoot ?? authorRoot, allowMissing: shelfRoot == null);
             }
 
-            var authorRoot = localBook.Author.GetRootFolderForQuality(bookFile.Quality.Quality);
             var bookPath = localBook.ManualImportFolder ?? (shelfRoot != null && authorRoot.IsNullOrWhiteSpace()
                 ? Path.Combine(shelfRoot, _buildFileNames.GetAuthorFolder(localBook.Author))
                 : _authorPathBuilder.BuildPathForQuality(localBook.Author, bookFile.Quality.Quality, useExistingRelativeFolder: false));
@@ -344,14 +342,15 @@ namespace NzbDrone.Core.MediaFiles
                     throw new InvalidOperationException("Audiobook import destination is outside the author folder on the decided shelf.");
                 }
 
-                return Path.GetFullPath(filePath);
+                return RequireImportShelf(Path.GetFullPath(filePath), shelfRoot);
             }
 
+            RequireImportShelf(filePath, authorRoot, allowMissing: true);
             var colocationPlan = _ebookColocationPlanner.Plan(bookFile, localBook.Author, localBook.Edition, fileNameOnly);
             if (colocationPlan.Applies)
             {
                 replicaPaths = colocationPlan.ReplicaPaths;
-                return colocationPlan.PrimaryPath;
+                return RequireImportShelf(colocationPlan.PrimaryPath, authorRoot, allowMissing: true);
             }
 
             if (colocationPlan.ShouldCleanupReplicas)
@@ -409,6 +408,16 @@ namespace NzbDrone.Core.MediaFiles
             {
                 if (replicaPath.PathEquals(sourcePath))
                 {
+                    continue;
+                }
+
+                try
+                {
+                    RequireImportShelf(replicaPath, null);
+                }
+                catch (RootFolderNotFoundException ex)
+                {
+                    _logger.Warn(ex.Message);
                     continue;
                 }
 
@@ -622,10 +631,7 @@ namespace NzbDrone.Core.MediaFiles
             rootFolderPath ??= author.GetRootFolderForQuality(bookFile.Quality.Quality);
             var rootFolder = new OsPath(rootFolderPath).FullPath;
 
-            if (!_diskProvider.FolderExists(rootFolder))
-            {
-                throw new RootFolderNotFoundException(string.Format("Root folder '{0}' was not found.", rootFolder));
-            }
+            RequireImportShelf(filePath, rootFolder);
 
             var changed = false;
             var newEvent = new TrackFolderCreatedEvent(author, bookFile);

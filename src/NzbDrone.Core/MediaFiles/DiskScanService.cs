@@ -432,6 +432,13 @@ namespace NzbDrone.Core.MediaFiles
                     continue;
                 }
 
+                if (!_diskProvider.FolderExists(rootFolder.Path) ||
+                    ShelfMountSafety.IsEmptyWithTrackedFiles(rootFolder.Path, _diskProvider, _mediaFileService))
+                {
+                    _logger.Warn("Skipping file scan under unavailable root folder '{0}'.", rootFolder.Path);
+                    continue;
+                }
+
                 try
                 {
                     if (ShouldLogSpecificScanCheckpoint(processedFolders, filesByFolder.Count, folderFiles.Count))

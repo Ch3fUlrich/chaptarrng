@@ -6,10 +6,15 @@ namespace NzbDrone.Core.MediaFiles
 {
     internal static class ShelfMountSafety
     {
-        public static void RequireAvailable(string root, IDiskProvider disk, IMediaFileService media)
+        public static void RequireAvailable(string root, IDiskProvider disk, IMediaFileService media, bool allowMissing = false)
         {
             if (!disk.FolderExists(root))
             {
+                if (allowMissing)
+                {
+                    return;
+                }
+
                 throw new RootFolderNotFoundException($"Root folder '{root}' was not found.");
             }
 
