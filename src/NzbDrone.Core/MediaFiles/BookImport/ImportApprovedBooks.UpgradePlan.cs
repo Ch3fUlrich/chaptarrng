@@ -95,7 +95,18 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             try
             {
                 var planned = commits.Where(commit => commit.PlannedUpgrade).ToArray();
-                var old = PlanOldUpgradeFiles(planned);
+                var kept = commits.Where(commit => commit.InPlace).Select(commit => commit.BookFile).ToArray();
+                var keptPaths = kept.SelectMany(file => (file.ReplicaPaths ?? new List<string>()).Prepend(file.Path))
+                    .Where(path => path.IsNotNullOrWhiteSpace()).Select(UpgradeJournal.CanonicalPath)
+                    .ToHashSet(PathEqualityComparer.Instance);
+                var keptIds = kept.Select(file => file.Id).Where(id => id > 0).ToHashSet();
+                foreach (var commit in planned)
+                {
+                    commit.DatabaseRowsToReplace.RemoveAll(file => keptIds.Contains(file.Id) ||
+                        keptPaths.Contains(UpgradeJournal.CanonicalPath(file.Path)));
+                }
+
+                var old = PlanOldUpgradeFiles(planned, keptPaths);
                 var transfers = PlanUpgradeTransfers(planned, old);
                 RequireRecoveredUpgradePaths(transfers.Select(transfer => transfer.Incoming.Final));
                 foreach (var commit in planned)
@@ -162,10 +173,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             return committed;
         }
 
-        private static UpgradeJournal.OldFile[] PlanOldUpgradeFiles(IEnumerable<PendingFileCommit> commits) =>
+        private static UpgradeJournal.OldFile[] PlanOldUpgradeFiles(IEnumerable<PendingFileCommit> commits, ISet<string> keptPaths) =>
             commits.SelectMany(commit => commit.DatabaseRowsToReplace.SelectMany(file =>
                     (file.ReplicaPaths ?? new List<string>()).Prepend(file.Path).Select(path => (Commit: commit, Path: path, File: file))))
-                .Where(item => item.Path.IsNotNullOrWhiteSpace() && File.Exists(item.Path))
+                .Where(item => item.Path.IsNotNullOrWhiteSpace() && File.Exists(item.Path) &&
+                    !keptPaths.Contains(UpgradeJournal.CanonicalPath(item.Path)))
                 .DistinctBy(item => UpgradeJournal.CanonicalPath(item.Path), PathEqualityComparer.Instance)
                 .Select(item => UpgradeJournal.OldFile.Create(item.Path, RecycleSubfolder(item.Commit, item.Path)) with
                 {

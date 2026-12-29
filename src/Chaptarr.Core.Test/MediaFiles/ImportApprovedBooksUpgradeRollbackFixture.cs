@@ -17,6 +17,18 @@ namespace Chaptarr.Core.Test.MediaFiles
         }
 
         [Test]
+        public void replacing_one_part_never_recycles_a_part_kept_by_the_batch()
+        {
+            var outcome = RunDuplicateImportScenario(Quality.M4B, Quality.M4B, fileCount: 2,
+                existingFileCount: 1, isManualImport: true, keepFirstPart: true);
+
+            Assert.That(outcome.Results.Select(result => result.Result), Is.All.EqualTo(ImportResultType.Imported));
+            Assert.That(outcome.ExistingFilesOnDisk, Is.True);
+            Assert.That(outcome.RecycleBin.DeletedFiles, Is.Empty);
+            Assert.That(outcome.MediaFileService.FilesByBook, Has.Count.EqualTo(2));
+        }
+
+        [Test]
         public void failed_second_transfer_restores_every_old_part_without_recycling()
         {
             var outcome = RunDuplicateImportScenario(Quality.MP3, Quality.M4B, fileCount: 2, blockSecondDestination: true);

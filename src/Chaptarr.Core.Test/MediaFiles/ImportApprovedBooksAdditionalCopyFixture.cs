@@ -2156,7 +2156,7 @@ namespace Chaptarr.Core.Test.MediaFiles
             bool isGeneratedConversion = false,
             string existingContent = "existing",
             string incomingContent = "incoming", bool blockSecondDestination = false, bool blockFirstDestination = false,
-            int failUpgradeTransferAt = 0, string incompletePart = null, bool withReplica = false, bool retryInterrupted = false, bool sameUpgradeNames = false)
+            int failUpgradeTransferAt = 0, string incompletePart = null, bool withReplica = false, bool retryInterrupted = false, bool sameUpgradeNames = false, bool keepFirstPart = false)
         {
             var tempDir = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"duplicate-import-{Guid.NewGuid():N}");
             var libraryDir = Path.Combine(tempDir, "library");
@@ -2259,7 +2259,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                     File.WriteAllText(replicaPath, existingContent);
                 }
 
-                var mediaFileService = new StubMediaFileService { AllowUpdates = existingAtDestination || existingUnmappedAtSource || sameUpgradeNames };
+                var mediaFileService = new StubMediaFileService { AllowUpdates = existingAtDestination || existingUnmappedAtSource || sameUpgradeNames || keepFirstPart };
                 var existingPaths = new List<string>();
                 for (var i = 0; i < (existingFileCount ?? fileCount); i++)
                 {
@@ -2298,8 +2298,13 @@ namespace Chaptarr.Core.Test.MediaFiles
                 var decisions = new List<ImportDecision<LocalBook>>();
                 for (var i = 0; i < fileCount; i++)
                 {
-                    var sourcePath = Path.Combine(incomingDir, $"part-{i + 1}{ExtensionForQuality(incomingQuality)}");
-                    File.WriteAllText(sourcePath, incomingContent);
+                    var keepPart = keepFirstPart && i == 0;
+                    var sourcePath = keepPart ? existingPaths[0] : Path.Combine(incomingDir, $"part-{i + 1}{ExtensionForQuality(incomingQuality)}");
+                    if (!keepPart)
+                    {
+                        File.WriteAllText(sourcePath, incomingContent);
+                    }
+
                     sourcePaths.Add(sourcePath);
                     if (existingUnmappedAtSource && i == 0)
                     {
@@ -2326,7 +2331,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                         PartCount = fileCount,
                         Quality = new QualityModel { Quality = incomingQuality, Revision = incomingRevision ?? new Revision() },
                         IsManualImport = isManualImport,
-                        ExistingFile = existingUnmappedAtSource,
+                        ExistingFile = existingUnmappedAtSource || keepPart,
                         IsGeneratedConversion = isGeneratedConversion,
                         Size = new FileInfo(sourcePath).Length,
                         Modified = File.GetLastWriteTimeUtc(sourcePath)

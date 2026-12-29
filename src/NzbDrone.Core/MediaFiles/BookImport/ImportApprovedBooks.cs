@@ -152,7 +152,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 return false;
             }
 
-            if (batchState != null && !batchState.RequireCompleteUpgrade &&
+            if (batchState != null &&
                 (batchState.ProtectedDestinationPaths.Contains(existingFile.Path) ||
                  (existingFile.Id > 0 && batchState.ProtectedFileIds.Contains(existingFile.Id))))
             {
@@ -769,6 +769,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                         RequireCompleteUpgrade = (bookDecisions.Count > 1 || (replaceExisting && newBookInstance == null && existingFiles.Count > 0)) &&
                             bookDecisions.Any(decision => !decision.Item.ExistingFile || decision.Item.IsGeneratedConversion)
                     };
+                    batchState.ProtectedDestinationPaths.UnionWith(bookDecisions.Select(decision => decision.Item.Path));
                     var firstTrackEvent = trackImportedEvents.Count;
                     var firstBookEvent = importedBookEventContexts.Count;
                     var firstConversionEvent = bookFileConvertedEvents.Count;
