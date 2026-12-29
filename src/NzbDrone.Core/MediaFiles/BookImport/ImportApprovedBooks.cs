@@ -100,6 +100,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         {
             public bool RequireCompleteUpgrade { get; init; }
             public bool HasRejectedReplacementParts { get; init; }
+            public string UpgradeFailureReason { get; set; }
             public Action<LocalBook, Book, Edition> LogShelfRouting { get; set; }
             public HashSet<string> ProtectedDestinationPaths { get; } = new(StringComparer.OrdinalIgnoreCase);
             public HashSet<int> ProtectedFileIds { get; } = new();
@@ -888,12 +889,21 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     }
                 }
 
-                if (batchState.RequireCompleteUpgrade &&
-                    (bookImportResults.Any(result => result.Result != ImportResultType.Imported) ||
-                     (pendingFileCommits.Any(commit => commit.PlannedUpgrade) &&
-                      !CommitBookUpgrade(bookFilesToAdd, pendingFileCommits, batchState, cancellationToken))))
+                void CleanFailedCommit(bool rollbackComplete) =>
+                    CleanupFailedBookCommit(createdNewBookInstance, newBookInstance, newEdition,
+                        conversionDownloadId, conversionWorkFolder, rollbackComplete);
+
+                var planningFailed = batchState.RequireCompleteUpgrade && bookImportResults.Any(result => result.Result != ImportResultType.Imported);
+                if (batchState.RequireCompleteUpgrade && (planningFailed ||
+                    (pendingFileCommits.Any(commit => commit.PlannedUpgrade) &&
+                     !CommitBookUpgrade(bookFilesToAdd, pendingFileCommits, batchState, cancellationToken, CleanFailedCommit))))
                 {
-                    RejectPreparedUpgrade(bookImportResults, importResults);
+                    if (planningFailed)
+                    {
+                        CleanFailedCommit(true);
+                    }
+
+                    RejectPreparedUpgrade(bookImportResults, importResults, batchState.UpgradeFailureReason);
                     trackImportedEvents.RemoveRange(firstTrackEvent, trackImportedEvents.Count - firstTrackEvent);
                     importedBookEventContexts.RemoveRange(firstBookEvent, importedBookEventContexts.Count - firstBookEvent);
                     bookFileConvertedEvents.RemoveRange(firstConversionEvent, bookFileConvertedEvents.Count - firstConversionEvent);
@@ -931,6 +941,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                         catch
                         {
                             RollbackPendingFileCommits(pendingFileCommits);
+                            CleanFailedCommit(true);
                             throw;
                         }
 

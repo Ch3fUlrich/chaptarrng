@@ -16,6 +16,23 @@ namespace Chaptarr.Core.Test.MediaFiles
             }
         }
 
+        [Test]
+        public void upgrade_checks_the_combined_size_before_staging_the_first_part()
+        {
+            var outcome = RunDuplicateImportScenario(Quality.MP3, Quality.M4B, fileCount: 2,
+                batchFreeSpace: 100L * 1024 * 1024 + 12);
+
+            Assert.That(outcome.TransferCalls, Is.Zero);
+            Assert.That(outcome.Results.Select(result => result.Result), Is.All.EqualTo(ImportResultType.Skipped));
+            Assert.That(outcome.ExistingFilesOnDisk, Is.True);
+        }
+
+        [Test]
+        public void failed_copy_commit_cleans_up_the_new_book_instance()
+        {
+            RunDuplicateImportScenario(Quality.MP3, Quality.M4B, fileCount: 2, upgradeAllowed: false, failCopyCommit: true);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void named_manual_import_moves_tracked_parts_only_to_free_destinations(bool occupied)

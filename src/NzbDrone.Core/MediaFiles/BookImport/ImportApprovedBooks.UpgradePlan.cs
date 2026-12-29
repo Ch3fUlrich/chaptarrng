@@ -114,8 +114,9 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         }
 
         private bool CommitBookUpgrade(List<BookFile> filesToAdd, List<PendingFileCommit> commits,
-            BookImportBatchState batch, CancellationToken cancellationToken)
+            BookImportBatchState batch, CancellationToken cancellationToken, Action<bool> cleanupFailedCommit)
         {
+            var rollbackComplete = true;
             var committed = false;
             var persisting = false;
             Exception persistenceError = null;
@@ -138,10 +139,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 var old = PlanOldUpgradeFiles(planned, keptPaths);
                 var transfers = PlanUpgradeTransfers(planned, old);
                 RequireRecoveredUpgradePaths(transfers.Select(transfer => transfer.Incoming.Final));
-                var incoming = transfers.Select(transfer => transfer.Incoming).ToArray();
+                var stagedFiles = transfers.Select(transfer => transfer.Incoming).ToArray();
+                RequireUpgradeFreeSpace(stagedFiles);
                 if (_rootFolderService != null)
                 {
-                    journal = PrepareLibraryUpgrade(planned, incoming, old);
+                    journal = PrepareLibraryUpgrade(planned, stagedFiles, old);
                 }
 
                 foreach (var commit in planned)
@@ -149,7 +151,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     _bookFileMover.PrepareUpgradeFolder(commit.BookFile, commit.LocalBook);
                 }
 
-                journal ??= UpgradeJournal.Prepare(incoming, old);
+                journal ??= UpgradeJournal.Prepare(stagedFiles, old);
                 foreach (var (commit, incoming, primary) in transfers)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -184,6 +186,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     persistenceError = ex;
                 }
 
+                batch.UpgradeFailureReason = ex.Message;
                 _logger.Error(ex, "Book upgrade failed. Originals and download files are retained for recovery.");
             }
             finally
@@ -194,15 +197,19 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     {
                         // Read the transaction receipt even on failure: a lost database connection
                         // can report an error after the server has durably committed.
-                        journal.Finish(id => committed = committed || media?.HasUpgradeCommit(id) == true,
+                        rollbackComplete = journal.Finish(id => committed = committed || media?.HasUpgradeCommit(id) == true,
                             id => media?.ClearUpgradeCommit(id), _recycleBinProvider, _logger, path => UpgradeRecoveryService.GetTrackedFile(_mediaFileService, path));
                     }
                 }
             }
 
-            if (!committed && persistenceError != null)
+            if (!committed)
             {
-                ExceptionDispatchInfo.Capture(persistenceError).Throw();
+                cleanupFailedCommit(rollbackComplete);
+                if (persistenceError != null)
+                {
+                    ExceptionDispatchInfo.Capture(persistenceError).Throw();
+                }
             }
 
             return committed;
@@ -289,7 +296,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             return root.IsNotNullOrWhiteSpace() && root.IsParentPath(directory) ? root.GetRelativePath(directory) : string.Empty;
         }
 
-        private static void RejectPreparedUpgrade(List<ImportResult> groupResults, List<ImportResult> allResults)
+        private static void RejectPreparedUpgrade(List<ImportResult> groupResults, List<ImportResult> allResults, string reason)
         {
             var offset = allResults.Count - groupResults.Count;
             for (var i = 0; i < groupResults.Count; i++)
@@ -297,7 +304,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 if (groupResults[i].Result == ImportResultType.Imported)
                 {
                     allResults[offset + i] = new ImportResult(groupResults[i].ImportDecision,
-                        "Upgrade deferred because the complete replacement could not be committed.");
+                        reason ?? "Upgrade deferred because the complete replacement could not be committed.");
                 }
             }
         }
