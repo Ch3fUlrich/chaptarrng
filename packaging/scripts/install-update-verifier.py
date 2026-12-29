@@ -54,6 +54,14 @@ def download_source(manifest):
                 "3",
                 "--max-time",
                 "60",
+                # codeload can stall while streaming the pinned source archive.
+                # Retry transient curl failures with a bounded total retry window.
+                "--retry",
+                "3",
+                "--retry-delay",
+                "2",
+                "--retry-max-time",
+                "180",
                 "--max-filesize",
                 str(MAX_SOURCE_ARCHIVE_SIZE),
                 "--output",

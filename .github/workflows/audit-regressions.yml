@@ -73,6 +73,7 @@ jobs:
           python3 scripts/test-audit-policy.py
           python3 scripts/test-postgres-test-results.py
           python3 packaging/scripts/test_release_update_bundles.py
+          python3 packaging/scripts/test_install_update_verifier.py
           python3 scripts/test_workflow_runner_policy.py
       - name: Retain regression evidence
         if: always()
