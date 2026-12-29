@@ -14,6 +14,9 @@
 // Workbox replaces this reference with the generated manifest at build time.
 // eslint-disable-next-line no-underscore-dangle, no-unused-vars
 const _WB_MANIFEST = self.__WB_MANIFEST || [];
+if (!Array.isArray(_WB_MANIFEST)) {
+  throw new Error('Workbox precache manifest must be an array.');
+}
 
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { setCacheNameDetails } from 'workbox-core';

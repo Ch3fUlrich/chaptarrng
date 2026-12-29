@@ -214,12 +214,9 @@ module.exports = (env) => {
         new InjectManifest({
           swSrc: path.join(srcFolder, 'sw.js'),
           swDest: 'sw.js',
-          // Do NOT include large font/image copies that FileManagerPlugin handles
-          // separately — only webpack-emitted JS/CSS chunks go into the manifest.
-          exclude: [
-            /\.(?:png|jpe?g|gif|svg|ico|woff2?|ttf|otf|eot)$/i,
-            /robots\.txt$/
-          ]
+          // HTTP Basic Auth blocks unauthenticated install-time precache
+          // requests. Exclude every asset so runtime caching handles requests.
+          exclude: [/.*/]
         }) :
         null
     ].filter(Boolean),
