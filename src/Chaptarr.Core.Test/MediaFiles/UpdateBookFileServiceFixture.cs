@@ -44,12 +44,14 @@ namespace Chaptarr.Core.Test.MediaFiles
         private class ConfigServiceProxy : DispatchProxy
         {
             public FileDateType FileDate { get; set; } = FileDateType.BookReleaseDate;
+            public bool AllowLibraryChanges { get; set; } = true;
 
             protected override object Invoke(MethodInfo targetMethod, object[] args)
             {
                 return targetMethod?.Name switch
                 {
                     "get_FileDate" => FileDate,
+                    "get_AllowReplacingAndMovingLibraryFiles" => AllowLibraryChanges,
                     _ => throw new NotImplementedException($"Unexpected call to IConfigService.{targetMethod?.Name}")
                 };
             }
@@ -197,6 +199,15 @@ namespace Chaptarr.Core.Test.MediaFiles
 
             BuildService().ChangeFileDateForFile(bookFile, new Author(), book);
 
+            Assert.That(_callLog, Is.Empty);
+        }
+
+        [Test]
+        public void scanned_files_should_keep_their_dates_when_library_changes_are_off()
+        {
+            _configProxy.AllowLibraryChanges = false;
+
+            Assert.DoesNotThrow(() => BuildService().Handle(new AuthorScannedEvent(new Author())));
             Assert.That(_callLog, Is.Empty);
         }
 

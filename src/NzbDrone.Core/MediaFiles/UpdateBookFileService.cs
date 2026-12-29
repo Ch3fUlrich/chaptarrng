@@ -109,7 +109,7 @@ namespace NzbDrone.Core.MediaFiles
 
         public void Handle(AuthorScannedEvent message)
         {
-            if (_configService.FileDate == FileDateType.None)
+            if (!_configService.AllowReplacingAndMovingLibraryFiles || _configService.FileDate == FileDateType.None)
             {
                 return;
             }
