@@ -14,4 +14,14 @@ For a new adult novel without genre metadata, an author's established adult shel
 
 Language is checked independently. The indexer's release language, release and file names, and embedded language tags supply language evidence. Conflicting explicit languages, or an explicit language that disagrees with the matched edition, wanted version, or existing shelf, hold the audiobook. Edition and book metadata are used when the release and files supply no language.
 
-Manual import uses the same shelf decision even when the operator selects the author, book, or edition. To choose a destination explicitly, enter an absolute folder inside a registered audiobook root in the manual import dialog. The manual import command accepts the same path in `destinationFolder`. The usual book and file naming applies inside that folder. Manual import keeps other versions by default. Replacement requires the explicit Replace Existing Files option.
+Manual import uses the same shelf decision even when the operator selects the author, book, or edition. To choose a destination explicitly, enter an absolute folder inside a registered audiobook root in the manual import dialog. The manual import command accepts the same path in `destinationFolder`. The usual book and file naming applies inside that folder. Manual import keeps other versions by default. Replacement also requires the explicit Replace Existing Files option.
+
+## Adding books to a write-enabled library
+
+**Allow replacing and moving library files** defaults to Off. Administrators can read and save `allowReplacingAndMovingLibraryFiles` through `GET /api/v1/config/mediamanagement` and `PUT /api/v1/config/mediamanagement/1`.
+
+With the setting Off, imports can add books. Replacement, relocation of a tracked file, author moves with files, tracked-file renames, and conversion of files already in the library are blocked. Explicit deletion works as usual. Automatic searches, RSS, and unattended indexer pushes skip releases when the library already has that media type for the book.
+
+A new import commits each part as it is filed. Copies and hard links use the media management settings. A multipart move keeps the download sources until all parts succeed. A retry can recognize parts already committed from the same source. An occupied destination is never overwritten. A byte-identical untracked file can be registered in place. If interruption leaves an incomplete file at the destination, inspect the collision before retrying. New imports create no replacement journal and do not depend on filesystem birth time. Existing replacement journals are held for review while the setting is Off.
+
+**Leave On for disposable test libraries only.** On enables the previous replacement journal and file-moving behavior. An interruption during staging can leave files whose identities were never written to the journal. Recovery can also lose track of files across remounts when device identifiers change. Those gaps can leave a replacement unfinished or require manual identification of the original files.
