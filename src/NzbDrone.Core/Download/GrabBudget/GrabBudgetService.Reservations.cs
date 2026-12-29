@@ -11,7 +11,8 @@ namespace NzbDrone.Core.Download.GrabBudget
         private static readonly object ReservationLock = new();
         private int _inFlight;
         private bool _recoveredReservations;
-        private readonly Queue<long> _awaitingQueueRefresh = new();
+        private static readonly TimeSpan QueueRefreshGrace = TimeSpan.FromMinutes(5);
+        private readonly Queue<(long Completion, DateTime Expires)> _awaitingQueueRefresh = new();
 
         public (GrabBudgetResult Budget, GrabBudgetReservation Reservation) ReserveGrab(
             int grabbedThisRun, int activeQueueCount, bool interactive = false)
@@ -25,6 +26,11 @@ namespace NzbDrone.Core.Download.GrabBudget
 
                 RecoverUnfinishedReservations();
                 var now = _clock.UtcNow;
+                while (_awaitingQueueRefresh.TryPeek(out var pending) && pending.Expires <= now)
+                {
+                    _awaitingQueueRefresh.Dequeue();
+                }
+
                 var limitsQueue = _configService.GrabBudgetMaxActiveQueue > 0;
                 var queueCount = limitsQueue
                     ? Math.Max(activeQueueCount, (_queueService?.GetQueue()?.Count ?? activeQueueCount) + _awaitingQueueRefresh.Count) + _inFlight
@@ -53,7 +59,7 @@ namespace NzbDrone.Core.Download.GrabBudget
                     {
                         if (_queueService != null && _configService.GrabBudgetMaxActiveQueue > 0)
                         {
-                            _awaitingQueueRefresh.Enqueue(Stopwatch.GetTimestamp());
+                            _awaitingQueueRefresh.Enqueue((Stopwatch.GetTimestamp(), _clock.UtcNow + QueueRefreshGrace));
                         }
 
                         _repository.Update(new GrabBudgetLog { Id = entry.Id, GrabbedAt = entry.GrabbedAt });
@@ -93,7 +99,7 @@ namespace NzbDrone.Core.Download.GrabBudget
             {
                 // Incremental queue updates and polls which began before the grab can miss it.
                 while (message.ClientPollStarted is { } pollStarted &&
-                       _awaitingQueueRefresh.TryPeek(out var completed) && completed <= pollStarted)
+                       _awaitingQueueRefresh.TryPeek(out var completed) && completed.Completion <= pollStarted)
                 {
                     _awaitingQueueRefresh.Dequeue();
                 }

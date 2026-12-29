@@ -13,6 +13,7 @@ using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.GrabBudget;
 using NzbDrone.Core.Qualities;
 using NzbDrone.Core.Lifecycle;
+using NzbDrone.Core.Queue;
 
 namespace Chaptarr.Core.Test.Download
 {
@@ -151,6 +152,26 @@ namespace Chaptarr.Core.Test.Download
                 await first;
             }
         }
+        [Test]
+        public void completed_grabs_stop_reserving_queue_space_if_polls_never_succeed()
+        {
+            var now = Now;
+            var clock = new Mock<IGrabBudgetClock>();
+            clock.SetupGet(value => value.UtcNow).Returns(() => now);
+            var repo = InMemoryGrabBudgetLogRepository.Create();
+            var config = GrabBudgetConfigProxy.Create(enabled: true, maxPerDay: 5, maxActiveQueue: 1);
+            var service = new GrabBudgetService((IGrabBudgetLogRepository)repo, config, clock.Object,
+                LogManager.GetCurrentClassLogger(), queueService: Mock.Of<IQueueService>());
+
+            service.ReserveGrab(0, 0).Reservation.Complete();
+            Assert.That(service.ReserveGrab(0, 0).Budget.StopReason, Is.EqualTo(GrabBudgetStopReason.MaxActiveQueueReached));
+
+            now = now.AddMinutes(5);
+            using var slot = service.ReserveGrab(0, 0).Reservation;
+            Assert.That(slot, Is.Not.Null);
+            Assert.That(service.GrabsInLastDay(now), Is.EqualTo(2));
+        }
+
         [Test]
         public void startup_releases_only_unfinished_reservations()
         {
