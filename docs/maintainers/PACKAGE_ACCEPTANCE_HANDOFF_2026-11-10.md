@@ -1,5 +1,16 @@
 # Package acceptance handoff — 2026-11-10
 
+## Current Unraid source note — 2026-12-23
+
+The duplicate `packaging/unraid/` tree was removed after Community Applications
+found duplicate ChaptarrNG templates. The current fresh-install source is
+[`templates/chaptarrng.xml`](../../templates/chaptarrng.xml); the retained
+BookshelfNG migration source is
+[`packaging/legacy/unraid/bookshelfng.xml`](../../packaging/legacy/unraid/bookshelfng.xml).
+The old `packaging/unraid/README.md` cited in the historical handoff below no
+longer exists. This source change does not establish an installed Unraid host
+update, Community Applications catalog, or rollback acceptance.
+
 This is the execution checklist for a local agent with disposable platform VMs.
 It distinguishes the **published ChaptarrNG v0.9.995 release** from the
 **unpublished BookshelfNG identity-bridge candidates**. Do not publish or

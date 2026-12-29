@@ -506,9 +506,12 @@ explicit migration gates. YunoHost package and release publishing have been
 retired from source, while already-published assets and the external package
 repository remain untouched.
 
-The fork also maintains an [Unraid Community Applications
-package](https://github.com/snapetech-org/chaptarrng-unraid). Check its instructions
-for supported architectures, paths, and upgrade steps.
+The fork includes an Unraid Community Applications fresh-install template at
+[`templates/chaptarrng.xml`](../templates/chaptarrng.xml) and keeps the separate
+BookshelfNG migration template at
+[`packaging/legacy/unraid/bookshelfng.xml`](../packaging/legacy/unraid/bookshelfng.xml).
+The former `chaptarrng-unraid` companion repository was removed on 2026-12-23;
+see the Unraid section in the README for current catalog status and verification.
 
 ## ChaptarrNG retirement gates
 

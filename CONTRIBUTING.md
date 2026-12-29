@@ -79,10 +79,13 @@ yarn watch
 
 ### Unraid package synchronization
 
-After cloning, run `scripts/install-package-sync-hook.sh` once. The post-commit
-hook mirrors committed files from `packaging/unraid/` into the sibling
-`chaptarrng-unraid` checkout and pushes the package update to its `main` branch.
-Set `CHAPTARRNG_UNRAID_REPO` if that checkout is elsewhere.
+The post-commit package sync hook is retained for the BookshelfNG repository.
+ChaptarrNG's Community Applications source is `ca_profile.xml` and
+`templates/chaptarrng.xml` in this repository. The duplicate `packaging/unraid/`
+tree and the `chaptarrng-unraid` companion repository were removed on
+2026-12-23. Do not install the package sync hook in this repository; the sync
+script intentionally skips because ChaptarrNG no longer has a companion source
+tree. See the Unraid section in the README for current catalog status.
 
 ### Development Tips
 - Frontend code is in `/frontend` (React)
