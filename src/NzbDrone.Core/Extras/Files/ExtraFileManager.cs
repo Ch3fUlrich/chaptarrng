@@ -68,7 +68,21 @@ namespace NzbDrone.Core.Extras.Files
                 transferMode = _configService.CopyUsingHardlinks ? TransferMode.HardLinkOrCopy : TransferMode.Copy;
             }
 
-            _diskTransferService.TransferFile(path, newFileName, transferMode, true);
+            var overwrite = CanOverwriteExtraFiles;
+            try
+            {
+                if (!overwrite && SkipOccupiedExtraPath(newFileName))
+                {
+                    return null;
+                }
+
+                _diskTransferService.TransferFile(path, newFileName, transferMode, overwrite);
+            }
+            catch (Exception ex) when (!overwrite && ex is DestinationAlreadyExistsException or FileAlreadyExistsException)
+            {
+                LogOccupiedExtraPath(newFileName);
+                return null;
+            }
 
             var preferredBase = ExtraFilePathHelper.GetPreferredBasePath(author, bookFile);
             if (!ExtraFilePathHelper.TryGetRelativePath(author, newFileName, out var relativePath, out _, preferredBase))
@@ -85,6 +99,21 @@ namespace NzbDrone.Core.Extras.Files
                 Extension = extension
             };
         }
+
+        protected bool CanOverwriteExtraFiles => _configService?.AllowReplacingAndMovingLibraryFiles == true;
+
+        protected bool SkipOccupiedExtraPath(string path)
+        {
+            if (CanOverwriteExtraFiles || !_diskProvider.FileExists(path))
+            {
+                return false;
+            }
+
+            LogOccupiedExtraPath(path);
+            return true;
+        }
+
+        protected void LogOccupiedExtraPath(string path) => _logger.Debug("Extra file already exists, skipping: {0}", path);
 
         protected TExtraFile MoveFile(Author author, BookFile bookFile, TExtraFile extraFile, string fileNameSuffix = null)
         {

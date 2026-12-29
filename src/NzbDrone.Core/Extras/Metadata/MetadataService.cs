@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net;
 using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
@@ -16,7 +15,7 @@ using NzbDrone.Core.MediaFiles;
 
 namespace NzbDrone.Core.Extras.Metadata
 {
-    public class MetadataService : ExtraFileManager<MetadataFile>
+    public partial class MetadataService : ExtraFileManager<MetadataFile>
     {
         private readonly IMetadataFactory _metadataFactory;
         private readonly ICleanMetadataService _cleanMetadataService;
@@ -282,11 +281,23 @@ namespace NzbDrone.Core.Extras.Metadata
             }
 
             var fullPath = Path.Combine(author.Path, authorMetadata.RelativePath);
+            if (SkipOccupiedExtraPath(fullPath))
+            {
+                return null;
+            }
 
-            _otherExtraFileRenamer.RenameOtherExtraFile(author, fullPath);
+
+            if (CanOverwriteExtraFiles)
+            {
+                _otherExtraFileRenamer.RenameOtherExtraFile(author, fullPath);
+            }
+
 
             _logger.Debug("Writing Author Metadata to: {0}", fullPath);
-            SaveMetadataFile(fullPath, authorMetadata.Contents);
+            if (!SaveMetadataFile(fullPath, authorMetadata.Contents))
+            {
+                return null;
+            }
 
             metadata.Hash = hash;
             metadata.RelativePath = authorMetadata.RelativePath;
@@ -306,6 +317,11 @@ namespace NzbDrone.Core.Extras.Metadata
 
             var basePath = ExtraFilePathHelper.GetPreferredBasePath(author, bookFile);
             var fullPath = Path.Combine(basePath, trackMetadata.RelativePath);
+            if (SkipOccupiedExtraPath(fullPath))
+            {
+                return null;
+            }
+
             var hash = trackMetadata.Contents.SHA256Hash();
 
             var existingMetadata = GetMetadataFile(author, existingMetadataFiles, c => c.Type == MetadataType.BookMetadata &&
@@ -314,7 +330,7 @@ namespace NzbDrone.Core.Extras.Metadata
             if (existingMetadata != null)
             {
                 var existingFullPath = ExtraFilePathHelper.ResolveFullPath(author, existingMetadata.RelativePath, _diskProvider.FileExists, basePath);
-                if (fullPath.PathNotEquals(existingFullPath))
+                if (CanOverwriteExtraFiles && fullPath.PathNotEquals(existingFullPath))
                 {
                     if (!_diskProvider.FileExists(existingFullPath))
                     {
@@ -382,10 +398,17 @@ namespace NzbDrone.Core.Extras.Metadata
                 return null;
             }
 
-            _otherExtraFileRenamer.RenameOtherExtraFile(author, fullPath);
+            if (CanOverwriteExtraFiles)
+            {
+                _otherExtraFileRenamer.RenameOtherExtraFile(author, fullPath);
+            }
+
 
             _logger.Debug("Writing Track Metadata to: {0}", fullPath);
-            SaveMetadataFile(fullPath, trackMetadata.Contents);
+            if (!SaveMetadataFile(fullPath, trackMetadata.Contents))
+            {
+                return null;
+            }
 
             metadata.Hash = hash;
 
@@ -406,7 +429,10 @@ namespace NzbDrone.Core.Extras.Metadata
                     continue;
                 }
 
-                _otherExtraFileRenamer.RenameOtherExtraFile(author, fullPath);
+                if (CanOverwriteExtraFiles)
+                {
+                    _otherExtraFileRenamer.RenameOtherExtraFile(author, fullPath);
+                }
 
                 var metadata = GetMetadataFile(author, existingMetadataFiles, c => c.Type == MetadataType.AuthorImage &&
                                                                               c.RelativePath == image.RelativePath) ??
@@ -439,6 +465,11 @@ namespace NzbDrone.Core.Extras.Metadata
             foreach (var image in consumer.BookImages(author, bookFile))
             {
                 var fullPath = Path.Combine(basePath, image.RelativePath);
+                if (SkipOccupiedExtraPath(fullPath))
+                {
+                    continue;
+                }
+
                 var sourceHash = image.Url.SHA256Hash();
                 var existingMetadata = existingMetadataFiles.FirstOrDefault(c => c.Type == MetadataType.BookImage &&
                                                                                  c.BookId == bookFile.Edition.BookId &&
@@ -471,7 +502,10 @@ namespace NzbDrone.Core.Extras.Metadata
                     }
                 }
 
-                _otherExtraFileRenamer.RenameOtherExtraFile(author, fullPath);
+                if (CanOverwriteExtraFiles)
+                {
+                    _otherExtraFileRenamer.RenameOtherExtraFile(author, fullPath);
+                }
 
                 var metadata = GetMetadataFile(author, existingMetadataFiles, c => c.Type == MetadataType.BookImage &&
                                                                                   c.BookId == bookFile.Edition.BookId &&
@@ -497,65 +531,6 @@ namespace NzbDrone.Core.Extras.Metadata
             }
 
             return result;
-        }
-
-        private bool DownloadImage(Author author, ImageFileResult image)
-        {
-            return DownloadImage(author, image, author.Path);
-        }
-
-        private bool DownloadImage(Author author, ImageFileResult image, string basePath)
-        {
-            return DownloadImage(author, image, basePath, false);
-        }
-
-        private bool DownloadImage(Author author, ImageFileResult image, string basePath, bool overwrite)
-        {
-            var fullPath = Path.Combine(basePath, image.RelativePath);
-            var downloaded = true;
-
-            try
-            {
-                if (image.Url.StartsWith("http"))
-                {
-                    _httpClient.DownloadFile(image.Url, fullPath);
-                }
-                else if (_diskProvider.FileExists(image.Url))
-                {
-                    _diskProvider.CopyFile(image.Url, fullPath, overwrite);
-                }
-                else
-                {
-                    downloaded = false;
-                }
-
-                if (downloaded)
-                {
-                    _mediaFileAttributeService.SetFilePermissions(fullPath);
-                }
-
-                return downloaded;
-            }
-            catch (HttpException ex)
-            {
-                _logger.Warn(ex, "Couldn't download image {0} for {1}. {2}", image.Url, author, ex.Message);
-            }
-            catch (WebException ex)
-            {
-                _logger.Warn(ex, "Couldn't download image {0} for {1}. {2}", image.Url, author, ex.Message);
-            }
-            catch (Exception ex)
-            {
-                _logger.Error(ex, "Couldn't download image {0} for {1}", image.Url, author);
-            }
-
-            return false;
-        }
-
-        private void SaveMetadataFile(string path, string contents)
-        {
-            _diskProvider.WriteAllText(path, contents);
-            _mediaFileAttributeService.SetFilePermissions(path);
         }
 
         private MetadataFile GetMetadataFile(Author author, List<MetadataFile> existingMetadataFiles, Func<MetadataFile, bool> predicate)

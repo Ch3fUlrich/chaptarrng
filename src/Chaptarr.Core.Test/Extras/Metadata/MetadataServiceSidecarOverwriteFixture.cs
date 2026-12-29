@@ -23,7 +23,7 @@ using NzbDrone.Core.Validation;
 namespace Chaptarr.Core.Test.Extras.Metadata
 {
     [TestFixture]
-    public class MetadataServiceSidecarOverwriteFixture
+    public partial class MetadataServiceSidecarOverwriteFixture
     {
         [Test]
         public void should_not_overwrite_existing_untracked_book_metadata()
@@ -76,42 +76,6 @@ namespace Chaptarr.Core.Test.Extras.Metadata
             {
                 Assert.That(result, Is.Null);
                 Assert.That(disk.TextFiles["/library/A Author/A Book/metadata.json"], Is.EqualTo("old"));
-                Assert.That(disk.DeletedMetadataIds, Is.Empty);
-            });
-        }
-
-        [Test]
-        public void should_update_existing_tracked_book_metadata_when_file_still_matches_previous_hash()
-        {
-            var disk = new TestDisk();
-            disk.TextFiles["/library/A Author/A Book/metadata.json"] = "old";
-            var subject = CreateSubject(disk);
-            var consumer = new TestMetadataConsumer
-            {
-                Metadata = new MetadataFileResult("A Book/metadata.json", "new", overwriteExisting: true)
-            };
-            var existingMetadataFiles = new List<MetadataFile>
-            {
-                new MetadataFile
-                {
-                    Id = 51,
-                    AuthorId = 10,
-                    BookId = 20,
-                    BookFileId = 40,
-                    Consumer = consumer.GetType().Name,
-                    Type = MetadataType.BookMetadata,
-                    RelativePath = "A Book/metadata.json",
-                    Hash = "old".SHA256Hash()
-                }
-            };
-
-            var result = InvokeProcessBookMetadata(subject, consumer, BuildAuthor(), BuildBookFile(), existingMetadataFiles);
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(result, Is.Not.Null);
-                Assert.That(result.Hash, Is.EqualTo("new".SHA256Hash()));
-                Assert.That(disk.TextFiles["/library/A Author/A Book/metadata.json"], Is.EqualTo("new"));
                 Assert.That(disk.DeletedMetadataIds, Is.Empty);
             });
         }
@@ -325,10 +289,10 @@ namespace Chaptarr.Core.Test.Extras.Metadata
             });
         }
 
-        private static MetadataService CreateSubject(TestDisk disk, IMetadata consumer = null)
+        private static MetadataService CreateSubject(TestDisk disk, IMetadata consumer = null, bool allowLibraryChanges = true)
         {
             return new MetadataService(
-                configService: null,
+                configService: Moq.Mock.Of<IConfigService>(config => config.AllowReplacingAndMovingLibraryFiles == allowLibraryChanges),
                 diskProvider: disk.DiskProvider,
                 diskTransferService: null,
                 recycleBinProvider: null,

@@ -92,7 +92,11 @@ namespace NzbDrone.Core.Extras
                 filteredFilenames.Add(matchingFilename);
             }
 
-            foreach (var matchingFilename in filteredFilenames)
+            var candidates = _configService.AllowReplacingAndMovingLibraryFiles
+                ? filteredFilenames
+                : filteredFilenames.DistinctBy(Path.GetExtension, StringComparer.OrdinalIgnoreCase);
+
+            foreach (var matchingFilename in candidates)
             {
                 var extension = Path.GetExtension(matchingFilename);
                 if (string.IsNullOrWhiteSpace(extension) || !wantedExtensions.Contains(extension))

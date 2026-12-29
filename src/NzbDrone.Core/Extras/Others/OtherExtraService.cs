@@ -175,6 +175,10 @@ namespace NzbDrone.Core.Extras.Others
         public override ExtraFile Import(Author author, BookFile bookFile, string path, string extension, bool readOnly)
         {
             var extraFile = ImportFile(author, bookFile, path, readOnly, extension, null);
+            if (extraFile == null)
+            {
+                return null;
+            }
 
             _mediaFileAttributeService.SetFilePermissions(path);
             _otherExtraFileService.Upsert(extraFile);
