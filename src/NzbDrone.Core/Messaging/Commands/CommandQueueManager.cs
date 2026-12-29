@@ -75,7 +75,8 @@ namespace NzbDrone.Core.Messaging.Commands
             _knownTypes = knownTypes;
             _logger = logger;
 
-            _commandQueue = new CommandQueue(GetDiskAccessGroupLimit, () => CommandExecutor.ThreadLimit);
+            _commandQueue = new CommandQueue(GetDiskAccessGroupLimit, () => CommandExecutor.ThreadLimit,
+                CommandQueue.ParseAuthorSearchLimit(Environment.GetEnvironmentVariable("CHAPTARR_AUTHOR_SEARCH_LIMIT")));
             _cancellationTokenSources = new ConcurrentDictionary<int, CancellationTokenSource>();
         }
 
