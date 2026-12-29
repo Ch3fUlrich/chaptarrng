@@ -71,6 +71,52 @@ namespace Chaptarr.Core.Test.MediaFiles
             }
         }
 
+        [Test]
+        [Platform("Linux")]
+        public void a_damaged_root_journal_keeps_only_its_folder_and_scan_follows_linked_books()
+        {
+            var shelf = Directory.CreateTempSubdirectory("example-scan-root-");
+            var external = Directory.CreateTempSubdirectory("example-linked-books-");
+            try
+            {
+                File.WriteAllText(Path.Combine(shelf.FullName, ".damaged.chaptarr-upgrade-journal"), "{");
+                File.WriteAllText(Path.Combine(shelf.FullName, "Root book.m4b"), "root");
+                var child = shelf.CreateSubdirectory("Book").FullName;
+                var book = Path.Combine(child, "Book.m4b");
+                File.WriteAllText(book, "book");
+                File.WriteAllText(Path.Combine(child, "._Book.m4b"), "metadata");
+                var linked = Path.Combine(shelf.FullName, "Linked");
+                Directory.CreateSymbolicLink(linked, external.FullName);
+                File.WriteAllText(Path.Combine(external.FullName, "Other book.m4b"), "linked book");
+
+                var disk = new Mock<IDiskProvider>();
+                disk.Setup(x => x.GetFiles(It.IsAny<string>(), false)).Returns((string folder, bool _) => Directory.EnumerateFiles(folder));
+                disk.Setup(x => x.GetDirectories(It.IsAny<string>())).Returns((string folder) => Directory.EnumerateDirectories(folder));
+                var unreadable = new HashSet<string>();
+                var held = new HashSet<string>();
+                var walker = new UpgradeScanWalker(disk.Object, null, null, Logger);
+
+                var found = walker.Enumerate(shelf.FullName, shelf.FullName, unreadable, held).ToArray();
+
+                Assert.That(found, Is.EquivalentTo(new[] { book, Path.Combine(linked, "Other book.m4b") }));
+                Assert.That(unreadable, Is.Empty);
+                Assert.That(held, Is.EquivalentTo(new[] { shelf.FullName }));
+                var media = new Mock<IMediaFileService>();
+                var keep = new BookFile { Id = 1, Path = Path.Combine(shelf.FullName, "Missing root.m4b") };
+                var remove = new BookFile { Id = 2, Path = Path.Combine(child, "Missing child.m4b") };
+                media.Setup(service => service.GetFilesWithBasePath(shelf.FullName, null)).Returns(new List<BookFile> { keep, remove });
+                new MediaFileTableCleanupService(media.Object, disk.Object, Logger)
+                    .Clean(shelf.FullName, found.ToList(), null, unreadable, held);
+                media.Verify(service => service.DeleteMany(It.Is<List<BookFile>>(files => files.SequenceEqual(new[] { remove })),
+                    DeleteMediaFileReason.MissingFromDisk), Times.Once);
+            }
+            finally
+            {
+                shelf.Delete(recursive: true);
+                external.Delete(recursive: true);
+            }
+        }
+
         private static IEnumerable<string> Denied()
         {
             yield return "example-lazy-entry";

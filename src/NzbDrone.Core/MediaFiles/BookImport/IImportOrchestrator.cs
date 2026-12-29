@@ -27,6 +27,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         public List<string> Errors { get; set; } = new List<string>();
         public List<string> ScannedFilePaths { get; set; } = new List<string>();
         public bool CleanupSafe { get; set; }
+        public IReadOnlyCollection<string> RetainedFolders { get; set; } = Array.Empty<string>();
         public IReadOnlyCollection<string> UnreadableFolders { get; set; } = Array.Empty<string>();
     }
 

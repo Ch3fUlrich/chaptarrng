@@ -27,42 +27,26 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             _libraryRoots = libraryRoots ?? Array.Empty<string>();
         }
 
-        public IEnumerable<string> Enumerate(string folder, string root, ISet<string> unreadable)
+        public IEnumerable<string> Enumerate(string folder, string root, ISet<string> unreadable, ISet<string> retained = null)
         {
-            var stack = new Stack<string>();
-            var visited = new HashSet<string>(PathEqualityComparer.Instance);
+            var stack = new Stack<(string Path, Ancestor Ancestors)>();
             var restored = new HashSet<string>(PathEqualityComparer.Instance);
-            var recoveringFolders = new HashSet<string>(PathEqualityComparer.Instance);
-            var canonicalRoot = CanonicalDirectory(root ?? folder);
-            if (!RecoverLibraryJournals(folder, restored) || !RecoverAncestorJournals(folder, restored))
-            {
-                unreadable.Add(folder);
-                yield break;
-            }
+            var held = new HashSet<string>(PathEqualityComparer.Instance);
+            retained ??= unreadable;
+            var canonical = UpgradeJournal.CanonicalDirectory(folder);
+            InspectAncestorJournals(canonical, restored, held);
+            stack.Push((Path.GetFullPath(folder), null));
 
-            stack.Push(Path.GetFullPath(folder));
-            while (stack.TryPop(out var current))
+            while (stack.TryPop(out var entry))
             {
-                if (recoveringFolders.Any(parent => parent.IsParentPath(current)))
-                {
-                    continue;
-                }
-
+                var (current, ancestors) = entry;
                 string[] files;
-                string canonical;
                 try
                 {
-                    canonical = CanonicalDirectory(current);
+                    canonical = UpgradeJournal.CanonicalDirectory(current);
                     var local = Path.GetRelativePath(root ?? folder, current);
                     if (IsLostAndFound(current) || local.Split(Path.DirectorySeparatorChar).Any(IsLostAndFound) ||
-                        (!canonical.PathEquals(canonicalRoot) && !canonicalRoot.IsParentPath(canonical)))
-                    {
-                        unreadable.Add(current);
-                        _logger.Warn("Skipping foreign scan folder '{0}'.", current);
-                        continue;
-                    }
-
-                    if (!visited.Add(canonical))
+                        HasAncestor(ancestors, canonical))
                     {
                         unreadable.Add(current);
                         continue;
@@ -70,12 +54,13 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
                     var entries = ReadEntries(current);
                     files = entries.Files;
+                    var parent = new Ancestor(canonical, ancestors);
                     foreach (var child in entries.Directories)
                     {
                         if (!Path.GetFileName(child).StartsWith(".", StringComparison.Ordinal) &&
                             !DiskScanService.ExcludedSubFoldersRegex.IsMatch(folder.GetRelativePath(child) + Path.DirectorySeparatorChar))
                         {
-                            stack.Push(child);
+                            stack.Push((child, parent));
                         }
                     }
                 }
@@ -87,26 +72,21 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 }
 
                 var journals = files.Where(UpgradeJournal.IsJournal).ToArray();
-                var recovered = true;
                 foreach (var journal in journals)
                 {
-                    if (!Recover(journal, restored))
-                    {
-                        unreadable.Add(current);
-                        recovered = false;
-                    }
+                    InspectJournal(journal, canonical, restored, held);
                 }
 
-                if (!recovered)
+                if (held.Contains(canonical))
                 {
-                    recoveringFolders.Add(current);
+                    retained.Add(current);
                     continue;
                 }
 
                 // A legacy backup cannot tell us whether its replacement transaction committed.
                 foreach (var backup in files.Where(UpgradeBackupRecovery.IsBackup).Where(File.Exists))
                 {
-                    unreadable.Add(current);
+                    retained.Add(current);
                     _logger.Warn("Retained upgrade backup '{0}'. Review it before removing it.", backup);
                 }
 
@@ -114,55 +94,80 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     .Where(file => canonical.PathEquals(Path.GetDirectoryName(file)))
                     .Select(file => Path.Combine(current, Path.GetFileName(file)))).Distinct(PathEqualityComparer.Instance))
                 {
-                    if (journals.Length == 0 || File.Exists(file))
+                    if (!Path.GetFileName(file).StartsWith("._", StringComparison.Ordinal) &&
+                        !UpgradeJournal.IsJournal(file) && (journals.Length == 0 || File.Exists(file)))
                     {
                         yield return file;
                     }
                 }
             }
-        }
 
-        private bool RecoverLibraryJournals(string folder, ISet<string> restored)
-        {
-            var canonical = CanonicalDirectory(folder);
-            return _libraryRoots.SelectMany(root => UpgradeRecoveryService.JournalsIn(Path.Combine(root, UpgradeRecoveryService.JournalDirectory)))
-                .Where(journal => UpgradeJournal.ContainsFilesUnder(journal, canonical))
-                .ToArray().All(journal => Recover(journal, restored));
-        }
-
-        private bool RecoverAncestorJournals(string folder, ISet<string> restored)
-        {
-            if (_disk is not DiskProviderBase)
+            // Valid pending journals can reference tracked files whose entire directory is absent.
+            foreach (var directory in held.Where(directory => UpgradeJournal.CanonicalDirectory(folder).IsParentPath(directory)))
             {
-                return true;
+                var relative = Path.GetRelativePath(UpgradeJournal.CanonicalDirectory(folder), directory);
+                retained.Add(Path.Combine(folder, relative));
+            }
+        }
+
+        private void InspectAncestorJournals(string folder, ISet<string> restored, ISet<string> retained)
+        {
+            foreach (var root in _libraryRoots)
+            {
+                InspectJournalsIn(Path.Combine(root, UpgradeRecoveryService.JournalDirectory), folder, restored, retained);
             }
 
-            var canonical = CanonicalDirectory(folder);
-            for (var parent = Directory.GetParent(canonical); parent != null; parent = parent.Parent)
+            if (_disk is DiskProviderBase)
+            {
+                for (var parent = Directory.GetParent(folder); parent != null; parent = parent.Parent)
+                {
+                    InspectJournalsIn(parent.FullName, folder, restored, retained);
+                }
+            }
+        }
+
+        private void InspectJournalsIn(string directory, string folder, ISet<string> restored, ISet<string> retained)
+        {
+            try
+            {
+                foreach (var path in UpgradeRecoveryService.JournalsIn(directory))
+                {
+                    InspectJournal(path, folder, restored, retained);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.Debug(ex, "Cannot enumerate upgrade journals in '{0}'.", directory);
+            }
+        }
+
+        private void InspectJournal(string path, string folder, ISet<string> restored, ISet<string> retained)
+        {
+            lock (UpgradeJournal.ImportLock)
             {
                 try
                 {
-                    foreach (var journal in parent.EnumerateFiles(".*.chaptarr-upgrade-journal"))
+                    var affected = UpgradeJournal.AffectedFolders(path);
+                    if ((folder.PathEquals(Path.GetDirectoryName(path)) ||
+                         affected.Any(directory => folder.PathEquals(directory) || folder.IsParentPath(directory))) &&
+                        !UpgradeJournal.Recover(path, id => _media?.HasUpgradeCommit(id) == true, id => _media?.ClearUpgradeCommit(id),
+                            _recycle, _logger, restored, file => _media?.GetTrackedUpgradeFile(file), _libraryRoots))
                     {
-                        if (UpgradeJournal.ContainsFilesUnder(journal.FullName, canonical) && !Recover(journal.FullName, restored))
-                        {
-                            return false;
-                        }
+                        retained.UnionWith(affected);
                     }
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+                catch (FileNotFoundException)
                 {
-                    // A parent can permit lookup by name without allowing its directory listing.
-                    _logger.Debug(ex, "Cannot look for upgrade journals in ancestor '{0}'.", parent.FullName);
+                    // An import can finish while the scanner is getting to the journal it observed.
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+                {
+                    var directory = Path.GetDirectoryName(path);
+                    retained.Add(UpgradeJournal.CanonicalDirectory(directory));
+                    UpgradeJournal.WarnRetained(UpgradeJournal.CanonicalPath(path), ex, _logger);
                 }
             }
-
-            return true;
         }
-
-        private bool Recover(string journal, ISet<string> restored) =>
-            UpgradeJournal.Recover(journal, id => _media?.HasUpgradeCommit(id) == true,
-                id => _media?.ClearUpgradeCommit(id), _recycle, _logger, restored, path => _media?.GetTrackedUpgradeFile(path), _libraryRoots);
 
         private (string[] Files, string[] Directories) ReadEntries(string path)
         {
@@ -181,7 +186,19 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         private static bool IsLostAndFound(string path) =>
             string.Equals(Path.GetFileName(path), "lost+found", StringComparison.OrdinalIgnoreCase);
 
-        private static string CanonicalDirectory(string path) =>
-            Path.GetDirectoryName(UpgradeJournal.CanonicalPath(Path.Combine(path, ".scan")));
+        private sealed record Ancestor(string Path, Ancestor Parent);
+
+        private static bool HasAncestor(Ancestor ancestor, string path)
+        {
+            for (; ancestor != null; ancestor = ancestor.Parent)
+            {
+                if (path.PathEquals(ancestor.Path))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
     }
 }

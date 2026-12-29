@@ -81,6 +81,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 public int SkippedKnownUnchangedCount { get; set; }
                 public List<string> SeenFilePaths { get; } = new List<string>();
                 public bool CleanupSafe { get; set; }
+                public HashSet<string> RetainedFolders { get; } = new(PathEqualityComparer.Instance);
                 public HashSet<string> UnreadableFolders { get; } = new(PathEqualityComparer.Instance);
             }
 
@@ -207,6 +208,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 result.ScannedFilePaths = stageResult.SeenFilePaths;
                 result.CleanupSafe = stageResult.CleanupSafe;
                 result.UnreadableFolders = stageResult.UnreadableFolders;
+                result.RetainedFolders = stageResult.RetainedFolders;
                 _logger.Debug("Staged {0} files for processing ({1} known unchanged files skipped)", stageResult.StagedCount, stageResult.SkippedKnownUnchangedCount);
                 LogMemorySnapshot("[ORCHESTRATOR] after staging path='{0}' staged={1} seen={2} skipped={3}",
                     path,
@@ -1563,7 +1565,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 var enumerationHadErrors = false;
                 var walker = new UpgradeScanWalker(_diskProvider, _mediaFileRepository as MediaFileRepository, _recycleBin, _logger,
                     _rootFolderService?.All()?.Select(root => root.Path).ToArray());
-                foreach (var filePath in walker.Enumerate(path, rootFolder?.Path, result.UnreadableFolders))
+                foreach (var filePath in walker.Enumerate(path, rootFolder?.Path, result.UnreadableFolders, result.RetainedFolders))
                 {
                     CheckForPauseAndWait(commandId, ImportStage.ScanningFolders);
 

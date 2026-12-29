@@ -23,9 +23,6 @@ namespace NzbDrone.Core.MediaFiles
                 .Distinct(PathEqualityComparer.Instance).ToArray();
         }
 
-        internal static bool ContainsFilesUnder(string path, string folder) =>
-            AffectedFolders(path).Any(directory => folder.PathEquals(directory) || folder.IsParentPath(directory));
-
         internal static string CanonicalDirectory(string path) => IOPath.GetDirectoryName(CanonicalPath(IOPath.Combine(path, ".scan")));
 
         internal static string CanonicalPath(string path)

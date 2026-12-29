@@ -230,7 +230,7 @@ namespace NzbDrone.Core.MediaFiles
                         if (subfolderOfHealthyRoot)
                         {
                             _logger.Debug("Scan of {0} found no media files but root folder {1} is populated; cleaning up files tracked under it", folder, rootFolder.Path);
-                            CleanMediaFiles(folder, result.ScannedFilePaths, rootFolder, result.UnreadableFolders);
+                            CleanMediaFiles(folder, result.ScannedFilePaths, rootFolder, result.UnreadableFolders, result.RetainedFolders);
                         }
                         else
                         {
@@ -239,7 +239,7 @@ namespace NzbDrone.Core.MediaFiles
                     }
                     else
                     {
-                        CleanMediaFiles(folder, result.ScannedFilePaths, rootFolder, result.UnreadableFolders);
+                        CleanMediaFiles(folder, result.ScannedFilePaths, rootFolder, result.UnreadableFolders, result.RetainedFolders);
                     }
 
                     LogMemorySnapshot("Disk scan folder after cleanup {0}/{1}: {2}", processedFolders + 1, folders.Count, folder);
@@ -625,7 +625,7 @@ namespace NzbDrone.Core.MediaFiles
         }
 
         private void CleanMediaFiles(string folder, List<string> currentFilePaths, RootFolder rootFolder = null,
-            IReadOnlyCollection<string> unreadableFolders = null)
+            IReadOnlyCollection<string> unreadableFolders = null, IReadOnlyCollection<string> retainedFolders = null)
         {
             _logger.Debug("Cleaning up media files in DB for folder: {0}", folder);
             
@@ -652,7 +652,11 @@ namespace NzbDrone.Core.MediaFiles
 
             void Clean(string mediaType)
             {
-                if (unreadableFolders?.Count > 0)
+                if (retainedFolders?.Count > 0)
+                {
+                    _mediaFileTableCleanupService.Clean(folder, currentFilePaths, mediaType, unreadableFolders, retainedFolders);
+                }
+                else if (unreadableFolders?.Count > 0)
                 {
                     _mediaFileTableCleanupService.Clean(folder, currentFilePaths, mediaType, unreadableFolders);
                 }

@@ -16,6 +16,9 @@ namespace NzbDrone.Core.MediaFiles
         void Clean(string folder, List<string> filesOnDisk, string mediaType, IReadOnlyCollection<string> unreadableFolders)
             => Clean(folder, filesOnDisk, mediaType);
 
+        void Clean(string folder, List<string> filesOnDisk, string mediaType, IReadOnlyCollection<string> unreadableFolders,
+            IReadOnlyCollection<string> retainedFolders) => Clean(folder, filesOnDisk, mediaType, unreadableFolders);
+
     }
 
     public class MediaFileTableCleanupService : IMediaFileTableCleanupService
@@ -42,6 +45,10 @@ namespace NzbDrone.Core.MediaFiles
             => Clean(folder, filesOnDisk, mediaType, null);
 
         public void Clean(string folder, List<string> filesOnDisk, string mediaType, IReadOnlyCollection<string> unreadableFolders)
+            => Clean(folder, filesOnDisk, mediaType, unreadableFolders, null);
+
+        public void Clean(string folder, List<string> filesOnDisk, string mediaType, IReadOnlyCollection<string> unreadableFolders,
+            IReadOnlyCollection<string> retainedFolders)
         {
             // Cleanup only needs id/path/media-type for the scan comparison. Avoid loading persisted
             // tag/media-info JSON for every tracked file in a large root folder.
@@ -70,6 +77,7 @@ namespace NzbDrone.Core.MediaFiles
             var trulyMissing = new List<BookFile>();
             var stillPresent = new List<BookFile>();
 
+            var retained = retainedFolders?.ToHashSet(PathEqualityComparer.Instance);
             foreach (var file in notSeen)
             {
                 // Path safety check: ensure file is under the expected folder
@@ -94,7 +102,8 @@ namespace NzbDrone.Core.MediaFiles
                 // A tracked row is only still present when its path resolves to the same file the
                 // write layer could safely mutate. Loose Unicode recovery may find a renamed file,
                 // but must not keep the stale row alive forever.
-                if (unreadableFolders?.Any(path => path.IsParentPath(file.Path)) == true ||
+                if (retained?.Contains(Path.GetDirectoryName(normalizedFilePath)) == true ||
+                    unreadableFolders?.Any(path => path.IsParentPath(file.Path)) == true ||
                     _diskProvider.FileExistsCanonical(file.Path) || UpgradeBackupRecovery.IsActive(file.Path))
                 {
                     _logger.Debug("File still exists on disk, skipping deletion: {0}", file.Path);

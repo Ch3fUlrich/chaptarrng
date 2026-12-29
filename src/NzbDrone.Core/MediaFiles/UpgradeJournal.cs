@@ -17,8 +17,8 @@ namespace NzbDrone.Core.MediaFiles
         private static readonly ConcurrentDictionary<string, byte> ActiveJournals = new(PathEqualityComparer.Instance);
         private static readonly ConcurrentDictionary<string, byte> ActivePaths = new(PathEqualityComparer.Instance);
         private static readonly ConcurrentDictionary<string, string[]> RetainedPaths = new(PathEqualityComparer.Instance);
-        private static readonly ConcurrentDictionary<string, byte> ReportedJournals = new(PathEqualityComparer.Instance);
         private static readonly object LeaseLock = new();
+        private static readonly ConcurrentDictionary<string, byte> ReportedJournals = new(PathEqualityComparer.Instance);
 
         internal static readonly object ImportLock = new();
 
