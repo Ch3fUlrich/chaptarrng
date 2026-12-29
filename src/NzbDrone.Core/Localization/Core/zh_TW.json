@@ -4166,9 +4166,9 @@
   "ui.task.refreshMyAnonaMouseAccountStatus": "重新整理 My Anona Mouse 帳戶狀態",
   "ui.task.repairAuthorMediaCovers": "修復作者封面圖片",
   "provider.field.f1345270f389d": "Search URL templates",
-  "provider.field.f58976fe1396bf": "Optional. Add one catalog|URL or mirror|URL template per line. Put {query} where the encoded search term belongs. Each template must use the same origin as a configured URL, and results must match its format. Browser-verification challenges can use the optional FlareSolverr service.",
+  "provider.field.f58976fe1396bf": "選填。每行新增一個 catalog|URL 或 mirror|URL 範本。在編碼後的搜尋詞應放置的位置填入 {query}。每個範本的來源網域必須與已設定的 URL 相同，且結果必須符合其格式。瀏覽器驗證挑戰可使用選填的 FlareSolverr 服務。",
   "provider.field.fe9b8363486b09": "FlareSolverr URL",
-  "provider.field.f49b40e588f3d5": "Optional FlareSolverr /v1 endpoint. Direct requests run first; origin-scoped cookies follow validated redirects, and 403/503/517 responses or detected browser challenges are retried through this service.",
+  "provider.field.f49b40e588f3d5": "FlareSolverr /v1 端点（可選）。先直接發送請求；來源網域限定的 Cookie 會在通過驗證的重新導向後跟隨傳送，而 403/503/517 回應或偵測到的瀏覽器挑戰會透過此服務重試。",
   "ui.book.removeEmptyCopy": "移除沒有檔案的書籍副本",
   "ui.book.removeEmptyCopyFailed": "無法移除此副本。它可能已有受追蹤的檔案。",
   "ui.book.removeEmptyCopyMessage": "只移除這個副本嗎？檔案和其他副本都會保留在書庫中。",
@@ -4181,5 +4181,11 @@
   "ui.auth.provider.continue": "使用 {provider} 繼續",
   "ui.auth.provider.guide": "{provider} 設定指南",
   "ui.auth.provider.guideLabel": "{provider} 身分識別提供者設定指南（在新分頁開啟）",
-  "ui.auth.provider.generic": "身分識別提供者"
+  "ui.auth.provider.generic": "身分識別提供者",
+  "ui.book.searchOtherFormat": "搜尋其他格式",
+  "ui.book.searchOtherFormatAutomationMessage": "Chaptarr 會使用一般自動搜尋來尋找相符的書籍。現有的品質設定檔會決定哪些發行版本可以下載。沒有唯一追蹤匹配項的書籍會略過。",
+  "ui.book.searchOtherFormatConfirmMessage": "要為選取的 {0} 本書搜尋對應的電子書或有聲書嗎？",
+  "ui.book.searchOtherFormatNoMatches": "未加入任何對應書籍的佇列。選取的 {0} 本書沒有唯一且已追蹤的對應版本。",
+  "ui.book.searchOtherFormatStartError": "Chaptarr 無法啟動其他格式搜尋。未排入任何搜尋。請檢查網路連線後再試一次。",
+  "ui.book.searchOtherFormatSummary": "已為 {0} 本書籍排入搜尋。略過 {1} 本，因為找不到唯一且已追蹤的對應項目。"
 }

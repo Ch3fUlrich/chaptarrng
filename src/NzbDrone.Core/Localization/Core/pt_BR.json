@@ -4166,9 +4166,9 @@
   "ui.task.refreshMyAnonaMouseAccountStatus": "Atualizar o status da conta My Anona Mouse",
   "ui.task.repairAuthorMediaCovers": "Reparar as capas dos autores",
   "provider.field.f1345270f389d": "Search URL templates",
-  "provider.field.f58976fe1396bf": "Optional. Add one catalog|URL or mirror|URL template per line. Put {query} where the encoded search term belongs. Each template must use the same origin as a configured URL, and results must match its format. Browser-verification challenges can use the optional FlareSolverr service.",
+  "provider.field.f58976fe1396bf": "Opcional. Adicione um modelo catalog|URL ou mirror|URL por linha. Coloque {query} onde deve ficar o termo de pesquisa codificado. Cada modelo deve usar a mesma origem de uma URL configurada, e os resultados devem corresponder ao formato dela. Desafios de verificação do navegador podem usar o serviço FlareSolverr opcional.",
   "provider.field.fe9b8363486b09": "FlareSolverr URL",
-  "provider.field.f49b40e588f3d5": "Optional FlareSolverr /v1 endpoint. Direct requests run first; origin-scoped cookies follow validated redirects, and 403/503/517 responses or detected browser challenges are retried through this service.",
+  "provider.field.f49b40e588f3d5": "Endpoint /v1 do FlareSolverr opcional. As solicitações diretas são feitas primeiro; cookies restritos à origem acompanham redirecionamentos validados, e respostas 403/503/517 ou desafios de navegador detectados são tentados novamente por este serviço.",
   "ui.book.removeEmptyCopy": "Remover cópia vazia",
   "ui.book.removeEmptyCopyFailed": "Não foi possível remover esta cópia. Ela pode ter arquivos associados agora.",
   "ui.book.removeEmptyCopyMessage": "Remover apenas esta cópia? Os arquivos e as outras cópias permanecerão na sua biblioteca.",
@@ -4181,5 +4181,11 @@
   "ui.auth.provider.continue": "Continuar com {provider}",
   "ui.auth.provider.guide": "Guia de configuração: {provider}",
   "ui.auth.provider.guideLabel": "Guia de configuração do provedor de identidade {provider} (abre em uma nova aba)",
-  "ui.auth.provider.generic": "provedor de identidade"
+  "ui.auth.provider.generic": "provedor de identidade",
+  "ui.book.searchOtherFormat": "Pesquisar outro formato",
+  "ui.book.searchOtherFormatAutomationMessage": "O Chaptarr usará sua busca automatizada normal para encontrar livros correspondentes. Os perfis de qualidade existentes determinam quais lançamentos podem ser baixados. Livros sem uma correspondência única e rastreada serão ignorados.",
+  "ui.book.searchOtherFormatConfirmMessage": "Buscar o e-book ou audiolivro correspondente para os {0} livros selecionados?",
+  "ui.book.searchOtherFormatNoMatches": "Nenhum livro correspondente foi colocado na fila. Os {0} livros selecionados não tinham um equivalente único e acompanhado.",
+  "ui.book.searchOtherFormatStartError": "O Chaptarr não conseguiu iniciar a busca por outro formato. Nenhuma busca foi adicionada à fila. Verifique sua conexão e tente novamente.",
+  "ui.book.searchOtherFormatSummary": "Buscas adicionadas à fila para {0} livros. {1} foram ignorados por não terem um correspondente único que esteja sendo monitorado."
 }

@@ -4166,9 +4166,9 @@
   "ui.task.refreshMyAnonaMouseAccountStatus": "Muat ulang status akun My Anona Mouse",
   "ui.task.repairAuthorMediaCovers": "Perbaiki gambar sampul penulis",
   "provider.field.f1345270f389d": "Search URL templates",
-  "provider.field.f58976fe1396bf": "Optional. Add one catalog|URL or mirror|URL template per line. Put {query} where the encoded search term belongs. Each template must use the same origin as a configured URL, and results must match its format. Browser-verification challenges can use the optional FlareSolverr service.",
+  "provider.field.f58976fe1396bf": "Opsional. Tambahkan satu templat catalog|URL atau mirror|URL per baris. Letakkan {query} di posisi untuk istilah pencarian yang telah dikodekan. Setiap templat harus menggunakan origin yang sama dengan URL yang dikonfigurasi, dan hasilnya harus cocok dengan formatnya. Tantangan verifikasi browser dapat menggunakan layanan FlareSolverr opsional.",
   "provider.field.fe9b8363486b09": "FlareSolverr URL",
-  "provider.field.f49b40e588f3d5": "Optional FlareSolverr /v1 endpoint. Direct requests run first; origin-scoped cookies follow validated redirects, and 403/503/517 responses or detected browser challenges are retried through this service.",
+  "provider.field.f49b40e588f3d5": "Endpoint FlareSolverr /v1 (opsional). Permintaan langsung dijalankan terlebih dahulu; cookie yang dibatasi per origin mengikuti pengalihan yang tervalidasi, dan respons 403/503/517 atau tantangan browser yang terdeteksi akan dicoba ulang melalui layanan ini.",
   "ui.book.removeEmptyCopy": "Hapus salinan buku kosong",
   "ui.book.removeEmptyCopyFailed": "Salinan ini tidak dapat dihapus. Salinan ini mungkin sudah memiliki berkas yang dilacak.",
   "ui.book.removeEmptyCopyMessage": "Hapus salinan ini saja? Berkas dan salinan lain akan tetap ada di pustaka Anda.",
@@ -4181,5 +4181,11 @@
   "ui.auth.provider.continue": "Lanjutkan dengan {provider}",
   "ui.auth.provider.guide": "Panduan penyiapan {provider}",
   "ui.auth.provider.guideLabel": "Panduan penyiapan penyedia identitas {provider} (terbuka di tab baru)",
-  "ui.auth.provider.generic": "penyedia identitas"
+  "ui.auth.provider.generic": "penyedia identitas",
+  "ui.book.searchOtherFormat": "Cari Format Lain",
+  "ui.book.searchOtherFormatAutomationMessage": "Chaptarr akan menggunakan pencarian otomatis biasa untuk menemukan buku yang cocok. Profil kualitas yang ada menentukan rilis mana yang dapat diunduh. Buku tanpa kecocokan unik yang terlacak akan dilewati.",
+  "ui.book.searchOtherFormatConfirmMessage": "Cari ebook atau audiobook yang sesuai untuk {0} buku yang dipilih?",
+  "ui.book.searchOtherFormatNoMatches": "Tidak ada buku yang sesuai yang dimasukkan ke antrean. {0} buku yang dipilih tidak memiliki pasangan unik yang dilacak.",
+  "ui.book.searchOtherFormatStartError": "Chaptarr tidak dapat memulai pencarian format lain. Tidak ada pencarian yang masuk antrean. Periksa koneksi Anda lalu coba lagi.",
+  "ui.book.searchOtherFormatSummary": "Pencarian untuk {0} buku dimasukkan ke antrean. {1} dilewati karena tidak memiliki pasangan unik yang dilacak."
 }

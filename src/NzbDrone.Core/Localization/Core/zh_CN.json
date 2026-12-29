@@ -4166,9 +4166,9 @@
   "ui.task.refreshMyAnonaMouseAccountStatus": "刷新 My Anona Mouse 账户状态",
   "ui.task.repairAuthorMediaCovers": "修复作者封面图片",
   "provider.field.f1345270f389d": "Search URL templates",
-  "provider.field.f58976fe1396bf": "Optional. Add one catalog|URL or mirror|URL template per line. Put {query} where the encoded search term belongs. Each template must use the same origin as a configured URL, and results must match its format. Browser-verification challenges can use the optional FlareSolverr service.",
+  "provider.field.f58976fe1396bf": "可选。每行添加一个 catalog|URL 或 mirror|URL 模板。在编码后的搜索词应放置的位置填入 {query}。每个模板必须与已配置 URL 使用相同的源站，且结果必须符合其格式。浏览器验证挑战可使用可选的 FlareSolverr 服务。",
   "provider.field.fe9b8363486b09": "FlareSolverr URL",
-  "provider.field.f49b40e588f3d5": "Optional FlareSolverr /v1 endpoint. Direct requests run first; origin-scoped cookies follow validated redirects, and 403/503/517 responses or detected browser challenges are retried through this service.",
+  "provider.field.f49b40e588f3d5": "可选的 FlareSolverr /v1 端点。先直接发送请求；来源域限定的 Cookie 会在经过验证的重定向后继续发送，而 403/503/517 响应或检测到的浏览器验证挑战会通过此服务重试。",
   "ui.book.removeEmptyCopy": "移除无文件的副本",
   "ui.book.removeEmptyCopyFailed": "无法移除此副本。它现在可能已有关联的受跟踪文件。",
   "ui.book.removeEmptyCopyMessage": "仅移除此副本？文件和其他副本将保留在书库中。",
@@ -4181,5 +4181,11 @@
   "ui.auth.provider.continue": "使用 {provider} 继续",
   "ui.auth.provider.guide": "{provider} 设置指南",
   "ui.auth.provider.guideLabel": "{provider} 身份提供商设置指南（在新标签页中打开）",
-  "ui.auth.provider.generic": "身份提供商"
+  "ui.auth.provider.generic": "身份提供商",
+  "ui.book.searchOtherFormat": "搜索其他格式",
+  "ui.book.searchOtherFormatAutomationMessage": "Chaptarr 将使用常规自动搜索来查找匹配的图书。现有的质量配置文件决定哪些发行版本可以下载。没有唯一且已跟踪匹配项的图书将被跳过。",
+  "ui.book.searchOtherFormatConfirmMessage": "要为选中的 {0} 本书搜索对应的电子书或有声书吗？",
+  "ui.book.searchOtherFormatNoMatches": "未将任何对应书籍加入队列。选中的 {0} 本书没有唯一且已跟踪的对应版本。",
+  "ui.book.searchOtherFormatStartError": "Chaptarr 无法启动其他格式搜索。没有排入任何搜索。请检查网络连接后重试。",
+  "ui.book.searchOtherFormatSummary": "已为 {0} 本书排入搜索。跳过 {1} 本，因为没有唯一且已跟踪的对应项。"
 }

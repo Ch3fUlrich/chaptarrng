@@ -4166,9 +4166,9 @@
   "ui.task.refreshMyAnonaMouseAccountStatus": "تحديث حالة حساب My Anona Mouse",
   "ui.task.repairAuthorMediaCovers": "إصلاح صور أغلفة المؤلفين",
   "provider.field.f1345270f389d": "Search URL templates",
-  "provider.field.f58976fe1396bf": "Optional. Add one catalog|URL or mirror|URL template per line. Put {query} where the encoded search term belongs. Each template must use the same origin as a configured URL, and results must match its format. Browser-verification challenges can use the optional FlareSolverr service.",
+  "provider.field.f58976fe1396bf": "اختياري. أضف قالبًا واحدًا من catalog|URL أو mirror|URL في كل سطر. ضع {query} في موضع مصطلح البحث المُرمَّز. يجب أن يستخدم كل قالب الأصل نفسه المستخدم في عنوان URL مُعدّ، ويجب أن تطابق النتائج تنسيقه. يمكن استخدام خدمة FlareSolverr الاختيارية لتحديات التحقق من المتصفح.",
   "provider.field.fe9b8363486b09": "FlareSolverr URL",
-  "provider.field.f49b40e588f3d5": "Optional FlareSolverr /v1 endpoint. Direct requests run first; origin-scoped cookies follow validated redirects, and 403/503/517 responses or detected browser challenges are retried through this service.",
+  "provider.field.f49b40e588f3d5": "نقطة نهاية FlareSolverr /v1 اختيارية. تُرسل الطلبات مباشرة أولاً؛ وتتبع ملفات تعريف الارتباط المقيّدة بالأصل عمليات إعادة التوجيه التي تم التحقق منها، وتُعاد محاولة استجابات 403/503/517 أو تحديات المتصفح المكتشفة عبر هذه الخدمة.",
   "ui.book.removeEmptyCopy": "إزالة نسخة الكتاب الفارغة",
   "ui.book.removeEmptyCopyFailed": "تعذّرت إزالة هذه النسخة. قد تكون مرتبطة الآن بملفات يتتبّعها التطبيق.",
   "ui.book.removeEmptyCopyMessage": "هل تريد إزالة هذه النسخة فقط؟ ستبقى الملفات والنسخ الأخرى في مكتبتك.",
@@ -4181,5 +4181,11 @@
   "ui.auth.provider.continue": "المتابعة عبر {provider}",
   "ui.auth.provider.guide": "دليل إعداد {provider}",
   "ui.auth.provider.guideLabel": "دليل إعداد موفّر الهوية {provider} (يُفتح في علامة تبويب جديدة)",
-  "ui.auth.provider.generic": "موفّر الهوية"
+  "ui.auth.provider.generic": "موفّر الهوية",
+  "ui.book.searchOtherFormat": "البحث عن تنسيق آخر",
+  "ui.book.searchOtherFormatAutomationMessage": "سيستخدم Chaptarr البحث الآلي المعتاد للعثور على الكتب المطابقة. تحدد ملفات الجودة الحالية الإصدارات التي يمكن تنزيلها. يتم تخطي الكتب التي لا تملك تطابقًا فريدًا ومتتبَّعًا.",
+  "ui.book.searchOtherFormatConfirmMessage": "هل تريد البحث عن الكتاب الإلكتروني أو الصوتي المقابل لـ {0} من الكتب المحددة؟",
+  "ui.book.searchOtherFormatNoMatches": "لم تتم إضافة أي كتب مقابلة إلى قائمة الانتظار. لم يكن للكتب الـ{0} المحددة نظير فريد تتم متابعته.",
+  "ui.book.searchOtherFormatStartError": "تعذّر على Chaptarr بدء البحث عن تنسيق آخر. لم تتم إضافة أي بحث إلى قائمة الانتظار. تحقّق من اتصالك وحاول مرة أخرى.",
+  "ui.book.searchOtherFormatSummary": "أُضيفت عمليات البحث عن {0} كتاب إلى قائمة الانتظار. تم تخطي {1} لعدم وجود عنصر مقابل وحيد تتم متابعته."
 }

@@ -4166,9 +4166,9 @@
   "ui.task.refreshMyAnonaMouseAccountStatus": "My Anona Mouse アカウントの状態を更新",
   "ui.task.repairAuthorMediaCovers": "著者のカバー画像を修復",
   "provider.field.f1345270f389d": "Search URL templates",
-  "provider.field.f58976fe1396bf": "Optional. Add one catalog|URL or mirror|URL template per line. Put {query} where the encoded search term belongs. Each template must use the same origin as a configured URL, and results must match its format. Browser-verification challenges can use the optional FlareSolverr service.",
+  "provider.field.f58976fe1396bf": "任意。各行に catalog|URL または mirror|URL のテンプレートを 1 つ追加します。エンコード済み検索語を入れる位置に {query} を置きます。各テンプレートは設定済み URL と同じオリジンを使用し、結果はその形式に一致する必要があります。ブラウザー検証チャレンジには、任意の FlareSolverr サービスを使用できます。",
   "provider.field.fe9b8363486b09": "FlareSolverr URL",
-  "provider.field.f49b40e588f3d5": "Optional FlareSolverr /v1 endpoint. Direct requests run first; origin-scoped cookies follow validated redirects, and 403/503/517 responses or detected browser challenges are retried through this service.",
+  "provider.field.f49b40e588f3d5": "FlareSolverr /v1 エンドポイント（任意）。まず直接リクエストを行います。オリジン単位の Cookie は検証済みのリダイレクトに従い、403/503/517 の応答や検出されたブラウザーチャレンジはこのサービス経由で再試行します。",
   "ui.book.removeEmptyCopy": "ファイルのないコピーを削除",
   "ui.book.removeEmptyCopyFailed": "このコピーを削除できませんでした。管理対象のファイルがすでに関連付けられている可能性があります。",
   "ui.book.removeEmptyCopyMessage": "このコピーだけを削除しますか？ファイルやほかのコピーはライブラリに残ります。",
@@ -4181,5 +4181,11 @@
   "ui.auth.provider.continue": "{provider} で続ける",
   "ui.auth.provider.guide": "{provider} の設定ガイド",
   "ui.auth.provider.guideLabel": "ID プロバイダー「{provider}」の設定ガイド（新しいタブで開きます）",
-  "ui.auth.provider.generic": "ID プロバイダー"
+  "ui.auth.provider.generic": "ID プロバイダー",
+  "ui.book.searchOtherFormat": "別の形式を検索",
+  "ui.book.searchOtherFormatAutomationMessage": "Chaptarr は通常の自動検索を使って一致する書籍を探します。既存の品質プロファイルによって、ダウンロードできるリリースが決まります。一意の追跡対象との一致がない書籍はスキップされます。",
+  "ui.book.searchOtherFormatConfirmMessage": "選択した{0}冊の本に対応する電子書籍またはオーディオブックを検索しますか？",
+  "ui.book.searchOtherFormatNoMatches": "対応する本はキューに追加されませんでした。選択した{0}冊の本には、追跡対象の一意な対応版がありませんでした。",
+  "ui.book.searchOtherFormatStartError": "Chaptarrは別の形式の検索を開始できませんでした。検索はキューに追加されていません。接続を確認して、もう一度お試しください。",
+  "ui.book.searchOtherFormatSummary": "{0}冊の書籍の検索をキューに追加しました。追跡対象の一意な対応項目がない{1}冊はスキップしました。"
 }

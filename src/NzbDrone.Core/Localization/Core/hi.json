@@ -4166,9 +4166,9 @@
   "ui.task.refreshMyAnonaMouseAccountStatus": "My Anona Mouse खाते की स्थिति रीफ़्रेश करें",
   "ui.task.repairAuthorMediaCovers": "लेखकों के कवर चित्रों की मरम्मत करें",
   "provider.field.f1345270f389d": "Search URL templates",
-  "provider.field.f58976fe1396bf": "Optional. Add one catalog|URL or mirror|URL template per line. Put {query} where the encoded search term belongs. Each template must use the same origin as a configured URL, and results must match its format. Browser-verification challenges can use the optional FlareSolverr service.",
+  "provider.field.f58976fe1396bf": "वैकल्पिक। हर पंक्ति में एक catalog|URL या mirror|URL टेम्पलेट जोड़ें। एन्कोड किए गए खोज शब्द की जगह {query} रखें। हर टेम्पलेट का origin कॉन्फ़िगर किए गए URL जैसा होना चाहिए और नतीजे उसके फ़ॉर्मैट से मेल खाने चाहिए। ब्राउज़र-सत्यापन चुनौतियों के लिए वैकल्पिक FlareSolverr सेवा का उपयोग किया जा सकता है।",
   "provider.field.fe9b8363486b09": "FlareSolverr URL",
-  "provider.field.f49b40e588f3d5": "Optional FlareSolverr /v1 endpoint. Direct requests run first; origin-scoped cookies follow validated redirects, and 403/503/517 responses or detected browser challenges are retried through this service.",
+  "provider.field.f49b40e588f3d5": "वैकल्पिक FlareSolverr /v1 एंडपॉइंट। पहले सीधे अनुरोध भेजे जाते हैं; origin-सीमित कुकीज़ सत्यापित रीडायरेक्ट के साथ चलती हैं, और 403/503/517 प्रतिक्रियाओं या पहचानी गई ब्राउज़र चुनौतियों के लिए इस सेवा के माध्यम से फिर प्रयास किया जाता है।",
   "ui.book.removeEmptyCopy": "पुस्तक की खाली प्रति हटाएँ",
   "ui.book.removeEmptyCopyFailed": "यह प्रति नहीं हटाई जा सकी। हो सकता है कि ऐप अब इससे जुड़ी फ़ाइलों को ट्रैक कर रहा हो।",
   "ui.book.removeEmptyCopyMessage": "सिर्फ़ यह प्रति हटाएँ? फ़ाइलें और बाकी प्रतियाँ आपकी लाइब्रेरी में बनी रहेंगी।",
@@ -4181,5 +4181,11 @@
   "ui.auth.provider.continue": "{provider} से जारी रखें",
   "ui.auth.provider.guide": "{provider} की सेटअप गाइड",
   "ui.auth.provider.guideLabel": "पहचान प्रदाता {provider} की सेटअप गाइड (नए टैब में खुलती है)",
-  "ui.auth.provider.generic": "पहचान प्रदाता"
+  "ui.auth.provider.generic": "पहचान प्रदाता",
+  "ui.book.searchOtherFormat": "दूसरा फ़ॉर्मैट खोजें",
+  "ui.book.searchOtherFormatAutomationMessage": "Chaptarr मिलती-जुलती किताबें खोजने के लिए अपनी सामान्य स्वचालित खोज का उपयोग करेगा। मौजूदा गुणवत्ता प्रोफ़ाइल तय करती हैं कि कौन-से रिलीज़ डाउनलोड किए जा सकते हैं। जिन किताबों का कोई अनोखा, ट्रैक किया गया मिलान नहीं है, उन्हें छोड़ दिया जाता है।",
+  "ui.book.searchOtherFormatConfirmMessage": "चुनी गई {0} किताबों के लिए संबंधित ई-बुक या ऑडियोबुक खोजें?",
+  "ui.book.searchOtherFormatNoMatches": "कोई संबंधित किताब कतार में नहीं जोड़ी गई। चुनी गई {0} किताबों का कोई विशिष्ट, ट्रैक किया गया समकक्ष नहीं था।",
+  "ui.book.searchOtherFormatStartError": "Chaptarr अन्य फ़ॉर्मैट की खोज शुरू नहीं कर सका। कोई खोज कतार में नहीं जोड़ी गई। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+  "ui.book.searchOtherFormatSummary": "{0} किताबों की खोज कतार में जोड़ी गई। {1} को छोड़ दिया गया क्योंकि उनका कोई एकमात्र ट्रैक किया गया समकक्ष नहीं है।"
 }

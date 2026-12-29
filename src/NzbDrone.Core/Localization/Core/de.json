@@ -4166,9 +4166,9 @@
   "ui.task.refreshMyAnonaMouseAccountStatus": "Kontostatus von My Anona Mouse aktualisieren",
   "ui.task.repairAuthorMediaCovers": "Autoren-Coverbilder reparieren",
   "provider.field.f1345270f389d": "Search URL templates",
-  "provider.field.f58976fe1396bf": "Optional. Add one catalog|URL or mirror|URL template per line. Put {query} where the encoded search term belongs. Each template must use the same origin as a configured URL, and results must match its format. Browser-verification challenges can use the optional FlareSolverr service.",
+  "provider.field.f58976fe1396bf": "Optional. Füge pro Zeile eine catalog|URL- oder mirror|URL-Vorlage hinzu. Setze {query} an die Stelle des codierten Suchbegriffs. Jede Vorlage muss denselben Ursprung wie eine konfigurierte URL verwenden und die Ergebnisse müssen deren Format entsprechen. Browserprüfungen können den optionalen FlareSolverr-Dienst verwenden.",
   "provider.field.fe9b8363486b09": "FlareSolverr URL",
-  "provider.field.f49b40e588f3d5": "Optional FlareSolverr /v1 endpoint. Direct requests run first; origin-scoped cookies follow validated redirects, and 403/503/517 responses or detected browser challenges are retried through this service.",
+  "provider.field.f49b40e588f3d5": "Optionaler FlareSolverr-/v1-Endpunkt. Anfragen werden zuerst direkt gesendet; auf den Ursprung beschränkte Cookies folgen validierten Weiterleitungen, und bei 403/503/517-Antworten oder erkannten Browserprüfungen wird der Versuch über diesen Dienst wiederholt.",
   "ui.book.removeEmptyCopy": "Leere Buchkopie entfernen",
   "ui.book.removeEmptyCopyFailed": "Diese Kopie konnte nicht entfernt werden. Möglicherweise sind ihr inzwischen Dateien zugeordnet.",
   "ui.book.removeEmptyCopyMessage": "Nur diese Kopie entfernen? Dateien und andere Kopien bleiben in deiner Bibliothek.",
@@ -4181,5 +4181,11 @@
   "ui.auth.provider.continue": "Weiter mit {provider}",
   "ui.auth.provider.guide": "Einrichtungsanleitung für {provider}",
   "ui.auth.provider.guideLabel": "Anleitung zum Einrichten des Identitätsanbieters {provider} (öffnet sich in einem neuen Tab)",
-  "ui.auth.provider.generic": "Identitätsanbieter"
+  "ui.auth.provider.generic": "Identitätsanbieter",
+  "ui.book.searchOtherFormat": "Nach anderem Format suchen",
+  "ui.book.searchOtherFormatAutomationMessage": "Chaptarr verwendet die normale automatische Suche, um passende Bücher zu finden. Die vorhandenen Qualitätsprofile bestimmen, welche Veröffentlichungen heruntergeladen werden können. Bücher ohne eindeutigen, nachverfolgten Treffer werden übersprungen.",
+  "ui.book.searchOtherFormatConfirmMessage": "Nach dem passenden E-Book oder Hörbuch für die {0} ausgewählten Bücher suchen?",
+  "ui.book.searchOtherFormatNoMatches": "Es wurden keine passenden Bücher in die Warteschlange gestellt. Für die {0} ausgewählten Bücher gab es kein eindeutiges, erfasstes Gegenstück.",
+  "ui.book.searchOtherFormatStartError": "Chaptarr konnte die Suche nach einem anderen Format nicht starten. Es wurde keine Suche in die Warteschlange gestellt. Prüfe deine Verbindung und versuche es erneut.",
+  "ui.book.searchOtherFormatSummary": "Suchanfragen für {0} Bücher wurden in die Warteschlange gestellt. {1} wurden übersprungen, da keine eindeutige, erfasste Entsprechung vorhanden ist."
 }

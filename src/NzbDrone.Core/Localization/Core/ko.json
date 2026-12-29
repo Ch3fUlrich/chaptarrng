@@ -4166,9 +4166,9 @@
   "ui.task.refreshMyAnonaMouseAccountStatus": "My Anona Mouse 계정 상태 새로 고침",
   "ui.task.repairAuthorMediaCovers": "저자 표지 이미지 복구",
   "provider.field.f1345270f389d": "Search URL templates",
-  "provider.field.f58976fe1396bf": "Optional. Add one catalog|URL or mirror|URL template per line. Put {query} where the encoded search term belongs. Each template must use the same origin as a configured URL, and results must match its format. Browser-verification challenges can use the optional FlareSolverr service.",
+  "provider.field.f58976fe1396bf": "선택 사항입니다. 각 줄에 catalog|URL 또는 mirror|URL 템플릿을 하나씩 추가하세요. 인코딩된 검색어가 들어갈 위치에 {query}를 넣으세요. 각 템플릿은 구성된 URL과 같은 출처를 사용해야 하며 결과는 해당 형식과 일치해야 합니다. 브라우저 확인 챌린지는 선택 사항인 FlareSolverr 서비스를 사용할 수 있습니다.",
   "provider.field.fe9b8363486b09": "FlareSolverr URL",
-  "provider.field.f49b40e588f3d5": "Optional FlareSolverr /v1 endpoint. Direct requests run first; origin-scoped cookies follow validated redirects, and 403/503/517 responses or detected browser challenges are retried through this service.",
+  "provider.field.f49b40e588f3d5": "선택 사항인 FlareSolverr /v1 엔드포인트입니다. 요청은 먼저 직접 전송됩니다. 출처 범위 쿠키는 검증된 리디렉션을 따라가며, 403/503/517 응답이나 감지된 브라우저 챌린지는 이 서비스를 통해 다시 시도합니다.",
   "ui.book.removeEmptyCopy": "빈 책 사본 제거",
   "ui.book.removeEmptyCopyFailed": "이 사본을 제거하지 못했습니다. 이제 추적 중인 파일이 있을 수 있습니다.",
   "ui.book.removeEmptyCopyMessage": "이 사본만 제거할까요? 파일과 다른 사본은 라이브러리에 그대로 남습니다.",
@@ -4181,5 +4181,11 @@
   "ui.auth.provider.continue": "{provider}(으)로 계속",
   "ui.auth.provider.guide": "{provider} 설정 가이드",
   "ui.auth.provider.guideLabel": "{provider} ID 공급자 설정 가이드(새 탭에서 열림)",
-  "ui.auth.provider.generic": "ID 공급자"
+  "ui.auth.provider.generic": "ID 공급자",
+  "ui.book.searchOtherFormat": "다른 형식 검색",
+  "ui.book.searchOtherFormatAutomationMessage": "Chaptarr은 일치하는 책을 찾기 위해 일반 자동 검색을 사용합니다. 기존 품질 프로필에 따라 다운로드할 수 있는 릴리스가 결정됩니다. 추적 중인 고유한 일치 항목이 없는 책은 건너뜁니다.",
+  "ui.book.searchOtherFormatConfirmMessage": "선택한 책 {0}권에 해당하는 전자책이나 오디오북을 검색할까요?",
+  "ui.book.searchOtherFormatNoMatches": "해당하는 책이 대기열에 추가되지 않았습니다. 선택한 책 {0}권에는 추적 중인 고유한 대응 항목이 없습니다.",
+  "ui.book.searchOtherFormatStartError": "Chaptarr에서 다른 형식 검색을 시작하지 못했습니다. 검색이 대기열에 추가되지 않았습니다. 연결을 확인하고 다시 시도하세요.",
+  "ui.book.searchOtherFormatSummary": "도서 {0}권의 검색을 대기열에 추가했습니다. 추적 중인 고유한 대응 항목이 없는 {1}권은 건너뛰었습니다."
 }

@@ -9,6 +9,12 @@ Audit of 2026-12-28. The report below is the original audit snapshot.
 - Left all BookshelfCompatibility catalogs unchanged. The broad missing-translation inventory and long technical provider-help translations remain backlog items for qualified review.
 - The JSON beside this file remains the original audit snapshot so its counts and suggestions can be reproduced.
 
+## Status, 2026-12-29
+
+Machine fixes by `gpt-6-luna` were applied: 1,928 translations changed. 13 listed items were judged correct as they stand (mostly names and loanwords) and left alone. Variables and alphabets were checked by script; no native speaker has reviewed the wording. The findings below are the original audit.
+
+Correction: the `BookshelfCompatibility` items below are not defects. Those files are pinned copies from the predecessor app and must stay unchanged, so they were not edited.
+
 ## How this was checked
 
 - **Scripted checks, every string:** 268,859 translations across 51 locales.

@@ -4166,9 +4166,9 @@
   "ui.task.refreshMyAnonaMouseAccountStatus": "Làm mới trạng thái tài khoản My Anona Mouse",
   "ui.task.repairAuthorMediaCovers": "Sửa ảnh bìa tác giả",
   "provider.field.f1345270f389d": "Search URL templates",
-  "provider.field.f58976fe1396bf": "Optional. Add one catalog|URL or mirror|URL template per line. Put {query} where the encoded search term belongs. Each template must use the same origin as a configured URL, and results must match its format. Browser-verification challenges can use the optional FlareSolverr service.",
+  "provider.field.f58976fe1396bf": "Không bắt buộc. Thêm một mẫu catalog|URL hoặc mirror|URL trên mỗi dòng. Đặt {query} vào vị trí cần có cụm từ tìm kiếm đã mã hóa. Mỗi mẫu phải dùng cùng nguồn gốc với URL đã cấu hình và kết quả phải khớp định dạng của URL đó. Có thể dùng dịch vụ FlareSolverr tùy chọn để xử lý thử thách xác minh trình duyệt.",
   "provider.field.fe9b8363486b09": "FlareSolverr URL",
-  "provider.field.f49b40e588f3d5": "Optional FlareSolverr /v1 endpoint. Direct requests run first; origin-scoped cookies follow validated redirects, and 403/503/517 responses or detected browser challenges are retried through this service.",
+  "provider.field.f49b40e588f3d5": "Điểm cuối FlareSolverr /v1 (không bắt buộc). Yêu cầu được gửi trực tiếp trước; cookie giới hạn theo nguồn sẽ được gửi tiếp sau các chuyển hướng đã xác thực, còn phản hồi 403/503/517 hoặc thử thách trình duyệt được phát hiện sẽ được thử lại qua dịch vụ này.",
   "ui.book.removeEmptyCopy": "Gỡ bản sao sách trống",
   "ui.book.removeEmptyCopyFailed": "Không thể gỡ bản sao này. Có thể bản sao này hiện có tập tin đang được theo dõi.",
   "ui.book.removeEmptyCopyMessage": "Chỉ gỡ bản sao này? Các tập tin và bản sao khác vẫn sẽ nằm trong thư viện của bạn.",
@@ -4181,5 +4181,11 @@
   "ui.auth.provider.continue": "Tiếp tục với {provider}",
   "ui.auth.provider.guide": "Hướng dẫn thiết lập {provider}",
   "ui.auth.provider.guideLabel": "Hướng dẫn thiết lập nhà cung cấp danh tính {provider} (mở trong thẻ mới)",
-  "ui.auth.provider.generic": "nhà cung cấp danh tính"
+  "ui.auth.provider.generic": "nhà cung cấp danh tính",
+  "ui.book.searchOtherFormat": "Tìm định dạng khác",
+  "ui.book.searchOtherFormatAutomationMessage": "Chaptarr sẽ dùng tính năng tìm kiếm tự động thông thường để tìm sách phù hợp. Các hồ sơ chất lượng hiện có sẽ quyết định những bản phát hành nào có thể tải xuống. Sách không có kết quả khớp duy nhất được theo dõi sẽ bị bỏ qua.",
+  "ui.book.searchOtherFormatConfirmMessage": "Tìm ebook hoặc audiobook tương ứng cho {0} cuốn sách đã chọn?",
+  "ui.book.searchOtherFormatNoMatches": "Không có sách tương ứng nào được đưa vào hàng đợi. {0} cuốn sách đã chọn không có bản tương ứng duy nhất được theo dõi.",
+  "ui.book.searchOtherFormatStartError": "Chaptarr không thể bắt đầu tìm kiếm định dạng khác. Chưa có tìm kiếm nào được đưa vào hàng đợi. Hãy kiểm tra kết nối rồi thử lại.",
+  "ui.book.searchOtherFormatSummary": "Đã đưa vào hàng đợi tìm kiếm cho {0} sách. Đã bỏ qua {1} sách vì không có mục tương ứng duy nhất đang được theo dõi."
 }
