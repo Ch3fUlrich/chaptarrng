@@ -957,7 +957,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/Notifications/Email/Email.cs",
-          "line": 116,
+          "line": 117,
           "sourceLine": "var body = Localize(\"notification.test.emailConfigured\", \"Success! You have properly configured your email notification settings.\");",
           "sourceLineSha256": "6ccc38fb50cc90f625f6a6581557622160db5b7e7dc3956ad6a14bf0a1892969"
         }
@@ -1054,7 +1054,7 @@
         },
         {
           "file": "src/NzbDrone.Core/Notifications/Email/Email.cs",
-          "line": 120,
+          "line": 121,
           "sourceLine": "SendEmail(settings, \"Chaptarr - \" + Localize(\"notification.test.title\", \"Test Notification\"), body);",
           "sourceLineSha256": "bab87a96519d82bbadee4fc01e64a4bd1d7d96f587d368bc1416b6beb06a5c21"
         },
