@@ -32,6 +32,8 @@ namespace Chaptarr.Core.Test.MediaFiles
 
         private class ConfigServiceProxy : DispatchProxy
         {
+            public bool AllowLibraryChanges { get; set; } = true;
+
             public WriteBookTagsType WriteBookTags { get; set; } = WriteBookTagsType.NewFiles;
 
             protected override object Invoke(MethodInfo targetMethod, object[] args)
@@ -39,6 +41,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                 return targetMethod?.Name switch
                 {
                     "get_WriteBookTags" => WriteBookTags,
+                    "get_AllowReplacingAndMovingLibraryFiles" => AllowLibraryChanges,
                     "get_UpdateCovers" => false,
                     "get_EmbedMetadata" => false,
                     _ => throw new NotImplementedException($"Unexpected call to IConfigService.{targetMethod?.Name}")
@@ -123,7 +126,7 @@ namespace Chaptarr.Core.Test.MediaFiles
             _mediaFileService = DispatchProxy.Create<IMediaFileService, MediaFileServiceProxy>();
         }
 
-        private EBookTagService BuildSubject(bool isCalibreLibrary, WriteBookTagsType writeBookTags = WriteBookTagsType.NewFiles)
+        private EBookTagService BuildSubject(bool isCalibreLibrary, WriteBookTagsType writeBookTags = WriteBookTagsType.NewFiles, bool allowLibraryChanges = true)
         {
             var rootFolderService = DispatchProxy.Create<IRootFolderService, RootFolderServiceProxy>();
             ((RootFolderServiceProxy)rootFolderService).RootFolder = new RootFolder
@@ -134,6 +137,7 @@ namespace Chaptarr.Core.Test.MediaFiles
 
             var configService = DispatchProxy.Create<IConfigService, ConfigServiceProxy>();
             ((ConfigServiceProxy)configService).WriteBookTags = writeBookTags;
+            ((ConfigServiceProxy)configService).AllowLibraryChanges = allowLibraryChanges;
 
             return new EBookTagService(
                 (IAuthorService)_authorService,
@@ -262,6 +266,16 @@ namespace Chaptarr.Core.Test.MediaFiles
             // One unreadable book must not strand the rest of the library untagged.
             Assert.That(_writer.Calls.Select(x => x.Path),
                 Is.EqualTo(new[] { "/books/broken.epub", "/books/intact.epub" }));
+        }
+
+        [Test]
+        public void off_does_not_write_epub_tags_during_sync_or_forced_retag()
+        {
+            var sut = BuildSubject(false, WriteBookTagsType.Sync, allowLibraryChanges: false);
+            var file = GivenBookFile("Synthetic Series", "3");
+            sut.WriteTags(file, newDownload: false, force: true);
+            sut.SyncTags(new List<Edition> { new() { BookFiles = new List<BookFile> { file } } });
+            Assert.That(_writer.Calls, Is.Empty);
         }
 
         [Test]

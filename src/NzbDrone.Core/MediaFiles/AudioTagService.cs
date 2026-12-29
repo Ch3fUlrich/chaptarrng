@@ -28,7 +28,7 @@ namespace NzbDrone.Core.MediaFiles
         void RetagAuthor(RetagAuthorCommand message);
     }
 
-    public class AudioTagService : IAudioTagService
+    public partial class AudioTagService : IAudioTagService
     {
         private readonly IConfigService _configService;
         private readonly IMediaFileService _mediaFileService;
@@ -164,6 +164,11 @@ namespace NzbDrone.Core.MediaFiles
 
         public void RemoveAllTags(string path)
         {
+            if (_configService?.AllowReplacingAndMovingLibraryFiles != true)
+            {
+                return;
+            }
+
             TagLib.File file = null;
             try
             {
@@ -191,6 +196,11 @@ namespace NzbDrone.Core.MediaFiles
 
         public void WriteTags(BookFile trackfile, bool newDownload, bool force = false)
         {
+            if (_configService?.AllowReplacingAndMovingLibraryFiles != true)
+            {
+                return;
+            }
+
             if (MediaFileExtensions.IsMatroskaAudioExtension(Path.GetExtension(trackfile?.Path)))
             {
                 _logger.Debug("Skipping tag write for Matroska audio file: {0}", trackfile?.Path);
@@ -237,7 +247,7 @@ namespace NzbDrone.Core.MediaFiles
 
         public void SyncTags(List<Edition> editions)
         {
-            if (_configService.WriteAudioTags != WriteAudioTagsType.Sync)
+            if (_configService?.AllowReplacingAndMovingLibraryFiles != true || _configService.WriteAudioTags != WriteAudioTagsType.Sync)
             {
                 return;
             }
@@ -321,41 +331,6 @@ namespace NzbDrone.Core.MediaFiles
                         Changes = diff
                     };
                 }
-            }
-        }
-
-        public void RetagFiles(RetagFilesCommand message)
-        {
-            var author = _authorService.GetAuthor(message.AuthorId);
-            var bookFiles = _mediaFileService.Get(message.Files);
-            var audioFiles = bookFiles.Where(x => MediaFileExtensions.CanWriteAudioTags(Path.GetExtension(x.Path))).ToList();
-
-            _logger.ProgressInfo("Re-tagging {0} audio files for {1}", audioFiles.Count, author.Name);
-            foreach (var file in audioFiles)
-            {
-                WriteTags(file, false, force: true);
-            }
-
-            _logger.ProgressInfo("Selected audio files re-tagged for {0}", author.Name);
-        }
-
-        public void RetagAuthor(RetagAuthorCommand message)
-        {
-            _logger.Debug("Re-tagging all audio files for selected authors");
-            var authorToRename = _authorService.GetAuthors(message.AuthorIds);
-
-            foreach (var author in authorToRename)
-            {
-                var bookFiles = _mediaFileService.GetFilesByAuthor(author.Id);
-                var audioFiles = bookFiles.Where(x => MediaFileExtensions.CanWriteAudioTags(Path.GetExtension(x.Path))).ToList();
-
-                _logger.ProgressInfo("Re-tagging all audio files for author: {0}", author.Name);
-                foreach (var file in audioFiles)
-                {
-                    WriteTags(file, false, force: true);
-                }
-
-                _logger.ProgressInfo("All audio files re-tagged for {0}", author.Name);
             }
         }
 

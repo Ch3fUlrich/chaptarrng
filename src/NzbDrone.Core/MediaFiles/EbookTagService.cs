@@ -34,7 +34,7 @@ namespace NzbDrone.Core.MediaFiles
         void RetagAuthor(RetagAuthorCommand message);
     }
 
-    public class EBookTagService : IEBookTagService
+    public partial class EBookTagService : IEBookTagService
     {
         private readonly IAuthorService _authorService;
         private readonly IMediaFileService _mediaFileService;
@@ -115,7 +115,7 @@ namespace NzbDrone.Core.MediaFiles
 
         public void SyncTags(List<Edition> editions)
         {
-            if (_configService.WriteBookTags != WriteBookTagsType.Sync)
+            if (_configService?.AllowReplacingAndMovingLibraryFiles != true || _configService.WriteBookTags != WriteBookTagsType.Sync)
             {
                 return;
             }
@@ -179,41 +179,6 @@ namespace NzbDrone.Core.MediaFiles
             return GetPreviews(files).ToList();
         }
 
-        public void RetagFiles(RetagFilesCommand message)
-        {
-            var author = _authorService.GetAuthor(message.AuthorId);
-            var files = _mediaFileService.Get(message.Files);
-
-            _logger.ProgressInfo("Re-tagging {0} ebook files for {1}", files.Count, author.Name);
-
-            foreach (var file in files.Where(CanWriteTags))
-            {
-                TryWriteTagsInternal(file, message.UpdateCovers, message.EmbedMetadata);
-            }
-
-            _logger.ProgressInfo("Selected ebook files re-tagged for {0}", author.Name);
-        }
-
-        public void RetagAuthor(RetagAuthorCommand message)
-        {
-            _logger.Debug("Re-tagging all ebook files for selected authors");
-            var authorsToRename = _authorService.GetAuthors(message.AuthorIds);
-
-            foreach (var author in authorsToRename)
-            {
-                var files = _mediaFileService.GetFilesByAuthor(author.Id);
-
-                _logger.ProgressInfo("Re-tagging all ebook files for author: {0}", author.Name);
-
-                foreach (var file in files.Where(CanWriteTags))
-                {
-                    TryWriteTagsInternal(file, message.UpdateCovers, message.EmbedMetadata);
-                }
-
-                _logger.ProgressInfo("All ebook files re-tagged for {0}", author.Name);
-            }
-        }
-
         /// <summary>
         /// Bulk re-tagging walks a whole author or library, so one unreadable book must not
         /// strand every file after it. Mirrors how the import path treats tag writing as
@@ -239,10 +204,11 @@ namespace NzbDrone.Core.MediaFiles
 
         private void WriteTagsInternal(BookFile file, bool updateCover, bool embedMetadata)
         {
-            if (file.Id > 0 && file.CalibreId != 0)
+            if (_configService?.AllowReplacingAndMovingLibraryFiles != true)
             {
-                LibraryFileChanges.RequireAllowed(_configService);
+                return;
             }
+
             _fileMutationSafetyService.EnsureMutableFile(file.Path);
 
             var rootFolder = _rootFolderService.GetBestRootFolder(file.Path);

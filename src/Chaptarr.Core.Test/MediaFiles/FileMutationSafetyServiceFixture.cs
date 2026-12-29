@@ -42,6 +42,7 @@ namespace Chaptarr.Core.Test.MediaFiles
         private class ConfigProxy : DispatchProxy
         {
             public FileDateType FileDate { get; set; } = FileDateType.None;
+            public WriteAudioTagsType WriteAudioTags { get; set; }
 
             protected override object Invoke(MethodInfo targetMethod, object[] args)
             {
@@ -49,7 +50,8 @@ namespace Chaptarr.Core.Test.MediaFiles
                 {
                     "get_FileDate" => FileDate,
                     "get_SetPermissionsLinux" => false,
-                    "get_WriteAudioTags" => WriteAudioTagsType.No,
+                    "get_WriteAudioTags" => WriteAudioTags,
+                    "get_AllowReplacingAndMovingLibraryFiles" => false,
                     _ => throw new NotImplementedException($"Unexpected call to IConfigService.{targetMethod?.Name}")
                 };
             }
@@ -142,10 +144,12 @@ namespace Chaptarr.Core.Test.MediaFiles
             return string.Concat(System.Linq.Enumerable.Repeat("📚", (bytes - 4) / 4)) + new string('a', (bytes - 4) % 4) + ".mp3";
         }
 
-        [Test]
-        public void disabled_import_mutations_should_preserve_hardlink()
+        [TestCase(WriteAudioTagsType.No)]
+        [TestCase(WriteAudioTagsType.Sync)]
+        public void disabled_import_mutations_should_preserve_hardlink(WriteAudioTagsType tagSetting)
         {
             var (source, destination) = CreateHardlinkedPair();
+            _configProxy.WriteAudioTags = tagSetting;
 
             BuildSubject().PrepareImportDestination(
                 new BookFile { Path = destination },

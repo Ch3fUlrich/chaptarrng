@@ -37,6 +37,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                 return targetMethod?.Name switch
                 {
                     "get_WriteAudioTags" => WriteAudioTags,
+                    "get_AllowReplacingAndMovingLibraryFiles" => true,
                     "get_WriteBookTags" => WriteBookTags,
                     _ => throw new NotImplementedException($"Unexpected call to IConfigService.{targetMethod?.Name}")
                 };

@@ -115,7 +115,10 @@ namespace NzbDrone.Core.Books.Calibre
                 AddFormat(file, settings);
             }
 
-            SetFields(file, settings, true, _configService.EmbedMetadata);
+            if (CanSetIdentityFields)
+            {
+                SetFields(file, settings, true, _configService.EmbedMetadata);
+            }
 
             if (settings.OutputFormat.IsNotNullOrWhiteSpace())
             {
@@ -331,6 +334,8 @@ namespace NzbDrone.Core.Books.Calibre
 
         public ICollection<string> SetSelectedFields(BookFile file, ICollection<string> fields, CalibreSettings settings)
         {
+            LibraryFileChanges.RequireAllowed(_configService);
+
             if (file == null || file.CalibreId == 0 || fields == null || fields.Count == 0)
             {
                 return Array.Empty<string>();
@@ -530,6 +535,8 @@ namespace NzbDrone.Core.Books.Calibre
 
         public void SetIdentity(int calibreId, string title, string author, string series, double? seriesIndex, CalibreSettings settings)
         {
+            LibraryFileChanges.RequireAllowed(_configService);
+
             if (calibreId == 0 || (title.IsNullOrWhiteSpace() && author.IsNullOrWhiteSpace() && series.IsNullOrWhiteSpace()))
             {
                 return;
@@ -596,6 +603,8 @@ namespace NzbDrone.Core.Books.Calibre
 
         public void SetFields(BookFile file, CalibreSettings settings, bool updateCover = true, bool embed = false)
         {
+            LibraryFileChanges.RequireAllowed(_configService);
+
             var edition = file.Edition;
             var book = edition.Book;
             var preferredSeries = book?.Author?.GetMetadataProfileFor(book.MediaType)?.PreferredSeries;

@@ -13,7 +13,8 @@ namespace NzbDrone.Core.MediaFiles
             (type == typeof(MoveAuthorCommand) || type == typeof(BulkMoveAuthorCommand) ||
             type == typeof(MoveAuthorMediaCommand) || type == typeof(MoveAuthorMediaBatchCommand) ||
             type == typeof(RenameFilesCommand) || type == typeof(RenameAuthorCommand) ||
-            type == typeof(ConvertBookFilesCommand) || type == typeof(ConvertAuthorCommand)) && config?.AllowReplacingAndMovingLibraryFiles != true;
+            type == typeof(ConvertBookFilesCommand) || type == typeof(ConvertAuthorCommand) ||
+            type == typeof(RetagFilesCommand) || type == typeof(RetagAuthorCommand)) && config?.AllowReplacingAndMovingLibraryFiles != true;
 
         internal static void RequireAllowed(IConfigService config)
         {

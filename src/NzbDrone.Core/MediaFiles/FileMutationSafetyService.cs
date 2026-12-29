@@ -50,6 +50,11 @@ namespace NzbDrone.Core.MediaFiles
                 return true;
             }
 
+            if (!_configService.AllowReplacingAndMovingLibraryFiles)
+            {
+                return false;
+            }
+
             var extension = Path.GetExtension(bookFile?.Path);
             if (MediaFileExtensions.CanWriteAudioTags(extension))
             {
