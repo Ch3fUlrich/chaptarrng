@@ -39,11 +39,40 @@ namespace NzbDrone.Core.MediaFiles
             }
         }
 
-        public static bool IsActive(string original) => Active.ContainsKey(original);
+        public static bool IsActive(string original) => Active.ContainsKey(original) || UpgradeJournal.IsActive(original);
 
         public static void Finish(string original, string backup)
         {
             Active.TryRemove(original, out _);
+            if (!File.Exists(backup))
+            {
+                RemoveNameSidecar(backup);
+            }
+        }
+
+        public static bool IsBackup(string path)
+        {
+            var name = Path.GetFileName(path);
+            var marker = name.LastIndexOf(Marker, StringComparison.Ordinal);
+            return marker > 0 && Guid.TryParseExact(name[(marker + Marker.Length)..], "N", out _);
+        }
+
+        public static void RecordOriginalName(string original, string backup)
+        {
+            var originalName = Path.GetFileName(original);
+            var backupName = Path.GetFileName(backup);
+            if (backupName[..backupName.LastIndexOf(Marker, StringComparison.Ordinal)] != originalName)
+            {
+                using var stream = new FileStream(GetNameSidecar(backup), FileMode.CreateNew, FileAccess.Write);
+                using var writer = new StreamWriter(stream);
+                writer.Write(originalName);
+                writer.Flush();
+                stream.Flush(flushToDisk: true);
+            }
+        }
+
+        public static void RemoveOriginalNameIfBackupGone(string backup)
+        {
             if (!File.Exists(backup))
             {
                 RemoveNameSidecar(backup);

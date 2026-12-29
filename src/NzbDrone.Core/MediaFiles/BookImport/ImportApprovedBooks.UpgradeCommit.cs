@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using NzbDrone.Common.Disk;
@@ -12,29 +11,6 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 {
     public partial class ImportApprovedBooks
     {
-        private bool RollbackFailedBookUpgrade(BookImportBatchState batch, List<PendingFileCommit> commits,
-            List<ImportResult> groupResults, List<ImportResult> allResults, bool previouslyRejectedPart)
-        {
-            if (!batch.RequireCompleteUpgrade || !commits.Any(commit => commit.DatabaseRowsToReplace.Count > 0 || commit.StagedReplacements.Count > 0) ||
-                (!previouslyRejectedPart && groupResults.All(result => result.Result == ImportResultType.Imported)))
-            {
-                return false;
-            }
-
-            RollbackPendingFileCommits(commits);
-            var offset = allResults.Count - groupResults.Count;
-            for (var index = 0; index < groupResults.Count; index++)
-            {
-                if (groupResults[index].Result == ImportResultType.Imported)
-                {
-                    allResults[offset + index] = new ImportResult(groupResults[index].ImportDecision,
-                        "Upgrade rolled back because another file for this book failed to import.");
-                }
-            }
-
-            return true;
-        }
-
         private void EnsureImportedEditionMonitored(Edition edition, LocalBook localBook, Book book)
         {
             if (edition == null || (edition.Monitored && edition.Id == localBook.Edition.Id))
@@ -52,69 +28,28 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             }
         }
 
-        private void FinalizePendingFileCommits(IEnumerable<PendingFileCommit> pendingFileCommits)
-        {
-            var stopwatch = Stopwatch.StartNew();
-            var finalized = 0;
-
-            foreach (var commit in pendingFileCommits ?? Enumerable.Empty<PendingFileCommit>())
-            {
-                foreach (var (oldFile, backupPath) in commit.StagedReplacements)
-                {
-                    try
-                    {
-                        if (!File.Exists(backupPath))
-                        {
-                            continue;
-                        }
-
-                        var subfolder = string.Empty;
-                        try
-                        {
-                            var rootFolderPath = commit.LocalBook.AudiobookShelfRoot ??
-                                commit.Author?.GetRootFolderForQuality(commit.LocalBook.Quality.Quality);
-                            var oldFileDirectory = Path.GetDirectoryName(backupPath);
-
-                            if (!string.IsNullOrWhiteSpace(rootFolderPath) && !string.IsNullOrWhiteSpace(oldFileDirectory))
-                            {
-                                subfolder = rootFolderPath.GetRelativePath(oldFileDirectory);
-                            }
-                        }
-                        catch
-                        {
-                            subfolder = string.Empty;
-                        }
-
-                        _recycleBinProvider.DeleteFile(backupPath, subfolder);
-                        finalized++;
-                    }
-                    catch (Exception ex)
-                    {
-                        // The database now points at the new file. Retaining a clearly-named
-                        // backup is safer than turning cleanup trouble into a false import failure.
-                        _logger.Error(ex, "[CLEAN-IMPORT] New BookFile committed, but old backup could not be recycled and was retained: {0}", backupPath);
-                    }
-                    finally
-                    {
-                        UpgradeBackupRecovery.Finish(oldFile.Path, backupPath);
-                    }
-                }
-            }
-
-            stopwatch.Stop();
-            if (finalized > 0)
-            {
-                _logger.Debug("[PERFORMANCE] Finalized {0} committed upgrade backups in {1}ms", finalized, stopwatch.ElapsedMilliseconds);
-            }
-        }
-
         private void WriteTagsForCommittedFiles(IEnumerable<PendingFileCommit> pendingFileCommits)
         {
             foreach (var commit in (pendingFileCommits ?? Enumerable.Empty<PendingFileCommit>()).Where(commit => !commit.DatabaseCommitted))
             {
+                if (commit.PlannedUpgrade)
+                {
+                    try
+                    {
+                        _bookFileMover.FinishUpgradeFile(commit.BookFile, commit.LocalBook, commit.UpgradeTransferMode);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.Warn(ex, "Could not set attributes for committed upgrade file '{0}'.", commit.DestinationPath);
+                    }
+                }
+
                 EnsureImportedEditionMonitored(commit.ImportedEdition, commit.LocalBook, commit.LocalBook.Book);
-                TryWriteTags(commit.BookFile, true, "TRANSFER");
-                ImportCommittedExtras(commit.LocalBook, commit.BookFile, commit.CopyOnly);
+                TryWriteTags(commit.BookFile, !commit.InPlace, commit.InPlace ? "SCAN" : "TRANSFER");
+                if (!commit.InPlace)
+                {
+                    ImportCommittedExtras(commit.LocalBook, commit.BookFile, commit.CopyOnly);
+                }
             }
         }
 
@@ -140,16 +75,12 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
         private void RollbackPendingFileCommit(PendingFileCommit pendingFileCommit)
         {
-            if (pendingFileCommit == null || pendingFileCommit.DatabaseCommitted)
+            if (pendingFileCommit == null || pendingFileCommit.DatabaseCommitted || pendingFileCommit.PlannedUpgrade)
             {
                 return;
             }
 
             var destinationCleared = RollbackTransferredFile(pendingFileCommit);
-            RollbackStagedReplacements(
-                pendingFileCommit.StagedReplacements,
-                destinationCleared ? null : pendingFileCommit.DestinationPath);
-
             if (!destinationCleared && _diskProvider != null)
             {
                 // The failed transfer still exists at its destination and could not be
@@ -207,53 +138,6 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             {
                 _logger.Error(ex, "[CLEAN-IMPORT] Failed to reverse transferred file after database failure: {0} -> {1}", destinationPath, sourcePath);
                 return false;
-            }
-        }
-
-        private void RollbackStagedReplacements(
-            List<(BookFile OldFile, string BackupPath)> stagedReplacements,
-            string blockedDestinationPath = null)
-        {
-            if (stagedReplacements == null || stagedReplacements.Count == 0)
-            {
-                return;
-            }
-
-            for (var i = stagedReplacements.Count - 1; i >= 0; i--)
-            {
-                var (oldFile, backupPath) = stagedReplacements[i];
-                try
-                {
-                    if (oldFile == null || string.IsNullOrWhiteSpace(oldFile.Path) || string.IsNullOrWhiteSpace(backupPath))
-                    {
-                        continue;
-                    }
-
-                    if (!File.Exists(backupPath))
-                    {
-                        continue;
-                    }
-
-                    if (blockedDestinationPath.IsNotNullOrWhiteSpace() && oldFile.Path.PathEquals(blockedDestinationPath))
-                    {
-                        _logger.Error("[CLEAN-IMPORT] Retaining staged backup because the failed destination could not be cleared: {0}", backupPath);
-                        continue;
-                    }
-
-                    // Overwrite any partially transferred file at the original path.
-                    File.Move(backupPath, oldFile.Path, true);
-                }
-                catch (Exception ex)
-                {
-                    _logger.Warn(ex, "[CLEAN-IMPORT] Failed to rollback staged replacement: {0} -> {1}", backupPath, oldFile?.Path);
-                }
-                finally
-                {
-                    if (oldFile?.Path != null && backupPath != null)
-                    {
-                        UpgradeBackupRecovery.Finish(oldFile.Path, backupPath);
-                    }
-                }
             }
         }
 

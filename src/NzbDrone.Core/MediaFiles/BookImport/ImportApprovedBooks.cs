@@ -70,7 +70,10 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             public string DestinationPath { get; set; }
             public bool CopyOnly { get; init; }
             public bool DatabaseCommitted { get; set; }
-            public List<(BookFile OldFile, string BackupPath)> StagedReplacements { get; init; } = new();
+            public bool PlannedUpgrade { get; init; }
+            public List<string> ProposedReplicas { get; init; }
+            public TransferMode UpgradeTransferMode { get; set; }
+            public bool InPlace { get; init; }
             public List<BookFile> DatabaseRowsToReplace { get; } = new();
         }
 
@@ -98,6 +101,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             public Action<LocalBook, Book, Edition> LogShelfRouting { get; set; }
             public HashSet<string> ProtectedDestinationPaths { get; } = new(StringComparer.OrdinalIgnoreCase);
             public HashSet<int> ProtectedFileIds { get; } = new();
+            public Dictionary<string, List<CustomFormat>> ExistingFormats { get; } = new(PathEqualityComparer.Instance);
 
             // Rows this batch reused in place for a file it just wrote. They describe new content,
             // so an earlier file's staged upgrade must not delete them.
@@ -148,7 +152,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 return false;
             }
 
-            if (batchState != null &&
+            if (batchState != null && !batchState.RequireCompleteUpgrade &&
                 (batchState.ProtectedDestinationPaths.Contains(existingFile.Path) ||
                  (existingFile.Id > 0 && batchState.ProtectedFileIds.Contains(existingFile.Id))))
             {
@@ -386,10 +390,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
                 var hasRejectedTrackedDownloadDecisions = downloadClientItem != null && decisions.Any(c => !c.Approved);
 
-                var booksWithRejectedParts = importResults
-                    .Select(result => result.ImportDecision.Item?.Book?.Id ?? 0)
-                    .Where(id => id > 0)
-                    .ToHashSet();
+                var booksWithRejectedParts = importResults.Select(result => result.ImportDecision.Item?.Book?.Id ?? 0).ToHashSet();
 
                 // Group matched files by book
                 var bookGroups = matchedDecisions
@@ -480,6 +481,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                         duplicate.Reject(new Rejection(BookshelfSameFileCompatibility.RejectionReason));
                         importResults.Add(new ImportResult(duplicate, BookshelfSameFileCompatibility.RejectionReason));
                         bookDecisions.Remove(duplicate);
+                        booksWithRejectedParts.Add(book.Id);
                         if (downloadClientItem != null)
                         {
                             hasRejectedTrackedDownloadDecisions = true;
@@ -491,6 +493,17 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                         _logger.Debug("[BOOKSHELF-COMPAT] All files for book {0} matched an existing compatible file size; skipping import", book.Id);
                         continue;
                     }
+                }
+
+                using var bookLease = AcquireUpgradeBook(book.Id, replaceExisting || bookDecisions.Count > 1);
+                if (bookLease == null ||
+                    ((replaceExisting && existingFiles.Count > 0 || bookDecisions.Count > 1) &&
+                    (booksWithRejectedParts.Contains(book.Id) || booksWithRejectedParts.Contains(0))))
+                {
+                    var reason = bookLease == null ? "An import for this book is already running." :
+                        "Upgrade deferred because a file for this book was rejected or could not be matched.";
+                    importResults.AddRange(bookDecisions.Select(decision => new ImportResult(decision, reason)));
+                    continue;
                 }
 
                 bookDecisions = SelectSingleEbookAlternative(bookDecisions, author, importResults);
@@ -743,8 +756,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     var pendingFileCommits = new List<PendingFileCommit>();
                     var batchState = new BookImportBatchState
                     {
-                        RequireCompleteUpgrade = replaceExisting && newBookInstance == null && existingFiles.Count > 0 &&
-                            (bookDecisions.Count > 1 || booksWithRejectedParts.Contains(book.Id))
+                        RequireCompleteUpgrade = (bookDecisions.Count > 1 || (replaceExisting && newBookInstance == null && existingFiles.Count > 0)) &&
+                            bookDecisions.Any(decision => !decision.Item.ExistingFile || decision.Item.IsGeneratedConversion)
                     };
                     var firstTrackEvent = trackImportedEvents.Count;
                     var firstBookEvent = importedBookEventContexts.Count;
@@ -865,9 +878,12 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     }
                 }
 
-                if (RollbackFailedBookUpgrade(batchState, pendingFileCommits, bookImportResults, importResults,
-                    booksWithRejectedParts.Contains(book.Id)))
+                if (batchState.RequireCompleteUpgrade &&
+                    (bookImportResults.Any(result => result.Result != ImportResultType.Imported) ||
+                     (pendingFileCommits.Any(commit => commit.PlannedUpgrade) &&
+                      !CommitBookUpgrade(bookFilesToAdd, pendingFileCommits, batchState, cancellationToken))))
                 {
+                    RejectPreparedUpgrade(bookImportResults, importResults);
                     trackImportedEvents.RemoveRange(firstTrackEvent, trackImportedEvents.Count - firstTrackEvent);
                     importedBookEventContexts.RemoveRange(firstBookEvent, importedBookEventContexts.Count - firstBookEvent);
                     bookFileConvertedEvents.RemoveRange(firstConversionEvent, bookFileConvertedEvents.Count - firstConversionEvent);
@@ -889,7 +905,10 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                         _logger.Debug("[BATCH-INSERT] Adding {0} files for book '{1}' to database", bookFilesToAdd.Count, book.Title);
                         try
                         {
-                            CommitPreparedBookFiles(bookFilesToAdd, pendingFileCommits, batchState);
+                            if (!pendingFileCommits.Any(commit => commit.PlannedUpgrade))
+                            {
+                                CommitPreparedBookFiles(bookFilesToAdd, pendingFileCommits, batchState);
+                            }
                         }
                         catch (SqliteException ex) when (IsBookFilesPathUniqueViolation(ex))
                         {
@@ -905,7 +924,6 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                             throw;
                         }
 
-                        FinalizePendingFileCommits(pendingFileCommits);
                         WriteTagsForCommittedFiles(pendingFileCommits);
                         batchStopwatch.Stop();
                         _logger.Debug("[BATCH-INSERT] Successfully inserted {0} files in {1}ms", bookFilesToAdd.Count, batchStopwatch.ElapsedMilliseconds);
@@ -1521,7 +1539,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     if (filesToReplace.Any() && !manualReplaceExisting)
                     {
                         var presentFilesToReplace = filesToReplace.Where(f => File.Exists(f.Path)).ToList();
-                        var duplicateRejection = GetDuplicateImportRejectionReason(localBook, author, qualityProfile, presentFilesToReplace);
+                        var duplicateRejection = GetDuplicateImportRejectionReason(localBook, author, qualityProfile, presentFilesToReplace, batchState);
                         if (duplicateRejection != null)
                         {
                             _logger.Debug("[ALREADY-IMPORTED] Edition {0} already has {1} file(s) of equal or better quality; not replacing for {2}",
@@ -1665,6 +1683,12 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 // do not move/copy it. Only update DB state and tags.
                 if (localBook.ExistingFile && !existingFileAlreadyAtDestination)
                 {
+                    if (batchState?.RequireCompleteUpgrade == true)
+                    {
+                        pendingFileCommit = PlanInPlaceUpgradeFile(bookFile, localBook, edition, author);
+                        return (new ImportResult(decision), bookFile);
+                    }
+
                     _logger.Debug("[SCAN] Existing file detected during scan, will not move: {0}", localBook.Path);
 
                     // Any row at this exact path was already classified above as unmapped,
@@ -1687,6 +1711,12 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
                 if (existingFileAlreadyAtDestination)
                 {
+                    if (batchState?.RequireCompleteUpgrade == true)
+                    {
+                        pendingFileCommit = PlanInPlaceUpgradeFile(bookFile, localBook, edition, author);
+                        return (new ImportResult(decision), bookFile);
+                    }
+
                     var editionLinkChanged = existingFileOriginalEditionId.HasValue &&
                                              existingFileOriginalEditionId.Value != bookFile.EditionId;
 
@@ -1770,133 +1800,85 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                             copyOnly = false;
                         }
 
-                        // Upgrade safety: never delete/recycle existing files before the new file is successfully transferred.
-                        // Stage existing files by renaming them out of the way, transfer the new file, then recycle/delete DB records.
-                        var stagedReplacements = new List<(BookFile OldFile, string BackupPath)>();
-                        if (filesToReplace.Any())
+                        var calibreRoot = GetCalibreDestination(localBook, bookFile);
+                        if (filesToReplace.Count > 0 && batchState?.RequireCompleteUpgrade != true)
                         {
-                            var stageStopwatch = Stopwatch.StartNew();
-                            foreach (var oldFile in filesToReplace)
+                            return (new ImportResult(decision, "Existing files changed while planning the upgrade. Retry the import."), null);
+                        }
+
+                        if (batchState?.RequireCompleteUpgrade == true)
+                        {
+                            if (calibreRoot != null || relocateExistingFile != null)
                             {
-                                // Preserve CalibreId from the replaced file when applicable.
-                                if (bookFile.CalibreId == 0 && oldFile.CalibreId != 0)
-                                {
-                                    bookFile.CalibreId = oldFile.CalibreId;
-                                }
+                                return (new ImportResult(decision, "This upgrade requires a managed transfer outside the book transaction."), null);
+                            }
 
-                                if (!File.Exists(oldFile.Path))
-                                {
-                                    continue;
-                                }
+                            pendingFileCommit = PlanUpgradeFile(bookFile, localBook, edition, author, filesToReplace, copyOnly, batchState);
+                            return (new ImportResult(decision), bookFile);
+                        }
 
-                                // Never stage a path this same batch already imported into; that file is new content.
-                                if (batchState != null && batchState.ProtectedDestinationPaths.Contains(oldFile.Path))
-                                {
-                                    continue;
-                                }
-
+                        var transferStopwatch = Stopwatch.StartNew();
+                        if (calibreRoot != null)
+                        {
+                            if (bookFile.CalibreId == 0 && bookFile.EditionId > 0)
+                            {
+                                var siblingCalibreId = 0;
                                 try
                                 {
-                                    var backupPath = UpgradeBackupRecovery.Stage(oldFile.Path);
-                                    stagedReplacements.Add((oldFile, backupPath));
-                                    if (oldFile.Id > 0)
-                                    {
-                                        batchState?.ProtectedFileIds.Add(oldFile.Id);
-                                    }
+                                    siblingCalibreId = _mediaFileService.GetFilesByBook(localBook.Book.Id)
+                                        .Where(f => f.EditionId == bookFile.EditionId && f.CalibreId > 0)
+                                        .Select(f => f.CalibreId)
+                                        .FirstOrDefault();
                                 }
                                 catch (Exception ex)
                                 {
-                                    _logger.Error(ex, "[CLEAN-IMPORT] Failed to stage existing file for upgrade: {0}", oldFile.Path);
-                                    RollbackStagedReplacements(stagedReplacements);
-                                    return (new ImportResult(decision, $"Failed to stage existing file for upgrade: {ex.Message}"), null);
+                                    _logger.Debug(ex, "Unable to look up sibling calibre ids for edition {0}", bookFile.EditionId);
+                                }
+
+                                if (siblingCalibreId == 0 &&
+                                    _recentCalibreIdsByEditionId.TryGetValue(bookFile.EditionId, out var recentCalibreId) &&
+                                    recentCalibreId.Added > DateTime.UtcNow.AddMinutes(-10))
+                                {
+                                    siblingCalibreId = recentCalibreId.CalibreId;
+                                }
+
+                                if (siblingCalibreId > 0)
+                                {
+                                    _logger.Debug("[CLEAN-IMPORT] Adding {0} as another format of calibre book {1} (edition {2})", bookFile.Path, siblingCalibreId, bookFile.EditionId);
+                                    bookFile.CalibreId = siblingCalibreId;
                                 }
                             }
-                            stageStopwatch.Stop();
-                            _logger.Debug("[PERFORMANCE] Old file staging took {0}ms", stageStopwatch.ElapsedMilliseconds);
-                        }
 
-                        try
+                            var calibreSource = bookFile.Path;
+                            bookFile = _calibre.AddAndConvert(bookFile, calibreRoot.CalibreSettings);
+
+                            if (bookFile.CalibreId > 0 && bookFile.EditionId > 0)
+                            {
+                                foreach (var stale in _recentCalibreIdsByEditionId.Where(p => p.Value.Added < DateTime.UtcNow.AddMinutes(-10)).Select(p => p.Key).ToList())
+                                {
+                                    _recentCalibreIdsByEditionId.TryRemove(stale, out _);
+                                }
+
+                                _recentCalibreIdsByEditionId[bookFile.EditionId] = (bookFile.CalibreId, DateTime.UtcNow);
+                            }
+
+                            PushCalibreIdentity(bookFile, localBook, calibreRoot.CalibreSettings);
+
+                            if (!copyOnly && !calibreSource.PathEquals(bookFile.Path))
+                            {
+                                TryDeleteCalibreSource(calibreSource);
+                            }
+                        }
+                        else if (copyOnly)
                         {
-                            var transferStopwatch = Stopwatch.StartNew();
-                            // Calibre only manages ebooks; audiobooks in a mixed calibre root are plain
-                            // file transfers.
-                            var importExtension = (Path.GetExtension(bookFile.Path) ?? string.Empty).ToLowerInvariant();
-                            var isAudioImport = MediaFileExtensions.AudioExtensions.Contains(importExtension);
-                            var mediaRootPath = isAudioImport
-                                ? localBook.Author?.AudiobookPath
-                                : localBook.Author?.EbookPath;
-                            mediaRootPath = mediaRootPath.IsNotNullOrWhiteSpace() ? mediaRootPath : localBook.Author?.Path;
-                            var calibreRoot = _rootFolderService != null && _calibre != null && mediaRootPath.IsNotNullOrWhiteSpace()
-                                ? _rootFolderService.GetBestRootFolder(mediaRootPath)
-                                : null;
-
-                            if (!isAudioImport && calibreRoot?.IsCalibreLibrary == true && calibreRoot.CalibreSettings != null)
-                            {
-                                if (bookFile.CalibreId == 0 && bookFile.EditionId > 0)
-                                {
-                                    var siblingCalibreId = 0;
-                                    try
-                                    {
-                                        siblingCalibreId = _mediaFileService.GetFilesByBook(localBook.Book.Id)
-                                            .Where(f => f.EditionId == bookFile.EditionId && f.CalibreId > 0)
-                                            .Select(f => f.CalibreId)
-                                            .FirstOrDefault();
-                                    }
-                                    catch (Exception ex)
-                                    {
-                                        _logger.Debug(ex, "Unable to look up sibling calibre ids for edition {0}", bookFile.EditionId);
-                                    }
-
-                                    if (siblingCalibreId == 0 &&
-                                        _recentCalibreIdsByEditionId.TryGetValue(bookFile.EditionId, out var recentCalibreId) &&
-                                        recentCalibreId.Added > DateTime.UtcNow.AddMinutes(-10))
-                                    {
-                                        siblingCalibreId = recentCalibreId.CalibreId;
-                                    }
-
-                                    if (siblingCalibreId > 0)
-                                    {
-                                        _logger.Debug("[CLEAN-IMPORT] Adding {0} as another format of calibre book {1} (edition {2})", bookFile.Path, siblingCalibreId, bookFile.EditionId);
-                                        bookFile.CalibreId = siblingCalibreId;
-                                    }
-                                }
-
-                                var calibreSource = bookFile.Path;
-                                bookFile = _calibre.AddAndConvert(bookFile, calibreRoot.CalibreSettings);
-
-                                if (bookFile.CalibreId > 0 && bookFile.EditionId > 0)
-                                {
-                                    foreach (var stale in _recentCalibreIdsByEditionId.Where(p => p.Value.Added < DateTime.UtcNow.AddMinutes(-10)).Select(p => p.Key).ToList())
-                                    {
-                                        _recentCalibreIdsByEditionId.TryRemove(stale, out _);
-                                    }
-
-                                    _recentCalibreIdsByEditionId[bookFile.EditionId] = (bookFile.CalibreId, DateTime.UtcNow);
-                                }
-
-                                PushCalibreIdentity(bookFile, localBook, calibreRoot.CalibreSettings);
-
-                                if (!copyOnly && !calibreSource.PathEquals(bookFile.Path))
-                                {
-                                    TryDeleteCalibreSource(calibreSource);
-                                }
-                            }
-                            else if (copyOnly)
-                            {
-                                bookFile = _bookFileMover.CopyBookFile(bookFile, localBook);
-                            }
-                            else
-                            {
-                                bookFile = _bookFileMover.MoveBookFile(bookFile, localBook);
-                            }
-                            transferStopwatch.Stop();
-                            _logger.Debug("[PERFORMANCE] File transfer took {0}ms", transferStopwatch.ElapsedMilliseconds);
+                            bookFile = _bookFileMover.CopyBookFile(bookFile, localBook);
                         }
-                        catch
+                        else
                         {
-                            RollbackStagedReplacements(stagedReplacements);
-                            throw;
+                            bookFile = _bookFileMover.MoveBookFile(bookFile, localBook);
                         }
+                        transferStopwatch.Stop();
+                        _logger.Debug("[PERFORMANCE] File transfer took {0}ms", transferStopwatch.ElapsedMilliseconds);
 
                         if (bookFile.Id == 0)
                         {
@@ -1907,11 +1889,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                                 Author = author,
                                 SourcePath = localBook.Path,
                                 DestinationPath = bookFile.Path,
-                                CopyOnly = copyOnly,
-                                StagedReplacements = stagedReplacements
+                                CopyOnly = copyOnly
                             };
-
-                            pendingFileCommit.DatabaseRowsToReplace.AddRange(stagedReplacements.Select(replacement => replacement.OldFile));
                         }
 
                         // If the destination path is already tracked, either include it in the staged
@@ -2007,7 +1986,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             }
         }
 
-        private string GetDuplicateImportRejectionReason(LocalBook localBook, Author author, QualityProfile qualityProfile, List<BookFile> filesToReplace)
+        private string GetDuplicateImportRejectionReason(LocalBook localBook, Author author, QualityProfile qualityProfile, List<BookFile> filesToReplace,
+            BookImportBatchState batch)
         {
             if (localBook == null || qualityProfile == null || filesToReplace == null || filesToReplace.Count == 0)
             {
@@ -2028,7 +2008,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
             foreach (var existingFile in filesToReplace)
             {
-                var existingFormats = _customFormatCalculationService?.ParseCustomFormat(existingFile, author) ?? new List<CustomFormat>();
+                if (batch == null || !batch.ExistingFormats.TryGetValue(existingFile.Path, out var existingFormats))
+                {
+                    existingFormats = _customFormatCalculationService?.ParseCustomFormat(existingFile, author) ?? new List<CustomFormat>();
+                    batch?.ExistingFormats.TryAdd(existingFile.Path, existingFormats);
+                }
 
                 if (!_upgradableSpecification.IsUpgradable(qualityProfile, existingFile.Quality, existingFormats, localBook.Quality, newFormats) ||
                     !_upgradableSpecification.IsUpgradeAllowed(qualityProfile, existingFile.Quality, existingFormats, localBook.Quality, newFormats))

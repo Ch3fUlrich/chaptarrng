@@ -20,7 +20,7 @@ using NzbDrone.Core.RootFolders;
 
 namespace NzbDrone.Core.MediaFiles
 {
-    public interface IMoveBookFiles
+    public partial interface IMoveBookFiles
     {
         BookFileMovePlan GetOrganizeDestination(BookFile bookFile, Author author, bool moveToCanonicalAuthorFolder, RenameBatchContext renameBatchContext = null);
         BookFile MoveBookFile(BookFile bookFile, Author author, BookFileMovePlan plan, RenameBatchContext renameBatchContext = null);
@@ -301,7 +301,7 @@ namespace NzbDrone.Core.MediaFiles
         /// Null means "use normal naming": not a library conversion, sources that do not form one
         /// book folder, or a folder that is not strictly inside the author's root folder.
         /// </summary>
-        private string GetImportDestinationPath(BookFile bookFile, LocalBook localBook, out List<string> replicaPaths)
+        private string GetImportDestinationPath(BookFile bookFile, LocalBook localBook, out List<string> replicaPaths, bool cleanupReplicas = true)
         {
             replicaPaths = null;
 
@@ -353,7 +353,7 @@ namespace NzbDrone.Core.MediaFiles
                 return RequireImportShelf(colocationPlan.PrimaryPath, authorRoot, allowMissing: true);
             }
 
-            if (colocationPlan.ShouldCleanupReplicas)
+            if (cleanupReplicas && colocationPlan.ShouldCleanupReplicas)
             {
                 CleanupReplicaFilesIfAny(bookFile);
             }

@@ -71,6 +71,36 @@ namespace Chaptarr.Core.Test.MediaFiles
             });
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void upgrade_receipt_has_the_same_transaction_outcome_as_book_files(bool fail)
+        {
+            WithRepository((repository, connectionString) =>
+            {
+                var id = Guid.NewGuid();
+                using var connection = new SqliteConnection(connectionString);
+                connection.Execute("""CREATE TABLE "Config" ("Id" INTEGER PRIMARY KEY, "Key" TEXT UNIQUE, "Value" TEXT);""");
+                InsertPath(connectionString, 1, "/library/old.epub");
+                InsertPath(connectionString, 2, "/library/occupied.epub");
+                var replacement = NewFile(fail ? "/library/occupied.epub" : "/library/new.epub");
+                var deleted = new List<BookFile> { new() { Id = 1, Path = "/library/old.epub" } };
+
+                if (fail)
+                {
+                    Assert.Throws<SqliteException>(() => repository.ReplaceMany(new() { replacement }, deleted, id));
+                }
+                else
+                {
+                    repository.ReplaceMany(new() { replacement }, deleted, id);
+                }
+
+                Assert.That(repository.HasUpgradeCommit(id), Is.EqualTo(!fail));
+                Assert.That(ReadPaths(connectionString), Does.Contain(fail ? "/library/old.epub" : "/library/new.epub"));
+                repository.ClearUpgradeCommit(id);
+                Assert.That(repository.HasUpgradeCommit(id), Is.False);
+            });
+        }
+
         [Test]
         public void match_attempt_updates_preserve_a_concurrently_linked_edition()
         {

@@ -8,6 +8,9 @@ namespace NzbDrone.Core.MediaFiles
     public partial class MediaFileService
     {
         public void ReplaceMany(List<BookFile> bookFiles, List<BookFile> replacedFiles, DeleteMediaFileReason reason)
+            => ReplaceMany(bookFiles, replacedFiles, reason, null);
+
+        internal void ReplaceMany(List<BookFile> bookFiles, List<BookFile> replacedFiles, DeleteMediaFileReason reason, Guid? upgradeId)
         {
             bookFiles ??= new List<BookFile>();
             replacedFiles ??= new List<BookFile>();
@@ -17,14 +20,22 @@ namespace NzbDrone.Core.MediaFiles
             replacedFiles = replacedFiles.Where(file => file != null && !updatedIds.Contains(file.Id)).ToList();
             var eventBookFiles = HydrateForDeleteEvents(replacedFiles);
 
-            _mediaFileRepository.ReplaceMany(bookFiles, replacedFiles);
+            if (upgradeId is { } id && _mediaFileRepository is MediaFileRepository repository)
+            {
+                repository.ReplaceMany(bookFiles, replacedFiles, id);
+            }
+            else
+            {
+                _mediaFileRepository.ReplaceMany(bookFiles, replacedFiles);
+            }
+
             PurgeIngestQueueEntries(replacedFiles);
 
             foreach (var replacedFile in eventBookFiles)
             {
                 try
                 {
-                    _eventAggregator.PublishEvent(new BookFileDeletedEvent(replacedFile, reason));
+                    _eventAggregator.PublishEvent(new BookFileDeletedEvent(replacedFile, reason) { ReplicasManagedByUpgrade = upgradeId.HasValue });
                 }
                 catch (Exception ex)
                 {
@@ -47,5 +58,15 @@ namespace NzbDrone.Core.MediaFiles
             }
         }
 
+        internal bool HasUpgradeCommit(Guid id) =>
+            _mediaFileRepository is MediaFileRepository repository && repository.HasUpgradeCommit(id);
+
+        internal void ClearUpgradeCommit(Guid id)
+        {
+            if (_mediaFileRepository is MediaFileRepository repository)
+            {
+                repository.ClearUpgradeCommit(id);
+            }
+        }
     }
 }

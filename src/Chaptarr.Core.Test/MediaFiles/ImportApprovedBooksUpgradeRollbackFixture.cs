@@ -23,7 +23,7 @@ namespace Chaptarr.Core.Test.MediaFiles
 
             Assert.Multiple(() =>
             {
-                Assert.That(outcome.TransferCalls, Is.EqualTo(2));
+                Assert.That(outcome.TransferCalls, Is.Zero);
                 Assert.That(outcome.Results.Count, Is.EqualTo(2));
                 Assert.That(outcome.Results.All(result => result.Result != ImportResultType.Imported), Is.True);
                 Assert.That(outcome.ExistingFilesOnDisk, Is.True);
@@ -32,6 +32,56 @@ namespace Chaptarr.Core.Test.MediaFiles
                 Assert.That(outcome.MediaFileService.ReplaceCalls, Is.Zero);
                 Assert.That(outcome.RecycleBin.DeletedFiles, Is.Empty);
             });
+        }
+
+        [Test]
+        public void failed_first_transfer_does_not_import_the_second_part_beside_the_old_book()
+        {
+            var outcome = RunDuplicateImportScenario(Quality.MP3, Quality.M4B, fileCount: 2, blockFirstDestination: true);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(outcome.Results.All(result => result.Result != ImportResultType.Imported), Is.True);
+                Assert.That(outcome.SourceFilesOnDisk, Is.True);
+                Assert.That(outcome.ExistingFilesOnDisk, Is.True);
+                Assert.That(outcome.MediaFileService.ReplaceCalls, Is.Zero);
+                Assert.That(outcome.RecycleBin.DeletedFiles, Is.Empty);
+            });
+        }
+        [TestCase("unmatched")]
+        [TestCase("rejected")]
+        public void a_bad_part_prevents_any_transfer_for_a_replacement(string incompletePart)
+        {
+            var outcome = RunDuplicateImportScenario(Quality.MP3, Quality.M4B, fileCount: 2, incompletePart: incompletePart);
+
+            Assert.That(outcome.Results.All(result => result.Result != ImportResultType.Imported), Is.True);
+            Assert.That(outcome.TransferCalls, Is.Zero);
+            Assert.That(outcome.SourceFilesOnDisk && outcome.ExistingFilesOnDisk, Is.True);
+            Assert.That(outcome.MediaFileService.ReplaceCalls, Is.Zero);
+        }
+
+        [TestCase(1)]
+        [TestCase(2)]
+        public void a_truncated_temporary_transfer_never_displaces_the_old_book(int failedPart)
+        {
+            var outcome = RunDuplicateImportScenario(Quality.MP3, Quality.M4B, fileCount: 2, failUpgradeTransferAt: failedPart);
+
+            Assert.That(outcome.Results.All(result => result.Result != ImportResultType.Imported), Is.True);
+            Assert.That(outcome.TransferCalls, Is.EqualTo(failedPart));
+            Assert.That(outcome.SourceFilesOnDisk && outcome.ExistingFilesOnDisk, Is.True);
+            Assert.That(outcome.MediaFileService.ReplaceCalls, Is.Zero);
+        }
+        [TestCase(0, ImportResultType.Imported, "incoming")]
+        [TestCase(2, ImportResultType.Skipped, "existing")]
+        public void managed_replica_is_replaced_only_with_the_primary_file(int failure, ImportResultType result, string expectedReplica)
+        {
+            var outcome = RunDuplicateImportScenario(Quality.EPUB, Quality.EPUB, isManualImport: true,
+                withReplica: true, failUpgradeTransferAt: failure);
+
+            Assert.That(outcome.Results.Single().Result, Is.EqualTo(result));
+            Assert.That(outcome.ReplicaContent, Is.EqualTo(expectedReplica));
+            Assert.That(outcome.DestinationContent, Is.EqualTo(failure == 0 ? "incoming" : null));
+            Assert.That(outcome.SourceFilesOnDisk, Is.True);
         }
     }
 }

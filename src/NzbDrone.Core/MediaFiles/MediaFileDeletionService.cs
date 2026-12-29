@@ -437,7 +437,7 @@ namespace NzbDrone.Core.MediaFiles
         [EventHandleOrder(EventHandleOrder.Last)]
         public void Handle(BookFileDeletedEvent message)
         {
-            DeleteManagedEbookReplicas(message.BookFile);
+            DeleteManagedEbookReplicas(message.ReplicasManagedByUpgrade ? null : message.BookFile);
 
             if (message.Reason == DeleteMediaFileReason.Upgrade)
             {

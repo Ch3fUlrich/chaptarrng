@@ -1,11 +1,16 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using Dapper;
 
 namespace NzbDrone.Core.MediaFiles
 {
     public partial class MediaFileRepository
     {
         public void ReplaceMany(List<BookFile> filesToAdd, List<BookFile> filesToDelete)
+            => ReplaceMany(filesToAdd, filesToDelete, null);
+
+        internal void ReplaceMany(List<BookFile> filesToAdd, List<BookFile> filesToDelete, Guid? upgradeId)
         {
             filesToAdd ??= new List<BookFile>();
             filesToDelete ??= new List<BookFile>();
@@ -36,6 +41,12 @@ namespace NzbDrone.Core.MediaFiles
                 }
 
                 InsertMany(inserts, conn, transaction);
+                if (upgradeId is { } id)
+                {
+                    conn.Execute("""INSERT INTO "Config" ("Key", "Value") VALUES (@key, 'committed');""",
+                        new { key = UpgradeKey(id) }, transaction);
+                }
+
                 transaction.Commit();
             }
             catch
@@ -60,5 +71,20 @@ namespace NzbDrone.Core.MediaFiles
             }
         }
 
+        internal bool HasUpgradeCommit(Guid id)
+        {
+            using var connection = _database.OpenConnection();
+            return connection.ExecuteScalar<int?>("""SELECT 1 FROM "Config" WHERE "Key" = @key;""",
+                new { key = UpgradeKey(id) }) == 1;
+        }
+
+        internal void ClearUpgradeCommit(Guid id)
+        {
+            using var connection = _database.OpenConnection();
+            connection.Execute("""DELETE FROM "Config" WHERE "Key" = @key;""", new { key = UpgradeKey(id) });
+        }
+
+        // An internal transaction receipt bridges the gap between the DB commit and the journal flush.
+        private static string UpgradeKey(Guid id) => $"book-upgrade-{id:N}";
     }
 }

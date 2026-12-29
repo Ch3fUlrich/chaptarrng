@@ -56,6 +56,8 @@ namespace Chaptarr.Core.Test.MediaFiles
             public int CopyCalls { get; private set; }
             public int PreviewCalls { get; private set; }
             public bool TransferFilesOnDisk { get; set; }
+            public int FailUpgradeTransferAt { get; set; }
+            public List<string> UpgradeReplicaPaths { get; set; }
 
             public BookFileMovePlan GetOrganizeDestination(BookFile bookFile, Author author, bool moveToCanonicalAuthorFolder, RenameBatchContext renameBatchContext = null) => throw new NotImplementedException();
 
@@ -80,6 +82,31 @@ namespace Chaptarr.Core.Test.MediaFiles
                 bookFile.Path = DestinationFor?.Invoke(bookFile) ?? ResolveDestination(localBook.Path) ?? bookFile.Path;
                 TransferFile(localBook.Path, bookFile.Path, copy: true);
                 return bookFile;
+            }
+
+            public (string Primary, List<string> Replicas) GetUpgradeDestination(BookFile bookFile, LocalBook localBook) =>
+                (GetImportDestinationPath(bookFile, localBook), UpgradeReplicaPaths);
+
+            public TransferMode StageUpgradeFile(BookFile bookFile, LocalBook localBook, string temporary, bool copyOnly)
+            {
+                if (copyOnly)
+                {
+                    CopyCalls++;
+                }
+                else
+                {
+                    MoveCalls++;
+                }
+
+                Directory.CreateDirectory(Path.GetDirectoryName(temporary));
+                if (CopyCalls + MoveCalls == FailUpgradeTransferAt)
+                {
+                    File.WriteAllText(temporary, "x");
+                    throw new IOException("example failed transfer");
+                }
+
+                File.Copy(localBook.Path, temporary);
+                return TransferMode.Copy;
             }
 
             private string ResolveDestination(string sourcePath)
@@ -1505,7 +1532,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                     importMode: ImportMode.Copy,
                     cancellationToken: CancellationToken.None);
 
-                Assert.That(results.Select(r => r.Result), Is.All.EqualTo(ImportResultType.Imported));
+                Assert.That(results.Select(r => r.Result), Is.All.EqualTo(ImportResultType.Imported), string.Join("; ", results.SelectMany(r => r.Errors)));
 
                 foreach (var destinationPath in destinationPaths)
                 {
@@ -1662,7 +1689,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                     importMode: ImportMode.Copy,
                     cancellationToken: CancellationToken.None);
 
-                Assert.That(results.Select(r => r.Result), Is.All.EqualTo(ImportResultType.Imported));
+                Assert.That(results.Select(r => r.Result), Is.All.EqualTo(ImportResultType.Imported), string.Join("; ", results.SelectMany(r => r.Errors)));
 
                 foreach (var destinationPath in destinationPaths)
                 {
@@ -2088,6 +2115,7 @@ namespace Chaptarr.Core.Test.MediaFiles
             public bool SourceFilesOnDisk { get; init; }
             public int TransferCalls { get; init; }
             public string DestinationContent { get; init; }
+            public string ReplicaContent { get; init; }
             public int DestinationFileExistsProbes { get; init; }
         }
 
@@ -2127,7 +2155,8 @@ namespace Chaptarr.Core.Test.MediaFiles
             bool bookshelfMatchCompatibility = false,
             bool isGeneratedConversion = false,
             string existingContent = "existing",
-            string incomingContent = "incoming", bool blockSecondDestination = false)
+            string incomingContent = "incoming", bool blockSecondDestination = false, bool blockFirstDestination = false,
+            int failUpgradeTransferAt = 0, string incompletePart = null, bool withReplica = false)
         {
             var tempDir = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"duplicate-import-{Guid.NewGuid():N}");
             var libraryDir = Path.Combine(tempDir, "library");
@@ -2223,6 +2252,13 @@ namespace Chaptarr.Core.Test.MediaFiles
                     }
                     : null;
 
+                var replicaPath = Path.Combine(libraryDir, "Replica", "Example.epub");
+                if (withReplica)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(replicaPath));
+                    File.WriteAllText(replicaPath, existingContent);
+                }
+
                 var mediaFileService = new StubMediaFileService { AllowUpdates = existingAtDestination || existingUnmappedAtSource };
                 var existingPaths = new List<string>();
                 for (var i = 0; i < (existingFileCount ?? fileCount); i++)
@@ -2244,6 +2280,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                         Path = existingPath,
                         EditionId = otherEdition?.Id ?? edition.Id,
                         Edition = otherEdition ?? edition,
+                        ReplicaPaths = withReplica ? new List<string> { replicaPath } : null,
                         Size = new FileInfo(existingPath).Length,
                         Part = i + 1,
                         PartCount = fileCount,
@@ -2294,12 +2331,23 @@ namespace Chaptarr.Core.Test.MediaFiles
                     }));
                 }
 
+                if (incompletePart == "unmatched")
+                {
+                    decisions[1].Item.Book = null;
+                }
+                else if (incompletePart == "rejected")
+                {
+                    decisions[1].Reject(new Rejection("example rejected part"));
+                }
+
                 var recycleBin = new StubRecycleBinProvider();
                 var (bookService, _) = CreateBookService(new List<Book> { book });
                 var mover = new StubMoveBookFiles
                 {
                     DestinationPath = destinationPath,
-                    TransferFilesOnDisk = true
+                    TransferFilesOnDisk = true,
+                    FailUpgradeTransferAt = failUpgradeTransferAt,
+                    UpgradeReplicaPaths = withReplica ? new List<string> { replicaPath } : null
                 };
                 if (fileCount > 1)
                 {
@@ -2308,7 +2356,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                     for (var i = 0; i < sourcePaths.Count; i++)
                     {
                         mover.DestinationsBySource[sourcePaths[i]] = Path.Combine(libraryDir, $"imported-part-{i + 1}{ExtensionForQuality(incomingQuality)}");
-                        BlockUpgradeTestDestination(blockSecondDestination && i == 1, mover.DestinationsBySource[sourcePaths[i]]);
+                        BlockUpgradeTestDestination((blockSecondDestination && i == 1) || (blockFirstDestination && i == 0), mover.DestinationsBySource[sourcePaths[i]]);
                     }
                 }
                 var duplicateScenarioDisk = DispatchProxy.Create<IDiskProvider, DiskProviderProxy>();
@@ -2355,6 +2403,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                     ExistingFilesOnDisk = existingPaths.All(File.Exists),
                     SourceFilesOnDisk = sourcePaths.All(File.Exists),
                     TransferCalls = mover.CopyCalls + mover.MoveCalls,
+                    ReplicaContent = File.Exists(replicaPath) ? File.ReadAllText(replicaPath) : null,
                     DestinationContent = File.Exists(destinationPath) ? File.ReadAllText(destinationPath) : null,
                     DestinationFileExistsProbes = diskProxy.FileExistsCalls.Count(call => call == destinationPath)
                 };
