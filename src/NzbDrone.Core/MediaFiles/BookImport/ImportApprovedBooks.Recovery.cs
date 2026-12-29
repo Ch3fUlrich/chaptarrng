@@ -15,6 +15,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             ImportMode importMode = ImportMode.Auto,
             CancellationToken cancellationToken = default)
         {
+            if (_configService?.AllowReplacingAndMovingLibraryFiles != true)
+            {
+                return ImportUnderRecoveryLease(decisions, replaceExisting, downloadClientItem, importMode, cancellationToken);
+            }
+
             lock (UpgradeJournal.ImportLock)
             {
                 return ImportUnderRecoveryLease(decisions, replaceExisting, downloadClientItem, importMode, cancellationToken);

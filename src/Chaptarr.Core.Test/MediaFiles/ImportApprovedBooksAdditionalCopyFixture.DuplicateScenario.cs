@@ -32,6 +32,7 @@ namespace Chaptarr.Core.Test.MediaFiles
             public string DestinationPath { get; init; }
             public bool ExistingFilesOnDisk { get; init; }
             public bool SourceFilesOnDisk { get; init; }
+            public int StagedFiles { get; init; }
             public int TransferCalls { get; init; }
             public string DestinationContent { get; init; }
             public string ReplicaContent { get; init; }
@@ -75,7 +76,7 @@ namespace Chaptarr.Core.Test.MediaFiles
             bool isGeneratedConversion = false,
             string existingContent = "existing",
             string incomingContent = "incoming", bool blockSecondDestination = false, bool blockFirstDestination = false,
-            int failUpgradeTransferAt = 0, string incompletePart = null, bool withReplica = false, bool retryInterrupted = false, bool sameUpgradeNames = false, bool keepFirstPart = false, bool relocateTracked = false, bool calibreUpgrade = false, long? batchFreeSpace = null, bool failCopyCommit = false, bool convertNewBook = false, bool allowLibraryChanges = true)
+            int failUpgradeTransferAt = 0, string incompletePart = null, bool withReplica = false, bool retryInterrupted = false, bool sameUpgradeNames = false, bool keepFirstPart = false, bool relocateTracked = false, bool calibreUpgrade = false, long? batchFreeSpace = null, bool failCopyCommit = false, bool convertNewBook = false, bool allowLibraryChanges = true, bool restartNew = false, ImportMode mode = ImportMode.Copy)
         {
             var tempDir = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"duplicate-import-{Guid.NewGuid():N}");
             var libraryDir = Path.Combine(tempDir, "library");
@@ -313,7 +314,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                     LeavePendingUpgrade(libraryDir, mediaFileService, existingPaths, sourcePaths, mover);
                 }
 
-                var service = new ImportApprovedBooks(
+                ImportApprovedBooks CreateImporter() => new ImportApprovedBooks(
                     mediaFileService,
                     new StubMetadataTagService(),
                     new StubMediaInfoExtractor(),
@@ -340,6 +341,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                     rootFolderService: retryInterrupted || calibreUpgrade ? ExampleImportRoot(libraryDir, calibreUpgrade) : null,
                     calibre: calibreUpgrade ? ExampleCalibre(destinationPath) : null);
 
+                var service = CreateImporter();
                 if (failCopyCommit)
                 {
                     Assert.Throws<InvalidOperationException>(() => service.Import(decisions, replaceExisting: true,
@@ -349,12 +351,8 @@ namespace Chaptarr.Core.Test.MediaFiles
                     return null;
                 }
 
-                var results = service.Import(
-                    decisions,
-                    replaceExisting: replaceExisting,
-                    downloadClientItem: new DownloadClientItem { DownloadId = "duplicate-copy", DownloadForced = downloadForced },
-                    importMode: retryInterrupted ? ImportMode.Move : ImportMode.Copy,
-                    cancellationToken: CancellationToken.None);
+                var results = ImportWithOptionalRestart(service, CreateImporter, decisions, replaceExisting, downloadForced,
+                    retryInterrupted ? ImportMode.Move : mode, restartNew, mediaFileService, sourcePaths);
 
                 if (retryInterrupted)
                 {
@@ -370,6 +368,7 @@ namespace Chaptarr.Core.Test.MediaFiles
                     ExistingFilesOnDisk = existingPaths.All(File.Exists),
                     SourceFilesOnDisk = sourcePaths.All(File.Exists),
                     TransferCalls = mover.CopyCalls + mover.MoveCalls,
+                    StagedFiles = mover.StagedFiles,
                     ReplicaContent = File.Exists(replicaPath) ? File.ReadAllText(replicaPath) : null,
                     DestinationContent = File.Exists(destinationPath) ? File.ReadAllText(destinationPath) : null,
                     DestinationFileExistsProbes = diskProxy.FileExistsCalls.Count(call => call == destinationPath)

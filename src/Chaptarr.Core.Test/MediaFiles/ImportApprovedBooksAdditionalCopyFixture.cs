@@ -52,6 +52,7 @@ namespace Chaptarr.Core.Test.MediaFiles
             // When set, names destinations from the BookFile, the way the file name builder does,
             // instead of returning DestinationPath for everything.
             public Func<BookFile, string> DestinationFor { get; set; }
+            public int StagedFiles { get; private set; }
             public int MoveCalls { get; private set; }
             public int CopyCalls { get; private set; }
             public int PreviewCalls { get; private set; }
@@ -89,6 +90,7 @@ namespace Chaptarr.Core.Test.MediaFiles
 
             public TransferMode StageUpgradeFile(BookFile bookFile, LocalBook localBook, string temporary, bool copyOnly)
             {
+                StagedFiles++;
                 if (copyOnly)
                 {
                     CopyCalls++;

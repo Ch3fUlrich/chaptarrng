@@ -21,9 +21,12 @@ namespace Chaptarr.Core.Test.MediaFiles
             public Action BeforeReplace { get; set; }
             public int ReplaceCalls { get; private set; }
 
+            public System.Action AfterAdd { get; set; }
+
             public BookFile Add(BookFile bookFile)
             {
                 AddMany(new List<BookFile> { bookFile });
+                AfterAdd?.Invoke();
                 return bookFile;
             }
             public void AddMany(List<BookFile> bookFiles)

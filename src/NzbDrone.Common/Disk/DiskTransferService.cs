@@ -511,7 +511,8 @@ namespace NzbDrone.Common.Disk
                     throw new IOException(string.Format("File copy incomplete. [{0}] was {1} bytes long instead of {2} bytes.", targetPath, targetSize, originalSize));
                 }
             }
-            catch
+            catch (Exception ex) when (ex is not (FileAlreadyExistsException or DestinationAlreadyExistsException) &&
+                                       (ex.HResult & 0xffff) is not (17 or 80 or 183))
             {
                 RollbackCopy(sourcePath, targetPath);
                 throw;

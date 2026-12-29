@@ -99,6 +99,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         internal sealed class BookImportBatchState
         {
             public bool RequireCompleteUpgrade { get; init; }
+            public bool PreserveDownload { get; init; }
             public bool HasRejectedReplacementParts { get; init; }
             public string UpgradeFailureReason { get; set; }
             public Action<LocalBook, Book, Edition> LogShelfRouting { get; set; }
@@ -205,7 +206,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             catch (Exception ex)
             {
                 // The book is already in Calibre; failing the import here would make a retry add it twice.
-                _logger.Warn(ex, "Imported {0} into Calibre but could not remove the source file", path);
+                _logger.Warn(ex, "Imported {0} but could not remove the source file", path);
             }
         }
 
@@ -285,6 +286,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             // An unreadable mode cannot authorize automatic audiobook placement.
             var enforceShelf = shelfMode is null or AudiobookShelfRoutingMode.Enforce;
             var allowLibraryChanges = _configService?.AllowReplacingAndMovingLibraryFiles == true;
+            var preserveDownload = !allowLibraryChanges && decisions.Count > 1;
             var downloadForced = downloadClientItem?.DownloadForced == true;
             if (_logger.IsDebugEnabled)
             {
@@ -413,12 +415,14 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 var book = group.First().Item.Book;
                 var author = book.Author ?? _authorService.GetAuthor(book.AuthorId);
                 var existingFiles = author == null ? null : _mediaFileService.GetFilesByBook(book.Id);
+                var committed = allowLibraryChanges || existingFiles == null ? new List<BookFile>() :
+                    existingFiles.Where(file => bookDecisions.Any(decision => IsCommittedPart(file, decision.Item))).ToList();
                 var blocked = !allowLibraryChanges && author != null &&
-                    bookDecisions.Any(decision => RefusesLibraryChanges(decision.Item, existingFiles, replaceExisting));
+                    bookDecisions.Any(decision => RefusesLibraryChanges(decision.Item, existingFiles.Except(committed), replaceExisting));
                 var holdReason = blocked ? LibraryFileChanges.DisabledMessage : enforceShelf && author != null
                     ? PlanAudiobookShelf(shelfRouting, shelfMode.HasValue, bookDecisions, book, author, existingFiles)
                     : null;
-                return (bookDecisions, book, author, existingFiles, holdReason);
+                return (bookDecisions, book, author, existingFiles, holdReason, committed);
             });
 
             var holdTrackedDownload = false;
@@ -445,7 +449,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     break;
                 }
 
-                var (bookDecisions, book, author, existingFiles, holdReason) = groupPlan;
+                var (bookDecisions, book, author, existingFiles, holdReason, committed) = groupPlan;
 
                 if (author == null)
                 {
@@ -507,7 +511,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     }
                 }
 
-                using var bookLease = AcquireUpgradeBook(book.Id, replaceExisting || bookDecisions.Count > 1);
+                using var bookLease = AcquireUpgradeBook(book.Id, allowLibraryChanges && (replaceExisting || bookDecisions.Count > 1));
                 if (bookLease == null)
                 {
                     importResults.AddRange(bookDecisions.Select(decision => new ImportResult(decision, "An import for this book is already running.")));
@@ -550,7 +554,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
                 // CRITICAL BUG FIX: Only consider it a replacement if there are ACTUAL files to replace
                 // If the book is "Missing" (no files), we should import to it, not create a duplicate
-                var filesToReplace = existingFiles.Any() && replaceExisting;
+                var filesToReplace = allowLibraryChanges && existingFiles.Any() && replaceExisting;
 
                 // A library conversion is an explicit user action against files that are already
                 // imported, so "these exact files are already imported" is the normal case here and
@@ -569,7 +573,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                         author,
                         downloadClientItem,
                         replaceExisting,
-                        hasRejectedReplacementParts,
+                        hasRejectedReplacementParts || committed.Count > 0,
                         downloadForced,
                         cancellationToken);
                     conversionWorkFolder = conversionResult.WorkFolder;
@@ -768,11 +772,13 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     var pendingFileCommits = new List<PendingFileCommit>();
                     var batchState = new BookImportBatchState
                     {
+                        PreserveDownload = preserveDownload,
                         HasRejectedReplacementParts = hasRejectedReplacementParts,
-                        RequireCompleteUpgrade = (bookDecisions.Count > 1 || (replaceExisting && newBookInstance == null && existingFiles.Count > 0)) &&
+                        RequireCompleteUpgrade = allowLibraryChanges && (bookDecisions.Count > 1 || (replaceExisting && newBookInstance == null && existingFiles.Count > 0)) &&
                             bookDecisions.Any(decision => !decision.Item.ExistingFile || decision.Item.IsGeneratedConversion)
                     };
                     batchState.ProtectedDestinationPaths.UnionWith(bookDecisions.Select(decision => decision.Item.Path));
+                    batchState.ProtectedFileIds.UnionWith(committed.Select(file => file.Id));
                     var firstTrackEvent = trackImportedEvents.Count;
                     var firstBookEvent = importedBookEventContexts.Count;
                     var firstConversionEvent = bookFileConvertedEvents.Count;
@@ -799,8 +805,14 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 }
 
                 // Process each file in the book group
-                foreach (var decision in bookDecisions)
+                foreach (var decision in bookDecisions.TakeWhile(_ => allowLibraryChanges || !cancellationToken.IsCancellationRequested))
                 {
+                    if (committed.Any(file => IsCommittedPart(file, decision.Item)))
+                    {
+                        importResults.Add(new ImportResult(decision));
+                        continue;
+                    }
+
                     var fileStopwatch = Stopwatch.StartNew();
                     try
                     {
@@ -977,7 +989,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                         .Where(r => r.ImportDecision?.Item?.IsGeneratedConversion == true)
                         .ToList();
                     var generatedImport = generatedResults.FirstOrDefault(r => r.Result == ImportResultType.Imported);
-                    if (generatedImport != null)
+                    if (allowLibraryChanges && generatedImport != null)
                     {
                         RemoveMergedM4bSourcesAfterImport(generatedImport.ImportDecision?.Item, importMode, downloadClientItem);
                     }
@@ -1013,7 +1025,18 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     }
             }
 
-            // Unmapped files are now handled at the beginning through ImportOrchestratorV2
+            if (!allowLibraryChanges && !cancellationToken.IsCancellationRequested && importResults.All(result => result.Result == ImportResultType.Imported))
+            {
+                foreach (var part in importResults.Select(result => result.ImportDecision.Item).DistinctBy(part => part.Path))
+                {
+                    RemoveMergedM4bSourcesAfterImport(part, importMode, downloadClientItem);
+                    if (preserveDownload && importMode != ImportMode.Copy && !part.ExistingFile && !part.IsGeneratedConversion &&
+                        ShouldMoveFile(part, part.Author ?? part.Book.Author) && _mediaFileService.GetFileWithPath(part.Path) == null)
+                    {
+                        TryDeleteCalibreSource(part.Path);
+                    }
+                }
+            }
 
             // Now that BookFiles have been inserted and IDs generated, publish per-file import events.
             // These power Activity -> History and download tracking.
@@ -1441,9 +1464,9 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     var existingFileAtPath = _mediaFileService.GetFileWithPath(localBook.Path);
                     if (existingFileAtPath != null)
                     {
-                        if (!localBook.ExistingFile && _configService?.AllowReplacingAndMovingLibraryFiles != true)
+                        if (!localBook.ExistingFile)
                         {
-                            return (new ImportResult(decision, LibraryFileChanges.DisabledMessage), null);
+                            LibraryFileChanges.RequireAllowed(_configService);
                         }
 
                         // Check if this is an orphaned file (EditionId = 0) that can be relinked
@@ -1549,11 +1572,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
                     if (filesToReplace.Any())
                     {
-                        if (_configService?.AllowReplacingAndMovingLibraryFiles != true)
-                        {
-                            return (new ImportResult(decision, LibraryFileChanges.DisabledMessage), null);
-                        }
-
+                        LibraryFileChanges.RequireAllowed(_configService);
                         _logger.Debug("[MULTI-FILE] Found {0} files to potentially replace for edition {1}",
                             filesToReplace.Count, edition.Id);
                     foreach (var f in filesToReplace)
@@ -1851,7 +1870,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
                         // Handle file move/copy for new downloads
                         bool copyOnly = !localBook.IsGeneratedConversion &&
-                                        (importMode == ImportMode.Copy || !ShouldMoveFile(localBook, author));
+                                        (batchState.PreserveDownload || importMode == ImportMode.Copy || !ShouldMoveFile(localBook, author));
                         // Relocation of an already-tracked library file must not create duplicates; force move semantics.
                         if (relocateExistingFile != null)
                         {
@@ -2023,6 +2042,14 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     TryWriteTags(bookFile, false, "TRACKED-RELINK");
                 }
 
+                if (_configService?.AllowReplacingAndMovingLibraryFiles != true && bookFile.Id == 0)
+                {
+                    bookFile.OriginalFilePath = localBook.Path;
+                    _mediaFileService.Add(bookFile);
+                    WriteTagsForCommittedFiles(new[] { pendingFileCommit }.Where(commit => commit != null));
+                    pendingFileCommit = null;
+                }
+
                 totalStopwatch.Stop();
                 _logger.Debug("[PERFORMANCE] Total ImportFile took {0}ms for '{1}'",
                     totalStopwatch.ElapsedMilliseconds, Path.GetFileName(localBook.Path));
@@ -2033,7 +2060,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             }
             catch (Exception ex)
             {
-                if (pendingFileCommit != null && !pendingFileCommit.DatabaseCommitted)
+                if (pendingFileCommit != null && !pendingFileCommit.DatabaseCommitted &&
+                    (_configService?.AllowReplacingAndMovingLibraryFiles == true || pendingFileCommit.BookFile.Id == 0))
                 {
                     RollbackPendingFileCommit(pendingFileCommit);
                     pendingFileCommit = null;
@@ -2191,7 +2219,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 }
 
                 var allowNonIdenticalAdoption = false;
-                if (_configService != null)
+                if (_configService?.AllowReplacingAndMovingLibraryFiles == true)
                 {
                     try
                     {
@@ -3459,6 +3487,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     Narrator = first.Narrator,
                     IsInitialImport = first.IsInitialImport,
                     IsManualImport = first.IsManualImport,
+                    DisableReleaseSwitching = first.DisableReleaseSwitching,
                     HasManualImportDestination = first.HasManualImportDestination,
                     ManualImportFolder = first.ManualImportFolder,
                     AudiobookShelfRoot = first.AudiobookShelfRoot,
