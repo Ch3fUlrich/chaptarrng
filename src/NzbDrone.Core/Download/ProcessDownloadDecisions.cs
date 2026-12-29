@@ -351,7 +351,7 @@ namespace NzbDrone.Core.Download
         internal bool IsQualifiedReport(DownloadDecision decision)
         {
             // Process both approved and temporarily rejected
-            return (decision.Approved || decision.TemporarilyRejected) && decision.RemoteBook.Books.Any();
+            return (decision.Approved || decision.TemporarilyRejected) && decision.RemoteBook.Books.Any() && !HasImportedMedia(decision.RemoteBook);
         }
 
         private bool IsGrabBudgetEnabled()

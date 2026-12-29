@@ -23,7 +23,7 @@ using NzbDrone.Core.Tags;
 namespace Chaptarr.Core.Test.Download
 {
     [TestFixture]
-    public class ProcessDownloadDecisionsFixture
+    public partial class ProcessDownloadDecisionsFixture
     {
         [Test]
         public async Task should_only_grab_one_release_per_book_row_even_when_second_release_is_unknown_text()

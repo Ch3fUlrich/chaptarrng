@@ -974,6 +974,7 @@ namespace Chaptarr.Core.Test.Download
                 switch (targetMethod?.Name)
                 {
                     case "get_BookshelfMatchCompatibility": return false;
+                    case "get_AllowReplacingAndMovingLibraryFiles": return true;
                     case "get_GrabBudgetEnabled": return GrabBudgetEnabled;
                     case "set_GrabBudgetEnabled": GrabBudgetEnabled = (bool)args[0]; return null;
                     case "get_GrabBudgetMaxPerRun": return GrabBudgetMaxPerRun;

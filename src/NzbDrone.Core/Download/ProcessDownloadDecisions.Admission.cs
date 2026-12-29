@@ -123,6 +123,14 @@ namespace NzbDrone.Core.Download
             return books.Any(book => queued.Contains(book.Id)) ? null : _bookClaims.TryClaim(GetBookWorkIds(books, legacyIds));
         }
 
+        private bool HasImportedMedia(RemoteBook remote)
+        {
+            var mediaType = QualityMediaTypeHelper.DetectMediaType(remote.ParsedBookInfo?.Quality?.Quality ?? Quality.Unknown, remote.Release);
+            return _configService?.AllowReplacingAndMovingLibraryFiles != true && remote.Books.Any(book =>
+                book.BookFiles?.Any(file => (QualityMediaTypeHelper.GetKnownMediaType(file.Quality?.Quality) ??
+                    (file.MediaType == "ebook" ? BookMediaType.Ebook : BookMediaType.Audiobook)) == (mediaType ?? book.MediaType)) == true);
+        }
+
         private bool ShouldHoldShelf(AudiobookShelfRoutingBatch batch, RemoteBook remote)
         {
             if (_shelfRouter == null || _configService?.AudiobookShelfRoutingMode != AudiobookShelfRoutingMode.Enforce ||
