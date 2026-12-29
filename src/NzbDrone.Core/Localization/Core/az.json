@@ -1709,7 +1709,7 @@
   "QuickstartConnectionConfigured": "Quraşdırılıb",
   "QuickstartConnectionFailed": "Bağlantı yoxlaması uğursuz oldu. Təfərrüatları yoxlayıb yenidən cəhd edin.",
   "QuickstartConnectionFailureMessage": "{name} ilə bağlantı qurulmadı: {error}",
-  "QuickstartConnectionNotConfigured": "Quraşdırılmayıb",
+  "QuickstartConnectionNotConfigured": "Konfiqurasiya edilməyib",
   "QuickstartConnectionSkipped": "Ötürülüb",
   "QuickstartConnectionTested": "Bağlantı yoxlanılıb",
   "QuickstartCustomFormatsDescription": "Fərdi formatlar buraxılışın səsləndirənlərin adları, səhnələşdirilmiş və ya tam heyətlə səsləndirilmiş audio kimi xüsusiyyətlərini təsvir edir. Təklif olunan şərtlərdən birini seçin və ya öz şərtinizi yaradın, sonra aşağıdakı hər keyfiyyət profilində ona xal təyin edin.",

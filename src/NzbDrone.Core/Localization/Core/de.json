@@ -535,7 +535,7 @@
   "CustomFormatsReleaseGroupConditionDescription": "Erfasse die Release-Gruppe.",
   "CustomFormatsReleaseTitleConditionDescription": "Erfasse Text im Release-Titel oder Dateinamen.",
   "CustomFormatsSelectedNarratorsConditionDescription": "Erfasse Erzähler aus der Hörbuchversion, die Sie mit der Suche nach Erzählervarianten ausgewählt haben.",
-  "CustomFormatsShowAdvancedReleaseConditions": "Erweiterte Freigabebedingungen anzeigen",
+  "CustomFormatsShowAdvancedReleaseConditions": "Erweiterte Release-Bedingungen anzeigen",
   "CustomFormatsSpecificationFlag": "Markierung",
   "CustomFormatsSpecificationRegularExpression": "Regulären Ausdruck",
   "CustomFormatsSpecificationRegularExpressionHelpText": "Einfacher Text funktioniert; reguläre Ausdrücke werden unterstützt und sind nicht groß-/kleinschreibungssensitiv",

@@ -1,6 +1,13 @@
 # Localization fix list
 
-Audit of 2026-12-28. Nothing was changed; this is the list of what to fix.
+Audit of 2026-12-28. The report below is the original audit snapshot.
+
+## Disposition after review (2026-12-29)
+
+- Applied 67 non-no-op model suggestions to the mutable Core catalog and recorded them as machine drafts. They have not received native-speaker sign-off.
+- Fixed Core placeholder defects confirmed against C# formatting and frontend callsites, plus the short untranslated/wrong-script findings and the Finnish import-list label.
+- Left all BookshelfCompatibility catalogs unchanged. The broad missing-translation inventory and long technical provider-help translations remain backlog items for qualified review.
+- The JSON beside this file remains the original audit snapshot so its counts and suggestions can be reproduced.
 
 ## How this was checked
 

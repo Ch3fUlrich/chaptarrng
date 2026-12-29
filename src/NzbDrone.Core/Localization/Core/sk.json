@@ -129,7 +129,7 @@
     "CloneCustomFormat": "Klonovať vlastný formát",
     "CustomFormat": "Vlastný formát",
     "DeleteCustomFormat": "Klonovať vlastný formát",
-    "DeleteCustomFormatMessageText": "Naozaj chcete zmazať značku formátu {0} ?",
+    "DeleteCustomFormatMessageText": "Naozaj chcete odstrániť vlastný formát „{name}“?",
     "ExportCustomFormat": "Pridať vlastný formát",
     "Formats": "Formát",
     "BypassIfHighestQuality": "Obísť pri najvyššej kvalite",

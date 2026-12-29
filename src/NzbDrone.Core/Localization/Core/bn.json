@@ -561,7 +561,7 @@
     "CustomFormats": "কাস্টম ফরম্যাট",
     "CustomFormatsAndSettings": "কাস্টম ফরম্যাট ও সেটিংস",
     "CustomFormatsRegexExplainerPrefix": "এই শর্তটি রেগুলার এক্সপ্রেশন দিয়ে মেলানো হয়। খেয়াল রাখুন, এই অক্ষরগুলোর",
-    "CustomFormatsRegexExplainerSuffix": "বিশেষ অর্থ আছে, তাই এগুলো এস্কেপ করতে ব্যবহার করুন",
+    "CustomFormatsRegexExplainerSuffix": "বিশেষ অর্থ আছে, তাই এগুলো এড়াতে একটি ব্যবহার করুন",
     "CustomFormatsRegexHereLinkText": "এখানে",
     "CustomFormatsRegexMoreDetails": "আরও বিস্তারিত",
     "CustomFormatsRegexTestedPrefix": "রেগুলার এক্সপ্রেশন পরীক্ষা করা যায়",

@@ -1226,7 +1226,7 @@
   "MinimumCustomFormatScore": "Nilai Format Ubahan Minimum",
   "MinimumCustomFormatScoreHelpText": "Nilai Format Ubahan Minimal diperlukan untuk melewati penundaan bagi protokol yang disukai",
   "MinimumFreeSpace": "Ruang Bebas Minimum",
-  "MinimumFreeSpaceWhenImportingHelpText": "Mencegah impor jika akan meninggalkan kurang dari jumlah ruang disk yang tersedia",
+  "MinimumFreeSpaceWhenImportingHelpText": "Cegah impor jika ruang disk yang tersisa akan kurang dari jumlah ini",
   "MinimumLimits": "Batas Minimum",
   "MinimumPages": "Halaman Minimum",
   "MinimumPopularity": "Popularitas Minimum",

@@ -8954,7 +8954,14 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "OnHealthIssue": "a3183aa544348d850619b00e3aaf2769ac05e7de7bc9f6d94dba5740a5067465",
+      "SelectedCountBooksSelectedInterp": "99d2bf5667d070d7a81bdc9441bf9fbeff40f1a7f8a414f96a6ebc1605b91a56",
+      "UnableToAddANewMetadataProfilePleaseTryAgain": "5e24ee7b39f5def7b0b7feacdca3e933df52e10a46f8372c402936bb14261651",
+      "RemoveSelectedItemQueueMessageText": "eacf30bfaa1cff1ee46034eceb7f2e882f1d5503227a453aca8af71392040784",
+      "RemoveSelectedItemsQueueMessageText": "748685ab48ad1bedf532359cfc1c9bf75feaf8c9207897d09959e9295becc7ab",
+      "RemoveQueueItemConfirmation": "36e98992e066e41f9a74541d29aaed6436edb27bc46ede366b14fed4b0fed8e3",
+      "RequiredHelpText": "a8610e7400565d87c38539597c6003ea74f9ce0098e2f030aaa1c43bf6bb6e93"
     },
     "bn": {
       "20MinutesTwenty": "bf3f7161c99099ff4f96518aa5510ab1a7547f98edeb2caf9059894ad4787486",
@@ -16468,7 +16475,15 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "RemoveCompletedDownloadsHelpText": "e880555acf891c027391aaf4bfa013a000459ce6a39e9bc1846fcbeacff2577a",
+      "ShowMonitored": "3a0b1cd87c267a08576bee420390827518843770a8f7198c4d0412a4d90e35bf",
+      "CountDownloadClientsSelected": "07f193799e968cf0d003acc4ae8fda38a7bd8f849bc24faf39867fdf7caba3cc",
+      "RemoveSelectedItemQueueMessageText": "eacf30bfaa1cff1ee46034eceb7f2e882f1d5503227a453aca8af71392040784",
+      "RemoveSelectedItemsQueueMessageText": "748685ab48ad1bedf532359cfc1c9bf75feaf8c9207897d09959e9295becc7ab",
+      "RemoveQueueItemConfirmation": "36e98992e066e41f9a74541d29aaed6436edb27bc46ede366b14fed4b0fed8e3",
+      "RequiredHelpText": "a8610e7400565d87c38539597c6003ea74f9ce0098e2f030aaa1c43bf6bb6e93",
+      "DownloadClientRemovesCompletedDownloadsHealthCheckMessage": "284a5f2bcd63035a71a197988dbd1d52717c04fd74227e85b0824ca204d4aac7"
     },
     "da": {
       "AddRootFolderInlineIntroAudiobooks": "e20cf4080740fd3aed6b27fabccc959a5c838a461ef0b8cefb7709ea7f96c26d",
@@ -19885,7 +19900,11 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "RemoveCompletedDownloadsHelpText": "e880555acf891c027391aaf4bfa013a000459ce6a39e9bc1846fcbeacff2577a",
+      "ShowMonitored": "3a0b1cd87c267a08576bee420390827518843770a8f7198c4d0412a4d90e35bf",
+      "RemoveSelectedItemsQueueMessageText": "748685ab48ad1bedf532359cfc1c9bf75feaf8c9207897d09959e9295becc7ab",
+      "RequiredHelpText": "a8610e7400565d87c38539597c6003ea74f9ce0098e2f030aaa1c43bf6bb6e93"
     },
     "de": {
       "AdditionalMetadataSourcesEnvironmentOverride": "9d989a927029de173b9446bd1465f1088c90408d3636ab3027c990b6f10445ef",
@@ -20566,7 +20585,8 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "CustomFormatsShowAdvancedReleaseConditions": "d4e190b90a335b03f6acf96a35e983ba3456410afb95399fe7552e20042653ab"
     },
     "es": {
       "AdditionalMetadataSourcesEnvironmentOverride": "9d989a927029de173b9446bd1465f1088c90408d3636ab3027c990b6f10445ef",
@@ -21257,7 +21277,9 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "CustomFormatsShowAdvancedReleaseConditions": "d4e190b90a335b03f6acf96a35e983ba3456410afb95399fe7552e20042653ab",
+      "SkipSeriesSecondaryBook": "ffe6f1f44d6dc6a8062ca4b2fd62263c06fe888798e908dc95e911bdf6bc17cb"
     },
     "fa": {
       "AddRootFolderInlineIntroAudiobooks": "e20cf4080740fd3aed6b27fabccc959a5c838a461ef0b8cefb7709ea7f96c26d",
@@ -25964,7 +25986,9 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "SearchForAllMissingBooks": "8d54084a05eff4abecc2c8280e87497ef8d828744a403a2228824587770d8820",
+      "CustomFormatsSizeConditionDescription": "de7c19a03b83bc9fa75eafa27a5a330191c5e7d98cdf96b61fdc39b2c1af4728"
     },
     "he": {
       "AddRootFolderInlineIntroAudiobooks": "e20cf4080740fd3aed6b27fabccc959a5c838a461ef0b8cefb7709ea7f96c26d",
@@ -29420,7 +29444,16 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "IndexerTagsHelpText": "524f4a1a432d5a3b970a67e79863fd44c8f0e1c1aa9cb97ea33168f91eb5fb6c",
+      "MIA": "5bb42a6ee729f8ea54959ea02575e2e65cadf0f000327ba0287b5b30123a5ec9",
+      "RemoveSelectedItemQueueMessageText": "eacf30bfaa1cff1ee46034eceb7f2e882f1d5503227a453aca8af71392040784",
+      "RemoveSelectedItemsQueueMessageText": "748685ab48ad1bedf532359cfc1c9bf75feaf8c9207897d09959e9295becc7ab",
+      "RemoveQueueItemConfirmation": "36e98992e066e41f9a74541d29aaed6436edb27bc46ede366b14fed4b0fed8e3",
+      "RequiredHelpText": "a8610e7400565d87c38539597c6003ea74f9ce0098e2f030aaa1c43bf6bb6e93",
+      "RemotePathMappingCheckFilesLocalWrongOSPath": "364b5f124147b11095b1a69af9bebb97e656ec9abeb1a028ef6a0eb80c3ef185",
+      "RemotePathMappingCheckLocalWrongOSPath": "70f4daa5e5da93060d987ebb07377ab428f4b19275d7821b1d8b5334046f0ca5",
+      "RemotePathMappingCheckFolderPermissions": "4344c71596adb1a618e5a8df7a20cba704e0516ccc0789789508557daefda105"
     },
     "hi": {
       "AdditionalMetadataSourcesEnvironmentOverride": "9d989a927029de173b9446bd1465f1088c90408d3636ab3027c990b6f10445ef",
@@ -34081,7 +34114,8 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "MinimumFreeSpaceWhenImportingHelpText": "8736f7d640c6621c027f19a7924b04967122d1b1d07758cea41ab9ad78290f7b"
     },
     "it": {
       "AddRootFolderInlineIntroAudiobooks": "e20cf4080740fd3aed6b27fabccc959a5c838a461ef0b8cefb7709ea7f96c26d",
@@ -37274,7 +37308,11 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "RequiredHelpText": "a8610e7400565d87c38539597c6003ea74f9ce0098e2f030aaa1c43bf6bb6e93",
+      "RemotePathMappingCheckFilesLocalWrongOSPath": "364b5f124147b11095b1a69af9bebb97e656ec9abeb1a028ef6a0eb80c3ef185",
+      "RemotePathMappingCheckLocalWrongOSPath": "70f4daa5e5da93060d987ebb07377ab428f4b19275d7821b1d8b5334046f0ca5",
+      "RemotePathMappingCheckFolderPermissions": "4344c71596adb1a618e5a8df7a20cba704e0516ccc0789789508557daefda105"
     },
     "ja": {
       "AdditionalMetadataSourcesEnvironmentOverride": "9d989a927029de173b9446bd1465f1088c90408d3636ab3027c990b6f10445ef",
@@ -38187,7 +38225,8 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "ShowName": "06a62373c60efa435585bccc07d51c3cf94692ee6554a1b037d362f2653d9264"
     },
     "kk": {
       "20MinutesTwenty": "bf3f7161c99099ff4f96518aa5510ab1a7547f98edeb2caf9059894ad4787486",
@@ -43488,7 +43527,10 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "FileNameTokens": "eebfd98bb41a9441c0fdb66f918c79acf9c51f8de9ade0299f1a2b633cccaab3",
+      "QualityCriteriaAllowUpgradesHelpText": "cc183017734d8515e1e721e017de4d491144753a13ec699103936264407c6187",
+      "ShowName": "06a62373c60efa435585bccc07d51c3cf94692ee6554a1b037d362f2653d9264"
     },
     "ms": {
       "20MinutesTwenty": "bf3f7161c99099ff4f96518aa5510ab1a7547f98edeb2caf9059894ad4787486",
@@ -51472,7 +51514,11 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "DeleteNotificationMessageText": "8944426731a2ced6b398035fc94a935d093d1b2e7e3c8ffc0d172732c2c83231",
+      "RemoveSelectedItemQueueMessageText": "eacf30bfaa1cff1ee46034eceb7f2e882f1d5503227a453aca8af71392040784",
+      "RemoveSelectedItemsQueueMessageText": "748685ab48ad1bedf532359cfc1c9bf75feaf8c9207897d09959e9295becc7ab",
+      "RemoveQueueItemConfirmation": "36e98992e066e41f9a74541d29aaed6436edb27bc46ede366b14fed4b0fed8e3"
     },
     "nl": {
       "AddRootFolderInlineIntroAudiobooks": "e20cf4080740fd3aed6b27fabccc959a5c838a461ef0b8cefb7709ea7f96c26d",
@@ -54787,7 +54833,13 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "BlocklistAndSearchMultipleHint": "1415849abc855f8cdb2105a2475c07417359b234d1ed8c8488890105a5689351",
+      "CountDownloadClientsSelected": "07f193799e968cf0d003acc4ae8fda38a7bd8f849bc24faf39867fdf7caba3cc",
+      "NotificationStatusSingleClientHealthCheckMessage": "de82203379851c4e25c2787f77cac69b6367cc6513949258e74d9dc88b07220d",
+      "RequiredHelpText": "a8610e7400565d87c38539597c6003ea74f9ce0098e2f030aaa1c43bf6bb6e93",
+      "RecycleBinUnableToWriteHealthCheck": "1ce0f052c70165f6748353acde68fd87f940e94219bfe01120327b2cdbd2515a",
+      "RemotePathMappingCheckFolderPermissions": "4344c71596adb1a618e5a8df7a20cba704e0516ccc0789789508557daefda105"
     },
     "pl": {
       "AddRootFolderInlineIntroAudiobooks": "e20cf4080740fd3aed6b27fabccc959a5c838a461ef0b8cefb7709ea7f96c26d",
@@ -58200,7 +58252,11 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "DeleteMetadataProfileMessageText": "487a96426c38758ed37b36986447d8d2eb28abf9e05e80eebdb35f6d16592f9d",
+      "RemoveSelectedItemQueueMessageText": "eacf30bfaa1cff1ee46034eceb7f2e882f1d5503227a453aca8af71392040784",
+      "RequiredHelpText": "a8610e7400565d87c38539597c6003ea74f9ce0098e2f030aaa1c43bf6bb6e93",
+      "RemotePathMappingCheckFolderPermissions": "4344c71596adb1a618e5a8df7a20cba704e0516ccc0789789508557daefda105"
     },
     "pt": {
       "AddRootFolderInlineIntroAudiobooks": "e20cf4080740fd3aed6b27fabccc959a5c838a461ef0b8cefb7709ea7f96c26d",
@@ -61365,7 +61421,12 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "MonitoredHelpText": "a8c94602223c86bcde41e0ea5bce37712e24f2cb64f75ced6b560f52e1987477",
+      "CountDownloadClientsSelected": "07f193799e968cf0d003acc4ae8fda38a7bd8f849bc24faf39867fdf7caba3cc",
+      "RemoveSelectedItemQueueMessageText": "eacf30bfaa1cff1ee46034eceb7f2e882f1d5503227a453aca8af71392040784",
+      "RequiredHelpText": "a8610e7400565d87c38539597c6003ea74f9ce0098e2f030aaa1c43bf6bb6e93",
+      "RemotePathMappingCheckFolderPermissions": "4344c71596adb1a618e5a8df7a20cba704e0516ccc0789789508557daefda105"
     },
     "ru": {
       "AddRootFolderInlineIntroAudiobooks": "e20cf4080740fd3aed6b27fabccc959a5c838a461ef0b8cefb7709ea7f96c26d",
@@ -64629,7 +64690,14 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "MIA": "5bb42a6ee729f8ea54959ea02575e2e65cadf0f000327ba0287b5b30123a5ec9",
+      "CountDownloadClientsSelected": "07f193799e968cf0d003acc4ae8fda38a7bd8f849bc24faf39867fdf7caba3cc",
+      "DeleteBookFileMessageText": "ea18634cc3c05d78c9c8063c071c75b36ebc622ebc8554ebab072fdb9519f53f",
+      "RequiredHelpText": "a8610e7400565d87c38539597c6003ea74f9ce0098e2f030aaa1c43bf6bb6e93",
+      "DownloadClientRemovesCompletedDownloadsHealthCheckMessage": "284a5f2bcd63035a71a197988dbd1d52717c04fd74227e85b0824ca204d4aac7",
+      "RecycleBinUnableToWriteHealthCheck": "1ce0f052c70165f6748353acde68fd87f940e94219bfe01120327b2cdbd2515a",
+      "RemotePathMappingCheckFolderPermissions": "4344c71596adb1a618e5a8df7a20cba704e0516ccc0789789508557daefda105"
     },
     "sv": {
       "AddRootFolderInlineIntroAudiobooks": "e20cf4080740fd3aed6b27fabccc959a5c838a461ef0b8cefb7709ea7f96c26d",
@@ -67865,7 +67933,11 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "UnableToAddANewMetadataProfilePleaseTryAgain": "5e24ee7b39f5def7b0b7feacdca3e933df52e10a46f8372c402936bb14261651",
+      "CustomFilter": "cec7331b5c6f4689e1c178f2b244ecf02680203bd040768372713d13f42fac02",
+      "CalibreOutputFormat": "3a80d64c4cd3ec6557b8361842046b46c6203c39cc59c25a0084b226fc650bf3",
+      "RequiredHelpText": "a8610e7400565d87c38539597c6003ea74f9ce0098e2f030aaa1c43bf6bb6e93"
     },
     "th": {
       "AddRootFolderInlineIntroAudiobooks": "e20cf4080740fd3aed6b27fabccc959a5c838a461ef0b8cefb7709ea7f96c26d",
@@ -71348,7 +71420,12 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "TimeLeft": "3e9eb4767ac5f85fb0d0e9ef82404fc08ab0122bfc0a1803ecc07bd86253cf6e",
+      "UnableToAddANewMetadataProfilePleaseTryAgain": "5e24ee7b39f5def7b0b7feacdca3e933df52e10a46f8372c402936bb14261651",
+      "MIA": "5bb42a6ee729f8ea54959ea02575e2e65cadf0f000327ba0287b5b30123a5ec9",
+      "RemoveSelectedItemQueueMessageText": "eacf30bfaa1cff1ee46034eceb7f2e882f1d5503227a453aca8af71392040784",
+      "RequiredHelpText": "a8610e7400565d87c38539597c6003ea74f9ce0098e2f030aaa1c43bf6bb6e93"
     },
     "tr": {
       "AddRootFolderInlineIntroAudiobooks": "e20cf4080740fd3aed6b27fabccc959a5c838a461ef0b8cefb7709ea7f96c26d",
@@ -74617,7 +74694,28 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "CountDownloadClientsSelected": "07f193799e968cf0d003acc4ae8fda38a7bd8f849bc24faf39867fdf7caba3cc",
+      "RemoveSelectedItemsQueueMessageText": "748685ab48ad1bedf532359cfc1c9bf75feaf8c9207897d09959e9295becc7ab",
+      "RequiredHelpText": "a8610e7400565d87c38539597c6003ea74f9ce0098e2f030aaa1c43bf6bb6e93",
+      "ApiKeyValidationHealthCheckMessage": "e0b2141b33bfec2ddd4b4bd0fdba8b713f61620880498207bf82980faa9e36be",
+      "DownloadClientRemovesCompletedDownloadsHealthCheckMessage": "284a5f2bcd63035a71a197988dbd1d52717c04fd74227e85b0824ca204d4aac7",
+      "IndexerJackettAll": "54e89aee79ed4bb853a10f1cbac64fb8fc5295170297b6e1d88153e6ff236c38",
+      "RecycleBinUnableToWriteHealthCheck": "1ce0f052c70165f6748353acde68fd87f940e94219bfe01120327b2cdbd2515a",
+      "RemotePathMappingCheckBadDockerPath": "1a3c4fd4ef7b63737a210ec6a802cb5707eb070d9ec974ab0abb38b7af7830e5",
+      "RemotePathMappingCheckDockerFolderMissing": "c8bc167c9b6ac5dc9ba070a2228369d4a1ec0ea85cad28dd3857f1a9c8e7952b",
+      "RemotePathMappingCheckFilesBadDockerPath": "83db3cbb8217e25563a297f65604c394d77b6a55da3cb9676ee9094bf19b4b14",
+      "RemotePathMappingCheckFilesWrongOSPath": "aeb17e8f0f3c809c530e738f692cc0ed9411e711c96deed7f5ec5b1ae1b7f64c",
+      "RemotePathMappingCheckWrongOSPath": "265888640302ac17e0f4199bb779e437d06cf5be3b880c4a829478dec5fbefea",
+      "RemotePathMappingCheckFilesGenericPermissions": "f734e3d0d6c0ca634206229c39ef6fbe96edbfa9e19ca4cbce30d1e519f31be0",
+      "RemotePathMappingCheckGenericPermissions": "c5bfd36bdd5982b5d9206f7dd455ef09692085bc1b9248303d8aab99f6f85c8c",
+      "RemotePathMappingCheckLocalFolderMissing": "ccd4e3816f6e1ae23fcd9967cfaf02fb4173bf4d0a2a67ea04fd9a57b8bb8905",
+      "RemotePathMappingCheckRemoteDownloadClient": "46380b5f29c878d2acdef1c0f7ab25cfe47e7b18dcf49782f68d2694e3d6f05a",
+      "RemotePathMappingCheckFileRemoved": "be70bdde38579d3ed92b63b5e9bc9f058a49d711db70ba602ce5a9849785146a",
+      "RemotePathMappingCheckDownloadPermissions": "1e8bd4e32dd08fa68271c1dc85bf39672abcc629ef4ee89dc47e7077ac723bfa",
+      "RemotePathMappingCheckFilesLocalWrongOSPath": "364b5f124147b11095b1a69af9bebb97e656ec9abeb1a028ef6a0eb80c3ef185",
+      "RemotePathMappingCheckLocalWrongOSPath": "70f4daa5e5da93060d987ebb07377ab428f4b19275d7821b1d8b5334046f0ca5",
+      "RemotePathMappingCheckFolderPermissions": "4344c71596adb1a618e5a8df7a20cba704e0516ccc0789789508557daefda105"
     },
     "uk": {
       "AddRootFolderInlineIntroAudiobooks": "e20cf4080740fd3aed6b27fabccc959a5c838a461ef0b8cefb7709ea7f96c26d",
@@ -77910,7 +78008,14 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "MIA": "5bb42a6ee729f8ea54959ea02575e2e65cadf0f000327ba0287b5b30123a5ec9",
+      "CountDownloadClientsSelected": "07f193799e968cf0d003acc4ae8fda38a7bd8f849bc24faf39867fdf7caba3cc",
+      "DeleteBookFileMessageText": "ea18634cc3c05d78c9c8063c071c75b36ebc622ebc8554ebab072fdb9519f53f",
+      "RemoveSelectedItemQueueMessageText": "eacf30bfaa1cff1ee46034eceb7f2e882f1d5503227a453aca8af71392040784",
+      "RequiredHelpText": "a8610e7400565d87c38539597c6003ea74f9ce0098e2f030aaa1c43bf6bb6e93",
+      "ApiKeyValidationHealthCheckMessage": "e0b2141b33bfec2ddd4b4bd0fdba8b713f61620880498207bf82980faa9e36be",
+      "RemotePathMappingCheckFolderPermissions": "4344c71596adb1a618e5a8df7a20cba704e0516ccc0789789508557daefda105"
     },
     "uz": {
       "20MinutesTwenty": "bf3f7161c99099ff4f96518aa5510ab1a7547f98edeb2caf9059894ad4787486",
@@ -83022,7 +83127,10 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "RemotePathMappingTraditionalHostHint": "fe639d249489e2095d5930ca616866d8db177f8bdd192b0a0d74645dc6a8168c",
+      "SettingsBackupProxiesLabel": "80d4a90b0b11a5b3c2e3e6d7a4f2146c692a2766e57353901f32d6d06d671a50",
+      "ShowBannersHelpText": "5a08a6c74c990384cbed4214efb5e49e5330d179ea50127cee4a955614e5c571"
     },
     "zh-Hans": {
       "AdditionalMetadataSourcesEnvironmentOverride": "9d989a927029de173b9446bd1465f1088c90408d3636ab3027c990b6f10445ef",
@@ -84337,7 +84445,8 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "FilterNotInLast": "755bf6fdd190f7c8bb2450fef7e25e6ed7d94a450a216e821c30eb9b621fbaf0"
     },
     "pt-PT": {
       "ui.auth.setup.title": "675d945ba54e726a05d745fdced40360eaca5626d5d1f9829f16b41308c8bc7c",
@@ -85217,7 +85326,11 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "DeleteFilesForAllMatchedBooksLabel": "8c6dd8c85709f4a34b80cc8b702cde952a24f27e21e28dc0a2c66d628f969933",
+      "MinimumPages": "3c7f70a32a2c697f3ce1d18433f8bbe6e5eb6906b4df2bc788f3716012233f2c",
+      "SelectReleaseGroup": "8821885fedfc15638e5dc0085439839712409e6c0eaaffdd0e7dafa13e3a2aaf",
+      "ReadTheWikiForMoreInformation": "46db352e5e61217075725a80b332ff5e7862753fa44881aee12b268f9bf25142"
     },
     "bs": {
       "20MinutesTwenty": "bf3f7161c99099ff4f96518aa5510ab1a7547f98edeb2caf9059894ad4787486",
@@ -92365,7 +92478,11 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "RemoveCompletedDownloadsHelpText": "e880555acf891c027391aaf4bfa013a000459ce6a39e9bc1846fcbeacff2577a",
+      "ShouldMonitorHelpText": "b241d6e19dac9151c8bb7ffb00f91e547df90f9d47040c69f498bdb7b95ecaf8",
+      "NoHistoryBlocklist": "04f2bf52a428cc3b1331243f3bf56687ad01a4622ffd999229c753d1404072ad",
+      "ShowMonitored": "3a0b1cd87c267a08576bee420390827518843770a8f7198c4d0412a4d90e35bf"
     },
     "el": {
       "AddRootFolderInlineIntroAudiobooks": "e20cf4080740fd3aed6b27fabccc959a5c838a461ef0b8cefb7709ea7f96c26d",
@@ -95495,7 +95612,10 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "MountCheckMessage": "a24ec750be94394700fcb40ec8200c9b22aa13376272a43724517662471c575f",
+      "AppUpdatedVersion": "049924c376b6b98b22a7546efbfc44aa38682a22556e84017523399128f478c7",
+      "RemotePathMappingCheckFolderPermissions": "4344c71596adb1a618e5a8df7a20cba704e0516ccc0789789508557daefda105"
     },
     "es-MX": {
       "20MinutesTwenty": "bf3f7161c99099ff4f96518aa5510ab1a7547f98edeb2caf9059894ad4787486",
@@ -106750,7 +106870,9 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "AddMissing": "fc52b64d2e3593cfb5fae0f990aa106e688092342596942b8cc14030b47e7d0d",
+      "ListsSettingsSummary": "8277b71b63c8ab5aeb2484fb160184eb85a3b355c94ddc9497e770dd9a5c4d85"
     },
     "hr": {
       "20MinutesTwenty": "bf3f7161c99099ff4f96518aa5510ab1a7547f98edeb2caf9059894ad4787486",
@@ -110652,7 +110774,10 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "BlocklistReleaseHelpText": "563faa7a55bf222a497ace57f867eb22feabb20374b3dcc0b00663e39b97bba9",
+      "RemoveSelectedItemQueueMessageText": "eacf30bfaa1cff1ee46034eceb7f2e882f1d5503227a453aca8af71392040784",
+      "ApiKeyValidationHealthCheckMessage": "e0b2141b33bfec2ddd4b4bd0fdba8b713f61620880498207bf82980faa9e36be"
     },
     "is": {
       "AddRootFolderInlineIntroAudiobooks": "e20cf4080740fd3aed6b27fabccc959a5c838a461ef0b8cefb7709ea7f96c26d",
@@ -114142,7 +114267,11 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "RemoveSelectedItemQueueMessageText": "eacf30bfaa1cff1ee46034eceb7f2e882f1d5503227a453aca8af71392040784",
+      "RemoveSelectedItemsQueueMessageText": "748685ab48ad1bedf532359cfc1c9bf75feaf8c9207897d09959e9295becc7ab",
+      "RemoveQueueItemConfirmation": "36e98992e066e41f9a74541d29aaed6436edb27bc46ede366b14fed4b0fed8e3",
+      "RequiredHelpText": "a8610e7400565d87c38539597c6003ea74f9ce0098e2f030aaa1c43bf6bb6e93"
     },
     "lt": {
       "20MinutesTwenty": "bf3f7161c99099ff4f96518aa5510ab1a7547f98edeb2caf9059894ad4787486",
@@ -125858,7 +125987,12 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "DeleteCustomFormatMessageText": "6fb4ab036ab0a0e457cbe55a7b9f2a08aab36101fc14fedb354b08917c7c497e",
+      "RemoveSelectedItemQueueMessageText": "eacf30bfaa1cff1ee46034eceb7f2e882f1d5503227a453aca8af71392040784",
+      "RemoveSelectedItemsQueueMessageText": "748685ab48ad1bedf532359cfc1c9bf75feaf8c9207897d09959e9295becc7ab",
+      "RemoveQueueItemConfirmation": "36e98992e066e41f9a74541d29aaed6436edb27bc46ede366b14fed4b0fed8e3",
+      "RequiredHelpText": "a8610e7400565d87c38539597c6003ea74f9ce0098e2f030aaa1c43bf6bb6e93"
     },
     "sk": {
       "AddRootFolderInlineIntroAudiobooks": "e20cf4080740fd3aed6b27fabccc959a5c838a461ef0b8cefb7709ea7f96c26d",
@@ -129787,7 +129921,8 @@
       "ui.auth.provider.continue": "4474b7ebd67d486cb5b965820c584b5c8d02fd7be3f7c15053c3674499b32315",
       "ui.auth.provider.guideLabel": "1ec33fca41d4c7391d3890ffddc03a23ac552881ef808de68f03be7888fd49b6",
       "ui.auth.provider.guide": "b98f836ed3971d065450e6606c820d673561b651e62e9c2f45ffe3c29d2442e6",
-      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4"
+      "ui.auth.provider.generic": "632d90320e59db1849957dcf073ebe36d1db36bf817dd5f2e7f9681de85e7ea4",
+      "DeleteCustomFormatMessageText": "6fb4ab036ab0a0e457cbe55a7b9f2a08aab36101fc14fedb354b08917c7c497e"
     },
     "sr": {
       "20MinutesTwenty": "bf3f7161c99099ff4f96518aa5510ab1a7547f98edeb2caf9059894ad4787486",
