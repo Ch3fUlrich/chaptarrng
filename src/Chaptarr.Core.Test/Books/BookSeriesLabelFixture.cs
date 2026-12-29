@@ -170,5 +170,41 @@ namespace Chaptarr.Core.Test.Books
                 Assert.That(BookSeriesLabel.Format("   ", "8"), Is.Null);
             });
         }
+
+        [TestCase("7, 7, part 1, 7, part 2", "7")]
+        [TestCase("6, 6, part 2", "6")]
+        [TestCase("3, 3, part 2 of 2", "3")]
+        [TestCase("1, Part 1 of 2, 1, Part 2 of 2", "1")]
+        [TestCase("4, 4A, 4B", "4")]
+        [TestCase("3A, 3B", "3A")]
+        [TestCase("1, 1-5", "1")]
+        [TestCase("0.4, 0.5", "0.4")]
+        [TestCase("0.1\u20130.5, 1\u20135", "0.1-0.5")]
+        [TestCase("1 - 3", "1-3")]
+        [TestCase("2 of 6", "2")]
+        [TestCase(" 8 ", "8")]
+        public void to_single_number_should_reduce_a_position_with_several_slots(string position, string expected)
+        {
+            Assert.That(BookSeriesLabel.ToSingleNumber(position), Is.EqualTo(expected));
+        }
+
+        [TestCase("8")]
+        [TestCase("2.5")]
+        [TestCase("0.1-0.5")]
+        [TestCase("4A")]
+        [TestCase("IV")]
+        public void to_single_number_should_keep_a_position_that_is_already_single(string position)
+        {
+            Assert.That(BookSeriesLabel.ToSingleNumber(position), Is.EqualTo(position));
+        }
+
+        [TestCase(null)]
+        [TestCase("  ")]
+        [TestCase("omnibus, part 2 of 2")]
+        [TestCase("3rd edition")]
+        public void to_single_number_should_return_null_when_there_is_no_number(string position)
+        {
+            Assert.That(BookSeriesLabel.ToSingleNumber(position), Is.Null);
+        }
     }
 }

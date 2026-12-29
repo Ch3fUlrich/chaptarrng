@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using NzbDrone.Common.Extensions;
 
 namespace NzbDrone.Core.Books
@@ -20,6 +21,10 @@ namespace NzbDrone.Core.Books
     /// </summary>
     public static class BookSeriesLabel
     {
+        private static readonly Regex LeadingNumberRegex = new Regex(
+            @"^(?<from>\d+(?:\.\d+)?[a-z]?)(?:\s*[-\u2010-\u2015]\s*(?<to>\d+(?:\.\d+)?[a-z]?))?(?![\w.])",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
         /// <summary>
         /// Chooses the link that best represents the book:
         /// primary slots first, then links that actually carry a position, then the most specific
@@ -101,6 +106,45 @@ namespace NzbDrone.Core.Books
             return position.IsNullOrWhiteSpace()
                 ? seriesTitle.Trim()
                 : $"{seriesTitle.Trim()} #{position.Trim()}";
+        }
+
+        /// <summary>
+        /// Reduces a provider position to the one number a library server can read. Providers list
+        /// every slot a work fills, split volumes included, so a single book can carry
+        /// "7, 7, part 1, 7, part 2". Audiobookshelf reads the number after '#' only when it has no
+        /// spaces and otherwise takes the whole text as the name of a new series.
+        ///
+        /// A position that is already a single token is returned unchanged. Null means there is no
+        /// number to give, for example "omnibus, part 2 of 2".
+        /// </summary>
+        public static string ToSingleNumber(string position)
+        {
+            if (position.IsNullOrWhiteSpace())
+            {
+                return null;
+            }
+
+            var trimmed = position.Trim();
+
+            if (!trimmed.Any(c => char.IsWhiteSpace(c) || c == ',' || c == ';'))
+            {
+                return trimmed;
+            }
+
+            foreach (var entry in trimmed.Split(',', ';'))
+            {
+                var match = LeadingNumberRegex.Match(entry.Trim());
+
+                if (match.Success)
+                {
+                    var from = match.Groups["from"].Value;
+                    var to = match.Groups["to"];
+
+                    return to.Success ? $"{from}-{to.Value}" : from;
+                }
+            }
+
+            return null;
         }
 
         public static int GetPreferredSeriesTermIndex(string seriesTitle, string preferredSeries)

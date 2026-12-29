@@ -299,8 +299,7 @@ namespace NzbDrone.Core.Extras.Metadata.Consumers.AudioBookShelf
                 return new List<string>();
             }
 
-            var position = seriesPosition.IsNotNullOrWhiteSpace() ? $" #{seriesPosition}" : string.Empty;
-            return new List<string> { seriesName + position };
+            return new List<string> { BookSeriesLabel.Format(seriesName, BookSeriesLabel.ToSingleNumber(seriesPosition)) };
         }
 
         private static MediaCoverModel SelectCover(Edition edition)

@@ -63,6 +63,32 @@ namespace Chaptarr.Core.Test.Extras.Metadata
             });
         }
 
+        [TestCase("7, 7, part 1, 7, part 2", "Throne of Glass #7")]
+        [TestCase("omnibus, part 2 of 2", "Throne of Glass")]
+        [TestCase("7", "Throne of Glass #7")]
+        [TestCase(null, "Throne of Glass")]
+        public void should_write_one_series_number_audiobookshelf_can_read(string position, string expected)
+        {
+            var subject = CreateSubject(new List<RootFolder>
+            {
+                BuildRoot(ebookMetadata: true)
+            });
+
+            var bookFile = BuildBookFile("ebook", "/library/Matt Dinniman/A Parade of Horribles/book.epub");
+            bookFile.Edition.Book.SeriesLinks = new List<SeriesBookLink>
+            {
+                new SeriesBookLink
+                {
+                    Series = new Series { Id = 13, Title = "Throne of Glass" },
+                    Position = position
+                }
+            };
+
+            var json = JObject.Parse(subject.BookMetadata(BuildAuthor(), bookFile).Contents);
+
+            Assert.That(json["series"].Select(s => (string)s), Is.EqualTo(new[] { expected }));
+        }
+
         [Test]
         public void should_prefer_matched_edition_metadata_but_keep_book_series_for_metadata_json()
         {
