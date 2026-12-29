@@ -24,11 +24,10 @@ namespace Chaptarr.Core.Test.Common
                 var disk = new Moq.Mock<IDiskProvider>();
                 disk.Setup(x => x.GetFileSize(source)).Returns(6);
                 disk.Setup(x => x.FileExists(source)).Returns(true);
-                disk.Setup(x => x.MoveFile(source, target, false)).Callback(() =>
-                {
-                    File.WriteAllText(target, "other writer");
-                    NoReplaceRename.TryLinux(source, target);
-                });
+                // The destination appears after the existence check and before the native rename.
+                disk.Setup(x => x.GetMount(target))
+                    .Callback(() => File.WriteAllText(target, "other writer"))
+                    .Returns((IMount)null);
                 disk.Setup(x => x.DeleteFile(target)).Callback(() => File.Delete(target));
                 var service = new DiskTransferService(disk.Object, NLog.LogManager.GetCurrentClassLogger());
 

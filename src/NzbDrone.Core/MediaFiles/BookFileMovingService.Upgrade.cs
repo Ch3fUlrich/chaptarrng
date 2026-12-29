@@ -19,7 +19,7 @@ namespace NzbDrone.Core.MediaFiles
             Directory.CreateDirectory(Path.GetDirectoryName(bookFile.Path));
         }
 
-        TransferMode StageUpgradeFile(BookFile bookFile, LocalBook localBook, string temporary, bool copyOnly)
+        TransferMode StageUpgradeFile(BookFile bookFile, LocalBook localBook, string temporary, bool copyOnly, string finalPath)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(temporary));
             File.Copy(localBook.Path, temporary);
@@ -49,10 +49,10 @@ namespace NzbDrone.Core.MediaFiles
             EnsureTrackFolder(bookFile, localBook, bookFile.Path);
         }
 
-        public TransferMode StageUpgradeFile(BookFile bookFile, LocalBook localBook, string temporary, bool copyOnly)
+        public TransferMode StageUpgradeFile(BookFile bookFile, LocalBook localBook, string temporary, bool copyOnly, string finalPath)
         {
             _rootFolderWatchingService.ReportFileSystemChangeBeginning(localBook.Path, bookFile.Path);
-            return _diskTransferService.TransferFile(localBook.Path, temporary, TransferMode.Copy);
+            return _diskTransferService.StageFile(localBook.Path, temporary, finalPath);
         }
 
         public void FinishUpgradeFile(BookFile bookFile, LocalBook localBook, TransferMode mode)

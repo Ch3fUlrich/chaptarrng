@@ -155,7 +155,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 foreach (var (commit, incoming, primary) in transfers)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var mode = _bookFileMover.StageUpgradeFile(commit.BookFile, commit.LocalBook, incoming.Temporary, !primary || commit.CopyOnly);
+                    var mode = _bookFileMover.StageUpgradeFile(commit.BookFile, commit.LocalBook, incoming.Temporary, !primary || commit.CopyOnly, incoming.Final);
                     journal.RecordStaged(incoming);
                     if (primary)
                     {

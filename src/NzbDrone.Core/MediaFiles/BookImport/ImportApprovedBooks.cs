@@ -416,7 +416,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 var book = group.First().Item.Book;
                 var author = book.Author ?? _authorService.GetAuthor(book.AuthorId);
                 var existingFiles = author == null ? null : _mediaFileService.GetFilesByBook(book.Id);
-                var committed = allowLibraryChanges || existingFiles == null ? new List<BookFile>() :
+                var committed = existingFiles == null ? new List<BookFile>() :
                     existingFiles.Where(file => bookDecisions.Any(decision => IsCommittedPart(file, decision.Item))).ToList();
                 var blocked = !allowLibraryChanges && author != null &&
                     bookDecisions.Any(decision => RefusesLibraryChanges(decision.Item, existingFiles.Except(committed), replaceExisting));
@@ -555,7 +555,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport
 
                 // CRITICAL BUG FIX: Only consider it a replacement if there are ACTUAL files to replace
                 // If the book is "Missing" (no files), we should import to it, not create a duplicate
-                var filesToReplace = allowLibraryChanges && existingFiles.Any() && replaceExisting;
+                var hasOldFiles = existingFiles.Except(committed).Any();
+                var filesToReplace = allowLibraryChanges && hasOldFiles && replaceExisting;
 
                 // A library conversion is an explicit user action against files that are already
                 // imported, so "these exact files are already imported" is the normal case here and
@@ -775,7 +776,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     {
                         PreserveDownload = preserveDownload,
                         HasRejectedReplacementParts = hasRejectedReplacementParts,
-                        RequireCompleteUpgrade = allowLibraryChanges && (bookDecisions.Count > 1 || (replaceExisting && newBookInstance == null && existingFiles.Count > 0)) &&
+                        RequireCompleteUpgrade = allowLibraryChanges && newBookInstance == null && hasOldFiles && (bookDecisions.Count > 1 || replaceExisting) &&
                             bookDecisions.Any(decision => !decision.Item.ExistingFile || decision.Item.IsGeneratedConversion)
                     };
                     batchState.ProtectedDestinationPaths.UnionWith(bookDecisions.Select(decision => decision.Item.Path));
@@ -2043,6 +2044,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                 if (writeTagsForAdoptedFileAfterMonitoring)
                 {
                     TryWriteTags(bookFile, false, "TRACKED-RELINK");
+                }
+
+                if (_configService?.AllowReplacingAndMovingLibraryFiles == true && bookFile.Id == 0 && pendingFileCommit != null)
+                {
+                    bookFile.OriginalFilePath = localBook.Path;
                 }
 
                 if (_configService?.AllowReplacingAndMovingLibraryFiles != true && bookFile.Id == 0)

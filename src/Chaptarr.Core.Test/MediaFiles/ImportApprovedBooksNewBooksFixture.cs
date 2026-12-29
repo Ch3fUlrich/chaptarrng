@@ -74,6 +74,18 @@ namespace Chaptarr.Core.Test.MediaFiles
             }
         }
 
+        [TestCase(ImportMode.Copy)]
+        [TestCase(ImportMode.Move)]
+        public void new_multipart_book_uses_no_upgrade_journal_with_replacement_enabled(ImportMode mode)
+        {
+            var outcome = RunDuplicateImportScenario(Quality.MP3, Quality.MP3, fileCount: 2, existingFileCount: 0,
+                allowLibraryChanges: true, mode: mode);
+
+            Assert.That(outcome.Results.Select(result => result.Result), Is.All.EqualTo(ImportResultType.Imported));
+            Assert.That(outcome.StagedFiles, Is.Zero);
+            Assert.That(outcome.SourceFilesOnDisk, Is.EqualTo(mode == ImportMode.Copy));
+        }
+
         [Test]
         public void new_book_keeps_the_first_part_and_download_when_second_transfer_fails()
         {

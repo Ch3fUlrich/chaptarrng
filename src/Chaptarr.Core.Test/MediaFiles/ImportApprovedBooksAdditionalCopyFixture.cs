@@ -89,7 +89,7 @@ namespace Chaptarr.Core.Test.MediaFiles
             public (string Primary, List<string> Replicas) GetUpgradeDestination(BookFile bookFile, LocalBook localBook) =>
                 (GetImportDestinationPath(bookFile, localBook), UpgradeReplicaPaths);
 
-            public TransferMode StageUpgradeFile(BookFile bookFile, LocalBook localBook, string temporary, bool copyOnly)
+            public TransferMode StageUpgradeFile(BookFile bookFile, LocalBook localBook, string temporary, bool copyOnly, string finalPath)
             {
                 StagedFiles++;
                 if (copyOnly)

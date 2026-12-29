@@ -165,11 +165,11 @@ namespace Chaptarr.Core.Test.MediaFiles
             {
                 downloadPath = Path.Combine(temp.CreateSubdirectory("download").FullName, "Incoming.m4b");
                 File.WriteAllText(downloadPath, "replacement audiobook");
-                transfer.Setup(x => x.TransferFile(downloadPath, It.IsAny<string>(), TransferMode.Copy, false))
-                    .Returns((string source, string target, TransferMode kind, bool _) =>
+                transfer.Setup(x => x.StageFile(downloadPath, It.IsAny<string>(), It.IsAny<string>()))
+                    .Returns((string source, string target, string finalPath) =>
                     {
                         File.Copy(source, target);
-                        return kind;
+                        return TransferMode.Copy;
                     });
             }
             var names = Mock.Of<IBuildFileNames>(x => x.BuildBookFileName(author, edition, It.IsAny<BookFile>(), null) == "Storm Front/Storm Front");
@@ -274,9 +274,9 @@ namespace Chaptarr.Core.Test.MediaFiles
                     Assert.That(mediaFileService.AddedFiles.Single().Path, Is.EqualTo(path));
                     if (additionalFormat == false)
                     {
-                        transfer.Verify(x => x.TransferFile(downloadPath, It.Is<string>(temporary =>
+                        transfer.Verify(x => x.StageFile(downloadPath, It.Is<string>(temporary =>
                             Path.GetDirectoryName(temporary) == Path.GetDirectoryName(path) &&
-                            temporary.Contains(".chaptarr-incoming~")), TransferMode.Copy, false), Times.Once);
+                            temporary.Contains(".chaptarr-incoming~")), path), Times.Once);
                         Assert.That(File.ReadAllText(path), Is.EqualTo("replacement audiobook"));
                         Assert.That(File.Exists(downloadPath), Is.False);
                     }

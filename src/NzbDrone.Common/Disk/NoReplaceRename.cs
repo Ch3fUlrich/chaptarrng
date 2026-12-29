@@ -10,6 +10,32 @@ namespace NzbDrone.Common.Disk
         private const int CurrentDirectory = -100;
         private const uint RenameNoReplace = 1;
 
+        internal static bool Try(string source, string destination)
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                return TryLinux(source, destination);
+            }
+
+            // No MOVEFILE_COPY_ALLOWED or MOVEFILE_REPLACE_EXISTING flags.
+            if (MoveFileEx(source, destination, 0))
+            {
+                return true;
+            }
+
+            var error = Marshal.GetLastPInvokeError();
+            return error switch
+            {
+                17 => false,
+                80 or 183 => throw new DestinationAlreadyExistsException($"Cannot rename '{source}'. Destination '{destination}' already exists."),
+                _ => throw new IOException($"Could not rename '{source}' to '{destination}'.", new Win32Exception(error))
+            };
+        }
+
+        [DllImport("kernel32.dll", EntryPoint = "MoveFileExW", CharSet = CharSet.Unicode, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool MoveFileEx(string source, string destination, uint flags);
+
         public static bool TryLinux(string source, string destination)
         {
             if (!OperatingSystem.IsLinux())
