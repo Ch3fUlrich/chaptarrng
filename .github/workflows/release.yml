@@ -153,6 +153,7 @@ jobs:
     - name: Validate Discord release destination before publishing
       if: steps.release-request.outputs.release_requested == 'true'
       env:
+        NODE_USE_ENV_PROXY: ${{ inputs.runner_pool == 'private' && '1' || '0' }}
         DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
         DISCORD_CHANGELOG_WEBHOOK: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK }}
       run: |
@@ -1467,6 +1468,7 @@ jobs:
     permissions:
       contents: read
     env:
+      NODE_USE_ENV_PROXY: ${{ inputs.runner_pool == 'private' && '1' || '0' }}
       DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
       DISCORD_CHANGELOG_WEBHOOK: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK }}
       ANNOUNCEMENT_TITLE: ChaptarrNG ${{ needs.release.outputs.tag }} release notes

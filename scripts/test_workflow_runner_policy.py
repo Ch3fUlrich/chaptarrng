@@ -735,6 +735,10 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             preflight,
         )
         self.assertIn("node-version: 26.13.1", preflight)
+        self.assertIn(
+            "NODE_USE_ENV_PROXY: ${{ inputs.runner_pool == 'private' && '1' || '0' }}",
+            preflight,
+        )
 
         validate = job_block(source, "validate")
         for token in (
@@ -753,6 +757,19 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIn("RELEASE_TAG: ${{ needs.preflight.outputs.release_tag }}", release)
         self.assertIn("--full-output \"$full_changelog\"", release)
         self.assertIn("--max-length 120000", release)
+
+        announce = job_block(source, "announce-discord")
+        self.assertIn(
+            "NODE_USE_ENV_PROXY: ${{ inputs.runner_pool == 'private' && '1' || '0' }}",
+            announce,
+        )
+        manual_announce = (WORKFLOW.parent / "discord-announcement.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            "NODE_USE_ENV_PROXY: ${{ inputs.runner_pool == 'private' && '1' || '0' }}",
+            job_block(manual_announce, "announce"),
+        )
         self.assertIn('gh release upload "$TAG" "$full_changelog" --clobber', release)
 
         windows = job_block(source, "windows-migration-installer")
