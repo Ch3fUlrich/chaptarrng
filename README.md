@@ -6,9 +6,22 @@
 
 A Snapetech-maintained Chaptarr fork for audiobook and eBook libraries.
 
-[![License](https://img.shields.io/github/license/snapetech-org/chaptarrng)](https://github.com/snapetech-org/chaptarrng/blob/main/LICENSE)
-[![.NET 11](https://img.shields.io/badge/.NET-11-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/en-us/platform/support/policy)
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/5PyXBfvS6T)
+<p align="center">
+  <a href="https://github.com/snapetech-org/chaptarrng/actions/workflows/release.yml"><img src="https://github.com/snapetech-org/chaptarrng/actions/workflows/release.yml/badge.svg" alt="Release build status"></a>
+  <a href="https://github.com/snapetech-org/chaptarrng/releases/latest"><img src="https://img.shields.io/github/v/release/snapetech-org/chaptarrng?sort=date&amp;label=version&amp;color=007ec6" alt="Latest release"></a>
+  <a href="https://github.com/orgs/snapetech-org/packages/container/package/chaptarrng"><img src="https://img.shields.io/badge/docker-chaptarrng-007ec6?logo=docker&amp;logoColor=white" alt="docker chaptarrng"></a>
+  <a href="packaging/aur/"><img src="https://img.shields.io/badge/AUR-chaptarrng--bin-007ec6?logo=archlinux&amp;logoColor=white" alt="AUR chaptarrng-bin"></a>
+  <br>
+  <a href="packaging/README.md"><img src="https://img.shields.io/badge/copr-slskdn%2Fchaptarrng-007ec6?logo=fedora&amp;logoColor=white" alt="copr slskdn/chaptarrng"></a>
+  <a href="https://github.com/snapetech-org/chaptarrng/releases/latest"><img src="https://img.shields.io/badge/RPM-source-007ec6?logo=fedora&amp;logoColor=white" alt="RPM source"></a>
+  <a href="packaging/chocolatey/"><img src="https://img.shields.io/badge/choco-chaptarrng-3585a5?logo=chocolatey&amp;logoColor=white" alt="choco chaptarrng"></a>
+  <a href="https://github.com/snapetech-org/chaptarrng/releases/latest"><img src="https://img.shields.io/badge/FreeBSD-x64-ad2529?logo=freebsd&amp;logoColor=white" alt="FreeBSD x64"></a>
+  <br>
+  <a href="https://dotnet.microsoft.com/en-us/platform/support/policy"><img src="https://img.shields.io/badge/.NET-11-512bd4?logo=dotnet&amp;logoColor=white" alt=".NET 11"></a>
+  <a href="https://github.com/Chaptarr/chaptarr"><img src="https://img.shields.io/badge/base-Chaptarr-873aac" alt="base Chaptarr"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-de5a32" alt="license GPL-3.0"></a>
+  <a href="https://discord.gg/5PyXBfvS6T"><img src="https://img.shields.io/badge/Discord-Join%20Chat-5865F2?logo=discord&amp;logoColor=white" alt="Discord Join Chat"></a>
+</p>
 
 </div>
 
