@@ -92,8 +92,9 @@ docker run --rm -i --user 0:0 \
 set -eu
 export DNF_YUM_AUTO_YES=1
 candidate_version="${CHAPTARRNG_CANDIDATE_VERSION:?candidate version is required}"
-cat > /etc/yum.repos.d/fedora.repo <<'FEDORA_REPOS'
-[fedora]
+rm -f /etc/yum.repos.d/*.repo
+cat > /etc/yum.repos.d/chaptarrng-fedora.repo <<'FEDORA_REPOS'
+[chaptarrng-fedora-44]
 name=Fedora 44 - x86_64
 baseurl=https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Everything/$basearch/os/
 enabled=1
@@ -101,7 +102,7 @@ gpgcheck=1
 gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-44-primary
 skip_if_unavailable=0
 
-[updates]
+[chaptarrng-updates-44]
 name=Fedora 44 - x86_64 - Updates
 baseurl=https://dl.fedoraproject.org/pub/fedora/linux/updates/44/Everything/$basearch/
 enabled=1
@@ -109,7 +110,8 @@ gpgcheck=1
 gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-44-primary
 skip_if_unavailable=0
 FEDORA_REPOS
-dnf -q --disablerepo='*' --enablerepo=fedora --enablerepo=updates install -y \
+dnf -q --disablerepo='*' \
+  --enablerepo=chaptarrng-fedora-44 --enablerepo=chaptarrng-updates-44 install -y \
   expect rpm-build systemd libicu openssl-libs python3 sqlite-libs util-linux zlib \
   > /work/evidence/fedora-dependencies.log 2>&1
 

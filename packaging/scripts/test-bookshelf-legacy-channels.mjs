@@ -800,6 +800,10 @@ test('Windows release uses a hosted Windows runner and verifies the BookshelfNG 
   const rpmHarness = read('packaging/scripts/test-build-bookshelfng-rpm-bridge.sh');
   assert.match(rpmHarness, /Docker CLI is missing from the runner/);
   assert.match(rpmHarness, /docker version --format/);
+  assert.match(rpmHarness, /rm -f \/etc\/yum\.repos\.d\/\*\.repo/);
+  assert.match(rpmHarness, /\[chaptarrng-fedora-44\]/);
+  assert.match(rpmHarness, /\[chaptarrng-updates-44\]/);
+  assert.match(rpmHarness, /--enablerepo=chaptarrng-fedora-44 --enablerepo=chaptarrng-updates-44/);
   assert.match(rpmHarness, /RPM bridge package transaction passed; evidence kept/);
   assert.match(buildWorkflow, /channel_contracts_only:[\s\S]*?type: boolean[\s\S]*?default: false/);
   const channelContracts = readWorkflowJob(buildWorkflow, 'channel-contracts');
