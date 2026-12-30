@@ -33,6 +33,13 @@ ChaptarrNG is independently maintained and is not affiliated with the Servarr te
 The backend is built on .NET 11. Docker images include the ASP.NET Core
 runtime, while source builds require the .NET 11 SDK.
 
+<table>
+<tr>
+<td width="50%" align="center" valign="top"><a href="docs/readme/quickstart.png"><img src="docs/readme/quickstart.png" alt="ChaptarrNG setup checklist for audiobooks and ebooks" width="100%" /></a><br /><sub>Quickstart</sub></td>
+<td width="50%" align="center" valign="top"><a href="docs/readme/quality-profiles.png"><img src="docs/readme/quality-profiles.png" alt="Separate audiobook and ebook format preferences" width="100%" /></a><br /><sub>Quality profiles</sub></td>
+</tr>
+</table>
+
 ### What makes this fork different
 
 - **SeerrNG contract:** SeerrNG can use one ChaptarrNG instance for ebook and audiobook requests while preserving the selected format and provider identity.
@@ -186,6 +193,8 @@ value as hexadecimal: `55` (or `0x55`) means 85%, while `85` means 133%.
 Consider the memory needed outside the GC heap before increasing the percentage.
 See Microsoft's [.NET GC configuration reference](https://learn.microsoft.com/dotnet/core/runtime-config/garbage-collector#heap-hard-limit-percent)
 for details.
+
+<p align="center"><a href="docs/readme/media-management.png"><img src="docs/readme/media-management.png" alt="ChaptarrNG root folders, remote paths and book naming controls" width="640" /></a><br /><sub>Media management</sub></p>
 
 ### PostgreSQL (Optional)
 
