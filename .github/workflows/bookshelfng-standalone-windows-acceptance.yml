@@ -41,6 +41,7 @@ jobs:
     runs-on: ${{ inputs.runner_pool == 'public' && 'windows-2022' || fromJSON(format('{{"group":"packer-windows","labels":["self-hosted","Windows","X64","on-demand","packer-windows","ChaptarrNG","gha-{0}-{1}-standalone-windows"]}}', github.run_id, strategy.job-index)) }}
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         include:
           - rid: win-x64
@@ -131,6 +132,7 @@ jobs:
            fromJSON(format('{{"group":"private-apple-builds","labels":["self-hosted","macOS","ARM64","private-apple","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-installed-handoff"]}}', github.run_id, strategy.job-index)) ) }}
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         include:
           - rid: osx-x64

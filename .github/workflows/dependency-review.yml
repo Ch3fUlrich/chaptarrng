@@ -7,6 +7,10 @@ permissions:
   contents: read
   pull-requests: read
 
+concurrency:
+  group: check-dependency-review-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   dependency-review:
     # Run untrusted pull-request metadata on an isolated hosted runner with no

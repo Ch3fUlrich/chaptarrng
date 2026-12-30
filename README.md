@@ -351,7 +351,7 @@ Note: the inherited assembly is named `Chaptarr.dll` on Linux/macOS and `Chaptar
 - [MQTT Gateway](docs/MQTT_GATEWAY.md): broker settings, Home Assistant discovery, snapshots, events, and canonical webhook requests
 - [Prometheus metrics](docs/PROMETHEUS_METRICS.md): listener configuration, scrape setup, metric names, and network exposure
 - [Optional diagnostics](docs/OPTIONAL_DIAGNOSTICS.md): explicit opt-in, aggregate event counts, and privacy boundaries
-- [Validation engine guide](docs/development/validation-engine.md): local and CI validation tasks, progress reporting, and receipt checks
+- [Build and test workflow](.github/workflows/build.yml) lists the native validation jobs and platform requirements.
 - [Changelog](CHANGELOG.md): release-by-release changes shipped by the fork
 - [SeerrNG book backend guide](https://github.com/snapetech-org/seerrng/blob/main/docs/using-seerr/bookshelf-backend.md): setup and request lifecycle
 - [SeerrNG integration contract](docs/SEERRNG_INTEGRATION.md): capabilities, service-key setup, and integration smoke test

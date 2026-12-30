@@ -240,6 +240,7 @@ jobs:
     runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-extra-standalone"]}}', github.run_id, strategy.job-index)) }}
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         rid: [linux-x86, freebsd-x64]
     steps:
@@ -330,6 +331,7 @@ jobs:
     runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-standalone"]}}', github.run_id, strategy.job-index)) }}
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         rid: [linux-x64, linux-arm64, linux-musl-x64, linux-musl-arm64, osx-x64, osx-arm64, win-x64, win-x86]
     steps:
@@ -448,6 +450,7 @@ jobs:
           matrix.runner }}
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         include:
           - rid: linux-x64

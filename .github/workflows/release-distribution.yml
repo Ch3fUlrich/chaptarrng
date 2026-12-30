@@ -211,6 +211,7 @@ jobs:
       )
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         series: ${{ fromJSON(needs.credentials.outputs.ppa_series) }}
     timeout-minutes: 60

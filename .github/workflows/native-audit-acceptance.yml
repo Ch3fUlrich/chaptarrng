@@ -28,10 +28,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: native-audit-acceptance-${{ github.ref }}
-  # Native runs are expensive; retain a running candidate while newer main work
-  # waits. Its exact source/hash evidence remains valid when app inputs match.
-  cancel-in-progress: false
+  group: check-native-audit-acceptance-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'automatic' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' || (github.event_name == 'push' && github.ref_type == 'branch') }}
 jobs:
   # This workflow is not broker-admitted. Its archive matrix also includes
   # native ARM64, macOS, and Windows targets unavailable in the Linux JIT pool.
@@ -64,6 +62,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         rid: [linux-x64, linux-arm64, linux-musl-x64, linux-musl-arm64, osx-x64, osx-arm64, win-x64, win-x86]
     steps:
@@ -106,6 +105,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         include:
           - rid: linux-x64

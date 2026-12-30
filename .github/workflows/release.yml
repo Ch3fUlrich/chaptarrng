@@ -606,6 +606,7 @@ jobs:
           'ubuntu-24.04' }}
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         rid: [linux-x64, linux-arm64, linux-musl-x64, linux-musl-arm64, osx-x64, osx-arm64, win-x64, win-x86, linux-x86, freebsd-x64]
     permissions:
@@ -737,6 +738,7 @@ jobs:
           fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-installed-handoff"]}}', github.run_id, strategy.job-index)) || matrix.runner }}
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         include:
           - rid: linux-x64
@@ -921,6 +923,7 @@ jobs:
           matrix.runner }}
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         include:
           - rid: osx-x64

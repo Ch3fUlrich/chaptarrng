@@ -119,8 +119,8 @@ on:
 # Trusted owner PRs use a metadata-only hosted route to keep PR-controlled work
 # outside the trusted private JIT pool.
 concurrency:
-  group: build-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}-${{ github.event.action == 'edited' && 'metadata' || 'code' }}
-  cancel-in-progress: false
+  group: check-build-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.pr_number || github.ref }}-${{ github.event.action == 'edited' && 'metadata' || 'code' }}-${{ inputs.action || 'ci' }}-${{ inputs.runner_pool || 'auto' }}-${{ github.workflow }}-${{ inputs.release_tag }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request_target' || github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch') }}
 
 permissions:
   contents: read
@@ -230,6 +230,7 @@ jobs:
     timeout-minutes: 360
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         platform: ${{ inputs.windows_chocolatey_only && fromJSON('["windows-x64"]') || fromJSON('["linux-x64","windows-x64","macos-intel"]') }}
 
