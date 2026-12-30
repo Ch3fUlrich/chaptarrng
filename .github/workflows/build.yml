@@ -6,8 +6,8 @@ run-name: >-
       format('owner-pr:{0}:{1}:{2}:action:{3}:pool:{4}', inputs.pr_number, inputs.pr_sha,
         inputs.target_run_id, inputs.action, inputs.runner_pool) ||
       (inputs.action != '' &&
-       format('action:{0}:pool:{1}:macos:{2}:windows:{3}', inputs.action,
-         inputs.runner_pool, inputs.macos_runner_pool, inputs.windows_runner_pool)) || github.workflow }}
+       format('action:{0}:pool:{1}', inputs.action,
+         inputs.windows_runner_pool == 'private' && 'private' || inputs.runner_pool)) || github.workflow }}
 
 on:
   pull_request_target:
@@ -68,7 +68,7 @@ on:
         options:
           - public
       windows_runner_pool:
-        description: Use hosted Windows because no compatible private runner is registered
+        description: Select hosted Windows or the private Windows build runner
         required: true
         type: choice
         default: public
@@ -118,13 +118,23 @@ on:
 # Trusted owner PRs use a metadata-only hosted route to keep PR-controlled work
 # outside the trusted private JIT pool.
 concurrency:
-  group: check-build-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.pr_number || github.ref }}-${{ github.event.action == 'edited' && 'metadata' || 'code' }}-${{ inputs.action || 'ci' }}-${{ inputs.runner_pool || 'auto' }}-${{ github.workflow }}-${{ inputs.release_tag }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request_target' || github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch') }}
+  group: check-build-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.pr_number || github.ref }}-${{ github.event.action == 'edited' && 'metadata' || 'code' }}-${{ inputs.action || 'ci' }}-${{ inputs.runner_pool || 'auto' }}-${{ inputs.windows_runner_pool }}-${{ inputs.intel_macos_runner }}-${{ inputs.windows_chocolatey_only && 'win' || inputs.docker_only && 'docker' || inputs.rpm_bridge_only && 'rpm' || inputs.runner_policy_only && 'policy' || inputs.channel_contracts_only && 'contracts' || 'full' }}-${{ github.workflow }}-${{ inputs.release_tag }}
+  cancel-in-progress: ${{ inputs.action == 'ci' || github.event_name == 'pull_request_target' || github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch') }}
 
 permissions:
   contents: read
 
 jobs:
+  reject-public-policy-only:
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'ci' && inputs.runner_policy_only && inputs.runner_pool != 'private'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+    - run: |
+        echo "::error::The private runner policy check requires runner_pool=private."
+        exit 1
+
   release-notes:
     name: Release-note contract
     if: >-
@@ -246,7 +256,7 @@ jobs:
       run: |
         set -euo pipefail
         test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
-        test "$(git rev-parse "${RELEASE_TAG}^{commit}")" = "$RELEASE_SHA"
+        test "$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")" = "$RELEASE_SHA"
 
     - name: Select Python executable for native runner
       shell: bash

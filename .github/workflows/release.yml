@@ -32,7 +32,7 @@ on:
         options:
           - public
       windows_runner_pool:
-        description: Use hosted Windows because no compatible private runner is registered
+        description: Select private with the private Linux pool for the migration installer. Other release Windows checks use hosted runners.
         required: true
         type: choice
         default: public
@@ -112,14 +112,19 @@ jobs:
           echo "Release tag $TAG must use stable vMAJOR.MINOR.PATCH syntax." >&2
           exit 1
         fi
-        git fetch --no-tags origin "refs/tags/${TAG}:refs/tags/${TAG}" refs/heads/main:refs/remotes/origin/main
+        if [[ "$WINDOWS_RUNNER_POOL" == private && "$RUNNER_POOL" != private ]]; then
+          echo "::error::The private Windows installer needs the private release pool. Choose private for both pools or public for Windows."
+          exit 1
+        fi
+        git show-ref --verify --quiet "refs/tags/$TAG"
         VERSION="$(python3 -c "import json; print(json.load(open('package.json', encoding='utf-8'))['version'])")"
-        TAG_VERSION="$(git show "$TAG:package.json" | python3 -c "import json,sys; print(json.load(sys.stdin)['version'])")"
+        TAG_VERSION="$(git show "refs/tags/$TAG:package.json" | python3 -c "import json,sys; print(json.load(sys.stdin)['version'])")"
         if [[ "$TAG" != "v$VERSION" || "$TAG_VERSION" != "$VERSION" ]]; then
           echo "Selected tag $TAG must match package.json version $VERSION on main and at the tag."
           exit 1
         fi
-        RELEASE_SHA="$(git rev-parse "${TAG}^{commit}")"
+        RELEASE_SHA="$(git rev-parse "refs/tags/${TAG}^{commit}")"
+        git merge-base --is-ancestor "$RELEASE_SHA" "$GITHUB_SHA"
         if ! git merge-base --is-ancestor "$RELEASE_SHA" refs/remotes/origin/main; then
           echo "Selected release tag $TAG does not point to a commit on main." >&2
           exit 1
@@ -181,7 +186,8 @@ jobs:
       release_sha: ${{ needs.preflight.outputs.release_sha }}
       intel_macos_runner: ${{ inputs.intel_macos_runner }}
       macos_runner_pool: ${{ inputs.macos_runner_pool }}
-      windows_runner_pool: ${{ inputs.windows_runner_pool }}
+      # The release caller admits the private installer, not nested Windows builds.
+      windows_runner_pool: public
 
   security:
     if: needs.preflight.outputs.release_requested == 'true'
@@ -911,12 +917,8 @@ jobs:
     name: Validate ${{ matrix.rid }} installed migration and rollback before publication
     needs: [release, standalone-assets]
     timeout-minutes: 40
-    # Native macOS and Windows JIT capacity is unavailable; these installed
-    # lanes keep their matching hosted operating systems.
-    runs-on: >-
-      ${{ startsWith(matrix.rid, 'win-') && inputs.windows_runner_pool == 'private' &&
-          fromJSON(format('{{"group":"packer-windows","labels":["self-hosted","Windows","X64","on-demand","packer-windows","ChaptarrNG","gha-{0}-{1}-installed-handoff"]}}', github.run_id, strategy.job-index)) ||
-          matrix.runner }}
+    # Installed migration and rollback jobs are outside the Windows broker allowlist.
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -1027,7 +1029,7 @@ jobs:
       github.ref == 'refs/heads/main' &&
       inputs.action == 'publish' &&
       (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
-    # No compatible private Windows runner is currently registered.
+    # The migration installer has a dedicated Windows admission rule.
     timeout-minutes: 120
     runs-on: ${{ inputs.windows_runner_pool == 'private' && fromJSON(format('{{"group":"packer-windows","labels":["self-hosted","Windows","X64","on-demand","packer-windows","ChaptarrNG","gha-{0}-windows-migration-installer"]}}', github.run_id)) || 'windows-2025' }}
     permissions:

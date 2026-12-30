@@ -294,7 +294,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             "inputs.release_sha != ''",
             "inputs.release_sha || github.sha",
             "Verify exact release tag source",
-            'test "$(git rev-parse "${RELEASE_TAG}^{commit}")" = "$RELEASE_SHA"',
+            'test "$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")" = "$RELEASE_SHA"',
         ):
             self.assertIn(token, build)
 
@@ -656,9 +656,9 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIn(intel_route, job_block(WORKFLOW.read_text(encoding="utf-8"), "build"))
         self.assertIn("intel_macos_runner: ${{ inputs.intel_macos_runner }}", job_block(release, "validate"))
         self.assertIn("macos_runner_pool: ${{ inputs.macos_runner_pool }}", job_block(release, "validate"))
-        self.assertIn('"gha-{0}-{1}-installed-handoff"', desktop)
+        self.assertIn("runs-on: ${{ matrix.runner }}", desktop)
         self.assertNotIn("private-apple-builds", desktop)
-        self.assertIn("inputs.windows_runner_pool == 'private'", desktop)
+        self.assertNotIn("packer-windows", desktop)
         self.assertNotIn("runner: macos-14\n", desktop)
         self.assertIn("test-bookshelf-standalone-handoff.py", desktop)
         self.assertIn("integration/standalone-handoff/windows.py", desktop)
@@ -768,6 +768,19 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             "group: bookshelfng-standalone-macos-acceptance-${{ github.ref }}-${{ inputs.runner_pool }}-${{ inputs.architecture }}",
             source,
         )
+
+    def test_manual_titles_fit_exact_broker_grammar(self) -> None:
+        for filename in ("build.yml", "bookshelfng-standalone-macos-acceptance.yml"):
+            source = (WORKFLOW.parent / filename).read_text(encoding="utf-8")
+            title = source.split("run-name:", 1)[1].split("\non:", 1)[0]
+            self.assertIn("format('action:{0}:pool:{1}'", title)
+            self.assertNotIn(":macos:", title)
+            self.assertNotIn(":arch:", title)
+        release = (WORKFLOW.parent / "release.yml").read_text(encoding="utf-8")
+        preflight = job_block(release, "preflight")
+        self.assertIn('git rev-parse "refs/tags/${TAG}^{commit}"', preflight)
+        self.assertIn('git merge-base --is-ancestor "$RELEASE_SHA" "$GITHUB_SHA"', preflight)
+        self.assertIn('"$WINDOWS_RUNNER_POOL" == private && "$RUNNER_POOL" != private', preflight)
 
     def test_windows_release_jobs_use_explicit_compatible_routes(self) -> None:
         windows_release_jobs = (
@@ -891,7 +904,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             "inputs.action == 'publish'",
             "inputs.runner_pool == 'private'",
             "RELEASE_TAG: ${{ inputs.release_tag }}",
-            'TAG_VERSION="$(git show "$TAG:package.json"',
+            'TAG_VERSION="$(git show "refs/tags/$TAG:package.json"',
             'git merge-base --is-ancestor "$RELEASE_SHA" refs/remotes/origin/main',
             "release_sha=$RELEASE_SHA",
             "packaging/scripts/check_stable_release_version.py",
@@ -918,7 +931,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             "action: publish",
             "runner_pool: ${{ inputs.runner_pool }}",
             "macos_runner_pool: ${{ inputs.macos_runner_pool }}",
-            "windows_runner_pool: ${{ inputs.windows_runner_pool }}",
+            "windows_runner_pool: public",
             "release_tag: ${{ needs.preflight.outputs.release_tag }}",
             "release_sha: ${{ needs.preflight.outputs.release_sha }}",
         ):

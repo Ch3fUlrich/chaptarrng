@@ -1,7 +1,7 @@
 # ng-runner-policy: trusted-hosted-or-private-jit-v1
 # Preserve the explicit ARM64 option. A native Intel request needs hosted capacity.
 name: BookshelfNG standalone macOS handoff acceptance
-run-name: ${{ format('action:{0}:pool:{1}:arch:{2}', inputs.action, inputs.runner_pool, inputs.architecture) }}
+run-name: ${{ format('action:{0}:pool:{1}', inputs.action, inputs.runner_pool) }}
 
 on:
   workflow_dispatch:
