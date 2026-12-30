@@ -91,7 +91,7 @@ test('release-note fragments are read from the exact commit, not the working tre
   }
 });
 
-test('a correction fragment suppresses the superseded attribution in release output', () => {
+test('a correction fragment preserves direct fork credit without claiming upstream attribution', () => {
   const oldFragment = 'release-notes/2026-12-30-community-contribution-credits.md';
   const correctionFragment = 'release-notes/2026-12-30-upstream-attribution-correction.md';
   const output = formatCuratedNotes([
@@ -106,16 +106,19 @@ test('a correction fragment suppresses the superseded attribution in release out
     {
       file: correctionFragment,
       category: 'changed',
-      area: 'upstream-attribution',
+      area: 'community-contributions',
       action: 'none',
       breaking: false,
       supersedes: oldFragment,
-      body: 'The earlier draft cited fork pull requests, not upstream reports; no upstream attribution is claimed for those behaviors.',
+      body: 'Credit [@ncbudd](https://github.com/ncbudd) for the series-number sidecar fix in [PR #351](https://github.com/snapetech-org/chaptarrng/pull/351). Their report and proposed fix in closed [PR #188](https://github.com/snapetech-org/chaptarrng/pull/188) informed narratorless pinned imports; ChaptarrNG integrated the behavior after validation. Both PRs are from ChaptarrNG, not upstream Chaptarr.',
     },
   ]);
 
-  assert.doesNotMatch(output, /credits a contributor/u);
-  assert.match(output, /no upstream attribution is claimed/u);
+  assert.match(output, /@ncbudd/u);
+  assert.match(output, /PR #351/u);
+  assert.match(output, /PR #188/u);
+  assert.match(output, /Both PRs are from ChaptarrNG, not upstream Chaptarr/u);
+  assert.doesNotMatch(output, /no upstream attribution/u);
 });
 
 test('a release-note correction can supersede only another release-note fragment', () => {
