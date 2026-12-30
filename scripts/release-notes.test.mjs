@@ -6,6 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import {
+  formatCuratedNotes,
   hasExplicitNoReleaseNote,
   parseReleaseNote,
   prepareReleaseBodies,
@@ -88,6 +89,56 @@ test('release-note fragments are read from the exact commit, not the working tre
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('a correction fragment suppresses the superseded attribution in release output', () => {
+  const oldFragment = 'release-notes/2026-12-30-community-contribution-credits.md';
+  const correctionFragment = 'release-notes/2026-12-30-upstream-attribution-correction.md';
+  const output = formatCuratedNotes([
+    {
+      file: oldFragment,
+      category: 'changed',
+      area: 'community-contributions',
+      action: 'none',
+      breaking: false,
+      body: 'This release credits a contributor for the two imported behaviors.',
+    },
+    {
+      file: correctionFragment,
+      category: 'changed',
+      area: 'upstream-attribution',
+      action: 'none',
+      breaking: false,
+      supersedes: oldFragment,
+      body: 'The earlier draft cited fork pull requests, not upstream reports; no upstream attribution is claimed for those behaviors.',
+    },
+  ]);
+
+  assert.doesNotMatch(output, /credits a contributor/u);
+  assert.match(output, /no upstream attribution is claimed/u);
+});
+
+test('a release-note correction can supersede only another release-note fragment', () => {
+  const correction = parseReleaseNote(
+    'release-notes/correction.md',
+    [
+      '---',
+      'category: changed',
+      'audience: operators',
+      'area: attribution',
+      'action: none',
+      'breaking: false',
+      'supersedes: ../UPSTREAM_ATTRIBUTION.md',
+      '---',
+      'This correction points to a source outside the release-note directory.',
+    ].join('\n')
+  );
+
+  assert.ok(
+    correction.errors.includes(
+      'supersedes must name a different release-note fragment path'
+    )
+  );
 });
 
 test('tagged legacy fragments normalize without changing their source files', () => {

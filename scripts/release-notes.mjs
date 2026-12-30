@@ -21,6 +21,7 @@ const FRONTMATTER_KEYS = new Set([
   'area',
   'action',
   'breaking',
+  'supersedes',
 ]);
 // These tagged fragments predate the curated frontmatter format. Keep their
 // source bytes append-only and normalize them only when assembling release
@@ -146,6 +147,11 @@ export function parseReleaseNote(file, content) {
     errors.push('breaking changes must describe an upgrade or operator action');
   }
 
+  const supersedes = metadata.get('supersedes')?.trim();
+  if (supersedes && (!isReleaseNoteFile(supersedes) || supersedes === file)) {
+    errors.push('supersedes must name a different release-note fragment path');
+  }
+
   const body = frontmatter[2].trim().replace(/\s+/gu, ' ');
   if (body.length < 30 || body.length > 400) {
     errors.push('body must be 30-400 characters and describe the user impact');
@@ -168,6 +174,7 @@ export function parseReleaseNote(file, content) {
     area,
     action: action?.toLowerCase() === 'none' ? 'none' : action,
     breaking: breaking === 'true',
+    supersedes,
     body,
     errors,
   };
@@ -282,13 +289,17 @@ export function readReleaseNotes(entries, { ref = 'HEAD', cwd = process.cwd() } 
 }
 
 export function formatCuratedNotes(notes) {
-  if (notes.length === 0) {
+  const supersededFiles = new Set(
+    notes.map((note) => note.supersedes).filter(Boolean)
+  );
+  const visibleNotes = notes.filter((note) => !supersededFiles.has(note.file));
+  if (visibleNotes.length === 0) {
     return '';
   }
 
   const lines = ['### User-facing changes', ''];
   for (const [category, title] of CATEGORIES) {
-    const categoryNotes = notes.filter((note) => note.category === category);
+    const categoryNotes = visibleNotes.filter((note) => note.category === category);
     if (categoryNotes.length === 0) {
       continue;
     }
