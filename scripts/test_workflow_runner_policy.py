@@ -1134,6 +1134,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         python_setup = step_block(source, "Set up Python for PostgreSQL acceptance tools")
         self.assertIn("actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0", python_setup)
         self.assertIn("python-version: '3.13'", python_setup)
+        self.assertNotRegex(python_setup, r"(?m)^\s*cache:")
         self.assertLess(
             migrations.index("Set up Python for PostgreSQL acceptance tools"),
             migrations.index("Use the service image for PostgreSQL clients"),
