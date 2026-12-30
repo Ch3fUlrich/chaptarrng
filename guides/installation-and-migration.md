@@ -1,0 +1,261 @@
+[ChaptarrNG](../README.md) / [Guides](README.md) / Installation and migration
+
+# Installation and migration
+
+- [Getting Started](#getting-started)
+  - [Docker](#docker)
+  - [PostgreSQL (Optional)](#postgresql-optional)
+  - [Direct Download sources](#direct-download-sources)
+  - [Unraid Community Applications](#unraid-community-applications)
+- [Security](#security)
+  - [Restore an upstream Chaptarr library](#restore-an-upstream-chaptarr-library)
+  - [Full backup encryption](#full-backup-encryption)
+- [Privacy](#privacy)
+
+## Getting Started
+
+> **Docker is the primary maintained installation.** Releases also include standalone Linux and Windows archives, with package-manager feeds available on selected platforms. Publication and upgrade coverage varies by channel; check the [package status](../packaging/README.md) before choosing one. The [unmapped-files guide](../docs/UNMAPPED_FILES.md) covers match retries.
+
+### Docker
+
+Pull the image:
+```bash
+docker pull ghcr.io/snapetech-org/chaptarrng:latest
+```
+
+Run with Docker:
+```bash
+docker run -d \
+  --name chaptarrng \
+  -p 127.0.0.1:8789:8789 \
+  -e PUID=1000 \
+  -e PGID=1000 \
+  -v /path/to/config:/config \
+  -v /path/to/audiobooks:/audiobooks \
+  -v /path/to/ebooks:/ebooks \
+  -v /path/to/downloads:/downloads \
+  --restart unless-stopped \
+  ghcr.io/snapetech-org/chaptarrng:latest
+```
+
+Note: if `PUID`/`PGID` are not set, the image defaults to `99:100`. If `/path/to/config` doesn't exist, Docker will create it as `root:root`. Create it first (or fix ownership) so it matches `PUID`/`PGID`. Avoid setting `user:` in Compose; it bypasses the entrypoint permission setup. On Unraid, media folders commonly use `99:100`, so use `PUID=99` and `PGID=100` unless your share is owned differently. If multiple containers/users share the same media group, add `-e UMASK=002`. When testing permissions with `docker exec`, test as the app user, not root, for example: `docker exec -u 99:100 chaptarrng sh -c 'id; touch /audiobooks/.chaptarr-write-test && rm /audiobooks/.chaptarr-write-test'`.
+
+The host port is bound to loopback by default. To expose ChaptarrNG directly on
+your LAN, change the mapping to `-p 8789:8789` and restrict access with your
+firewall or reverse proxy. If SeerrNG runs in another container, attach both
+containers to a shared Docker network and use `http://chaptarrng:8789`; do not
+use `localhost` from inside SeerrNG.
+
+Or use Docker Compose:
+```bash
+wget https://raw.githubusercontent.com/snapetech-org/chaptarrng/main/docker-compose.yml
+# Edit paths in docker-compose.yml
+docker compose up -d
+```
+
+#### Memory limits for large libraries
+
+The Compose example does not set a memory limit because the right value depends
+on the host and library. For a large initial scan, set a container limit sized
+for the memory the host can spare. Without a cgroup limit, .NET may size its
+garbage-collection heap from all the memory visible to the process, including
+the full VM or host. Docker Compose's [`mem_limit`](https://docs.docker.com/reference/compose-file/services/#mem_limit)
+sets a container memory limit; .NET uses that limit when sizing its heap. On a
+Docker-in-LXC setup, make sure the Docker container itself has a limit visible
+inside the container rather than relying only on the LXC allocation.
+
+For example, add this under the `chaptarrng` service and choose a value that
+fits your host and workload:
+
+```yaml
+mem_limit: 4g # Example only; size this for your host and library.
+```
+
+When a container memory limit is visible, .NET's default GC heap hard limit is
+75% of that limit. If you choose to override it with
+`DOTNET_GCHeapHardLimitPercent`, note that .NET parses the environment-variable
+value as hexadecimal: `55` (or `0x55`) means 85%, while `85` means 133%.
+Consider the memory needed outside the GC heap before increasing the percentage.
+See Microsoft's [.NET GC configuration reference](https://learn.microsoft.com/dotnet/core/runtime-config/garbage-collector#heap-hard-limit-percent)
+for details.
+
+### PostgreSQL (Optional)
+
+ChaptarrNG supports using an external PostgreSQL database instead of the default SQLite `chaptarr.db` file. To enable it, set at least `Chaptarr__Postgres__Host` (and credentials).
+
+Environment variables:
+- `Chaptarr__Postgres__Host`
+- `Chaptarr__Postgres__Port` (default: `5432`)
+- `Chaptarr__Postgres__User`
+- `Chaptarr__Postgres__Password`
+- `Chaptarr__Postgres__MainDb` (default: `chaptarr-main`)
+- `Chaptarr__Postgres__LogDb` (default: `chaptarr-log`)
+- `Chaptarr__Postgres__CacheDb` (default: `chaptarr-cache`)
+- `Chaptarr__Postgres__SslMode` (optional: `disable`, `allow`, `prefer`, `require`, `verify-ca`, or `verify-full`; when unset the Npgsql default applies)
+- `Chaptarr__Postgres__RootCert` (optional: path to a PEM root certificate used to verify the server for `verify-ca` and `verify-full`; startup fails with a clear message if the file is missing)
+- `Chaptarr__Postgres__NoResetOnClose` (default: `true`; skips the session reset round-trip when a pooled connection is returned, set to `false` to restore it)
+
+Note: ChaptarrNG does not create PostgreSQL databases automatically; create the databases and grant the configured user access.
+
+### Direct Download sources
+
+Direct Download is an optional, built-in ebook indexer and download client. It does not provide audiobook searches, recent-item feeds, or automatic discovery of arbitrary sources. Configure it only with sources you are allowed to access and use.
+
+#### Configure the indexer
+
+1. Add the **Direct Download** indexer.
+2. Enter one absolute `http://` or `https://` URL per line in **URLs**.
+3. If a source uses a different search path, optionally enter one search URL template per line. Use `catalog|URL` or `mirror|URL` and put `{query}` where the encoded search term belongs, for example `catalog|https://your-source.example/custom/search?q={query}`. The template must use the same origin as one of the URLs above, must not contain credentials, and its results must use the selected supported layout. The standard `/search` and `/index.php` paths remain the defaults when no matching template is configured.
+4. If a source uses browser verification, optionally enter its FlareSolverr `/v1` endpoint. Chaptarr tries the source directly first and uses FlareSolverr after HTTP 403/503 or a recognized challenge page. Run FlareSolverr yourself and connect it on a trusted network; this does not guarantee that every challenge can be solved.
+5. Enter an **API Key** when the source supports fast downloads, or enable **Enable Slow-Download Browser Fallback** when you need browser-assisted links. At least one download method is required.
+6. Save the indexer and select the **Direct Download** client for it.
+
+Blank lines are ignored. Duplicate URLs are removed case-insensitively, and trailing slashes are normalized. The first occurrence remains in the configured order. Chaptarr never reorders the list or stores probe health as part of the settings. The provider Test action validates the URL list and, when an API key is configured, checks it against the first source without requesting a real file. A successful Test does not search for a book or prove that a title is available.
+
+The API Key field is masked. A saved key is preserved when the indexer is edited or included in a settings backup, while API responses, logs, and validation errors must not reveal its value. Do not put credentials in a URL. If different URLs use different credentials, create separate indexers rather than placing them in one fallback list. A key must not be copied into a fallback URL or sent to a host that was not selected for the request.
+
+#### API and browser-assisted grabs
+
+When you grab a result from a supported catalog source, Chaptarr first uses
+the source's fast-download API when an API key is configured. If that cannot
+provide a file URL, the optional slow-download browser fallback can resolve a
+link in a headless browser during the background transfer. Browser fallback
+can take longer than an API grab. Direct Download is built in; it does not
+require qBittorrent, Transmission, or another external download client.
+The official Docker image includes the Playwright Chromium runtime on AMD64
+and ARM64. ARMv7 images omit Chromium, so browser fallback is unavailable on
+ARMv7; API-key-resolved downloads still work there. A custom image must include
+a matching browser runtime for browser fallback to work. The container sandbox
+uses bubblewrap 0.13.1 and requires unprivileged user namespaces; if container
+policy disables them, browser fallback fails closed while API-based grabs
+remain available.
+
+The built-in client reports transfer progress and keeps its state and staged
+files across restarts. Once a supported ebook file is complete, Chaptarr can
+send it through the normal import flow. See the [fork feature guide](../docs/FORK_FEATURES.md#direct-ebook-downloads)
+for the behavior and safety limits.
+
+#### Ordering, probing, and fallback
+
+During an ebook search, Chaptarr checks the configured URLs from top to bottom. It prefers the book ISBN when one is available, then falls back to the monitored edition title. A URL is selected only after it returns a supported response with usable ebook results. Chaptarr moves to the next URL when the current one is unsafe, unavailable, times out, returns an unsupported response, or produces no usable result. It stops after the first successful URL and does not probe later entries for that search.
+
+Each request has a bounded timeout and response-size limit. Redirects are followed only after every destination passes the same URL safety checks, and redirect chains are bounded. Catalog searches request EPUB, KEPUB, MOBI, AZW3, and PDF results; mirror sources can provide other importer-supported ebook types. Search results carry the normalized title, format, size, ISBN when available, and a direct download URL. A search fails with an actionable error when every configured URL fails or returns no usable result.
+
+Custom templates change only the search URL; the corresponding catalog or mirror parser still expects its supported result layout. When FlareSolverr is configured, detected browser-verification challenges and HTTP 403/503 responses are retried through that service. Other anti-bot challenges remain source failures.
+
+#### Ebook-only limitation
+
+Direct Download accepts ebook searches only. Audiobook searches and audiobook releases are rejected before a Direct download is started. Supported ebook formats are limited to the formats recognized by the importer. A source that returns a page, an empty response, an unsupported format, or a non-ebook file is not a valid Direct release.
+
+#### Staging, restart, and cleanup
+
+The Direct Download client requires a configured **Staging Folder**. Create the folder first and make sure the Chaptarr process user can read, write, create subfolders, rename files, and delete files there. Keep the staging folder on persistent storage, not a temporary container filesystem. Do not point it at a library root or a folder shared with another downloader.
+
+Each download gets its own state record and working directory. Data is written to a `.part` file and promoted to the final staged file only after a non-empty response completes. The client reports queued, downloading, completed, and failed states. Transient connection, timeout, and server failures are retried up to three attempts. An interrupted partial file is discarded before a retry, so it is not treated as a completed ebook.
+
+On restart, Chaptarr reloads Direct state from the staging folder. Queued and in-progress items are reconciled and started again, an existing completed file is reused, and a missing completed file becomes failed. Keep the state files and staged files together until the item has been imported or deliberately removed.
+
+Cleanup is explicit. Removing an item with delete-data enabled removes its state, partial file, completed staged file, and empty per-download directory. Removing it without delete-data removes the state but preserves downloaded data for manual inspection or recovery. After an import, use the normal completed-download cleanup action and choose whether staged data should be deleted. Do not delete staged files manually while an item is queued or being imported.
+
+#### Security and operational requirements
+
+Only absolute HTTP and HTTPS URLs are accepted. URLs with embedded credentials are rejected. Chaptarr blocks localhost, loopback, private, link-local, carrier-grade NAT, and cloud metadata targets, including targets reached through redirects. TLS certificate validation remains enabled. Keep source URLs and keys private, restrict access to the Chaptarr web interface, and never paste a key into an issue, log excerpt, backup shared with others, or shell history.
+
+The feature is not a general-purpose web downloader. It depends on a source returning a supported, bounded response and a usable direct file URL. Access controls, rate limits, expiring links, changed page formats, unavailable mirrors, and licensing restrictions can cause a previously working URL to fail. A provider Test cannot detect those runtime conditions. Monitor the queue and failed items, keep backups of the configuration and library, and remove stale staging data after confirming that no queued or import-pending item references it.
+
+### Unraid Community Applications
+
+The canonical Unraid Community Apps source is this repository, with repository
+metadata in [ca_profile.xml](../ca_profile.xml). It contains two distinct
+templates:
+
+- [templates/chaptarrng.xml](../templates/chaptarrng.xml) is for fresh installs.
+  It installs the maintained fork image, maps the web interface on port
+  `8789`, and provides separate paths for appdata, audiobooks, ebooks, and
+  downloads. It uses `PUID=99` and `PGID=100` by default; change those values
+  to match your media shares.
+- [packaging/legacy/unraid/bookshelfng.xml](../packaging/legacy/unraid/bookshelfng.xml)
+  keeps the BookshelfNG app identity and existing appdata for the migration
+  path. Keep it separate from the fresh-install template.
+
+The `chaptarrng` repository is submitted to
+[Community Applications](https://ca.unraid.net/submit/new). On 2026-12-23, CA
+showed the BookshelfNG migration template from this repository but had not yet
+indexed the ChaptarrNG fresh-install template. The separate
+`chaptarrng-unraid` repository has since been deleted. CA may continue showing
+its cached ChaptarrNG row until the next catalog build; verify both template
+paths in the main submission after that read. Keep the BookshelfNG migration
+entry. The shared `runbooks/chaptarrng/unraid.md` records this state and
+verification procedure. The fresh-install template follows the validated
+`main` image; the `latest` GHCR tag remains available for stable Docker
+installs.
+
+## Security
+
+ChaptarrNG inherits the Readarr-derived operational model and security work from Chaptarr. Its current protections include:
+
+- Constant-time API-key comparison
+- Login brute-force throttling
+- Inbound security headers including HSTS, CSP, X-Frame-Options, X-Content-Type-Options, and Referrer-Policy
+- Image proxy target validation before fetching remote images
+- API responses redact provider secrets
+- No analytics or crash reporting is enabled by default; [optional diagnostics](../docs/OPTIONAL_DIAGNOSTICS.md) sends only operator-configured aggregate event counts
+- Optional passphrase-encrypted Quickstart Settings Backups
+- Optional authenticated encryption for full backup archives
+- Update binaries are verified by SHA256 before install
+
+CI runs Trivy dependency/secret scans and Semgrep Community Edition. GitHub's
+free CodeQL default setup scans the supported languages in this public
+repository. Published container images
+include a BuildKit SBOM and provenance metadata, plus a GitHub build-provenance
+attestation. The Compose example also enables `no-new-privileges` and binds
+the published web port to loopback by default.
+
+The frontend build keeps a local `braces` parser-depth limit for defense in
+depth; the advisory it addressed was withdrawn as not practically exploitable.
+See the [dependency security notes](../docs/dependency-security.md) for details,
+audit commands, and removal criteria.
+
+Use the `X-Api-Key` header for API clients. ChaptarrNG still accepts the legacy
+`apikey` query parameter for compatibility, so reverse proxies should redact
+that parameter from access logs.
+
+### Restore an upstream Chaptarr library
+
+Create a full backup under **System → Backups** in upstream Chaptarr. In ChaptarrNG open **System → Backups → Restore Backup**, upload the original ZIP, and allow the restart. Full SQLite backups from upstream v0.9.1000 have been tested. Keep the original archive until you have checked the library. If an older ChaptarrNG installation already tried to open this database, upload the original upstream backup again.
+
+The restore carries over the library database and saved configuration, including the server port, credentials and library paths. Make the existing media available at those paths. ChaptarrNG checks the upstream manifest when present and converts a private copy before staging it. Upstream PostgreSQL dumps require a separate database restore.
+
+### Full backup encryption
+
+Traditional full backups contain the database and config file, including credentials. Without the setting below they are stored as plain ZIP files; protect them as secrets.
+
+To encrypt scheduled, update, and manual full backups, store a randomly
+generated passphrase with at least 16 non-whitespace characters in a secret
+file, mount it read-only in the ChaptarrNG container, and set
+`CHAPTARR_BACKUP_ENCRYPTION_KEY_FILE` to its in-container path (for example,
+`/run/secrets/chaptarr_backup_passphrase`). The Compose example includes a
+commented Docker secret setup. Backups are then written as authenticated,
+chunk-encrypted `.zip.enc` files; existing `.zip` backups remain restorable.
+Mount the same secret file on a replacement instance before restoring an
+encrypted backup. Keep the secret outside `Config.xml` and the backup archive;
+losing it makes those encrypted backups unrecoverable. Enabling encryption does
+not convert existing `.zip` backups, so protect or remove those separately.
+With the file path unset, new backups retain the legacy plain ZIP format.
+Protect the secret file through your container secret manager, and retain old
+secret files if you need to restore archives made with them.
+On POSIX systems, backup staging, temporary archives, and restore extraction
+directories are restricted to the application owner while the files are in use.
+
+The Compose example publishes its web port on `127.0.0.1` by default. Set
+`CHAPTARRNG_BIND_ADDRESS=0.0.0.0` in the host environment to publish it on all
+host interfaces, or use a shared Docker network for container-to-container
+access without publishing the port.
+
+## Privacy
+
+ChaptarrNG uses `api2.chaptarr.com` for metadata and matching. Metadata requests may include provider IDs, search text, media type, selected audio/eBook tags, and the file name being matched. Full file paths, user identity, and indexer or download-client credentials are not sent. Update checks send version, OS, architecture, and runtime information.
+
+Please see [SECURITY.md](../SECURITY.md) for reporting security vulnerabilities.
+
+[All guides](README.md) · [Back to ChaptarrNG](../README.md)
