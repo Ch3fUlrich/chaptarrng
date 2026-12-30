@@ -93,7 +93,19 @@ ffprobe -v error -show_entries format=format_name -of default=noprint_wrappers=1
 ffmpeg -hide_banner -f lavfi -i sine=frequency=1000:duration=1 -c:a libmp3lame -q:a 5 "$work_dir/smoke.mp3" -y
 ffprobe -v error -show_entries format=format_name -of default=noprint_wrappers=1 "$work_dir/smoke.mp3" | grep -F 'format_name=mp3'
 
-m4b_tool_url=${M4B_TOOL_URL:-$m4b_tool_default_url}
 m4b_tool_sha256=${M4B_TOOL_SHA256:-$m4b_tool_default_sha256}
-download_verified "$m4b_tool_url" "$m4b_tool_sha256" "$work_dir/m4b-tool.phar"
-install -m 0755 "$work_dir/m4b-tool.phar" /usr/local/bin/m4b-tool
+if [[ -n "${M4B_TOOL_FILE:-}" ]]; then
+    [[ -f "$M4B_TOOL_FILE" ]] || {
+        echo "The supplied M4B tool file does not exist" >&2
+        exit 1
+    }
+    printf '%s  %s\n' "$m4b_tool_sha256" "$M4B_TOOL_FILE" | sha256sum --check --status || {
+        echo "SHA-256 verification failed for the supplied M4B tool file" >&2
+        exit 1
+    }
+    install -m 0755 "$M4B_TOOL_FILE" /usr/local/bin/m4b-tool
+else
+    m4b_tool_url=${M4B_TOOL_URL:-$m4b_tool_default_url}
+    download_verified "$m4b_tool_url" "$m4b_tool_sha256" "$work_dir/m4b-tool.phar"
+    install -m 0755 "$work_dir/m4b-tool.phar" /usr/local/bin/m4b-tool
+fi

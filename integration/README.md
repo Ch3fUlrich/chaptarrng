@@ -174,7 +174,10 @@ the [migration fixture evidence](../docs/maintainers/BOOKSHELFNG_MIGRATION_FIXTU
 The Linux build workflow builds `integration/Dockerfile.m4b-test` and runs
 `real_m4b_tool_should_merge_and_import_legacy_multipart_audiobook_when_installed`
 against the built test assembly. The image pins `m4b-tool` 0.5.2 and MP4v2
-2.1.1 and supplies FFmpeg, PHP, and the MP4v2 utilities. The test generates
+2.1.3 and supplies FFmpeg, PHP, and the MP4v2 utilities. The release workflow
+downloads and hash-checks the pinned `m4b-tool` on the runner, then supplies it
+to BuildKit as a local named context so image assembly does not depend on
+BuildKit's access to the GitHub release asset. The test generates
 two synthetic MP3 tracks and covers merge ordering, chapter titles and offsets,
 metadata, registration, Move/Copy source handling, and fallback when a source
 is unreadable or FFmpeg fails. It also merges two synthetic M4B inputs carrying
@@ -258,8 +261,11 @@ After building the test assembly as in `.github/workflows/build.yml`, run it
 locally with:
 
 ```sh
-docker build -f integration/Dockerfile.m4b-test \
-  -t chaptarrng-m4b-test:local integration
+build_context="$(mktemp -d)"
+trap 'rm -rf "$build_context"' EXIT
+bash packaging/scripts/download-m4b-tool-context.sh "$build_context"
+docker buildx build --load --build-context "m4b-tool=$build_context" \
+  -f integration/Dockerfile.m4b-test -t chaptarrng-m4b-test:local .
 docker run --rm --network none \
   --volume "$PWD:/workspace" \
   --workdir /workspace/_tests/net11.0 \

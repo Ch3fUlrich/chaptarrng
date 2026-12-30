@@ -543,7 +543,13 @@ jobs:
 
     - name: Build tool-enabled M4B test image
       if: matrix.platform == 'linux-x64'
-      run: docker buildx build --load -f integration/Dockerfile.m4b-test -t chaptarrng-m4b-test:ci .
+      run: |
+        set -euo pipefail
+        m4b_tool_context="$(mktemp -d "$RUNNER_TEMP/chaptarrng-m4b-tool.XXXXXX")"
+        trap 'rm -rf "$m4b_tool_context"' EXIT
+        bash packaging/scripts/download-m4b-tool-context.sh "$m4b_tool_context"
+        docker buildx build --load --build-context "m4b-tool=$m4b_tool_context" \
+          -f integration/Dockerfile.m4b-test -t chaptarrng-m4b-test:ci .
 
     - name: Test real M4B merge, fallback, and restart recovery
       if: matrix.platform == 'linux-x64'

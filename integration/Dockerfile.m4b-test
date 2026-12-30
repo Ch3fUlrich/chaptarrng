@@ -17,15 +17,18 @@ RUN set -eux; \
     /usr/local/bin/mp4tags --version
 
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute@sha256:ec42ae2b180bd5ac1bb71d9aa746edacde13428a75ebc4d859917742a63edc30 AS hardened-tools
-ARG M4B_TOOL_URL=https://github.com/sandreas/m4b-tool/releases/download/v0.5.2/m4b-tool.phar
-ARG M4B_TOOL_SHA256=a3ea9b81a4e8ce10ecc85c1fc712c982ba2622f2ed0318fb558dadfad4a590fa
 RUN --mount=type=bind,source=packaging/scripts/update-ubuntu-index.sh,target=/tmp/update-index.sh \
     sh /tmp/update-index.sh && apt-get upgrade -y && apt-get install -y --no-install-recommends \
         build-essential curl libcap-dev libselinux1-dev meson nasm ninja-build pkg-config xz-utils \
     && rm -rf /var/lib/apt/lists/*
 COPY packaging/scripts/build-hardened-linux-tools.sh /tmp/build-hardened-linux-tools.sh
-RUN M4B_TOOL_URL="$M4B_TOOL_URL" M4B_TOOL_SHA256="$M4B_TOOL_SHA256" bash /tmp/build-hardened-linux-tools.sh \
-    && rm /tmp/build-hardened-linux-tools.sh
+COPY packaging/m4b-tool.lock /tmp/m4b-tool.lock
+COPY --from=m4b-tool /m4b-tool.phar /tmp/m4b-tool.phar
+RUN set -eu; \
+    . /tmp/m4b-tool.lock; \
+    M4B_TOOL_FILE=/tmp/m4b-tool.phar M4B_TOOL_SHA256="$M4B_TOOL_SHA256" \
+        bash /tmp/build-hardened-linux-tools.sh; \
+    rm /tmp/build-hardened-linux-tools.sh /tmp/m4b-tool.lock /tmp/m4b-tool.phar
 COPY packaging/scripts/build-hardened-expat-package.sh /tmp/build-hardened-expat-package.sh
 RUN bash /tmp/build-hardened-expat-package.sh && rm /tmp/build-hardened-expat-package.sh
 

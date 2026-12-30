@@ -328,13 +328,103 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         )
         self.assertIn("driver: docker", buildx_step)
         self.assertIn(
-            "docker buildx build --load -f integration/Dockerfile.m4b-test",
+            'bash packaging/scripts/download-m4b-tool-context.sh "$m4b_tool_context"',
             image_step,
         )
+        self.assertIn(
+            'docker buildx build --load --build-context "m4b-tool=$m4b_tool_context"',
+            image_step,
+        )
+        dockerfile = (
+            WORKFLOW.parents[2] / "integration" / "Dockerfile.m4b-test"
+        ).read_text(encoding="utf-8")
+        context_downloader = (
+            WORKFLOW.parents[2]
+            / "packaging"
+            / "scripts"
+            / "download-m4b-tool-context.sh"
+        ).read_text(encoding="utf-8")
+        self.assertIn("COPY --from=m4b-tool /m4b-tool.phar", dockerfile)
+        self.assertIn("COPY packaging/m4b-tool.lock /tmp/m4b-tool.lock", dockerfile)
+        self.assertIn(". /tmp/m4b-tool.lock", dockerfile)
+        self.assertIn("M4B_TOOL_FILE=/tmp/m4b-tool.phar", dockerfile)
+        self.assertIn('source "$script_dir/../m4b-tool.lock"', context_downloader)
         self.assertLess(
             build.index("Set up Buildx for M4B test image"),
             build.index("Build tool-enabled M4B test image"),
         )
+
+    def test_m4b_tool_context_downloader_retries_and_checks_digest(self) -> None:
+        downloader = (
+            WORKFLOW.parents[2]
+            / "packaging"
+            / "scripts"
+            / "download-m4b-tool-context.sh"
+        )
+        payload = b"pinned M4B test artifact"
+
+        class TransientServerHandler(BaseHTTPRequestHandler):
+            requests = 0
+
+            def do_GET(self) -> None:
+                type(self).requests += 1
+                if type(self).requests == 1:
+                    self.send_response(503)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, format: str, *args: object) -> None:
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), TransientServerHandler)
+        server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+        server_thread.start()
+        try:
+            with tempfile.TemporaryDirectory() as temporary_directory:
+                context = Path(temporary_directory) / "context"
+                environment = os.environ.copy()
+                environment.update(
+                    {
+                        "M4B_TOOL_URL_OVERRIDE": (
+                            f"http://127.0.0.1:{server.server_port}/artifact"
+                        ),
+                        "M4B_TOOL_SHA256_OVERRIDE": hashlib.sha256(payload).hexdigest(),
+                    }
+                )
+                result = subprocess.run(
+                    ["bash", str(downloader), str(context)],
+                    check=False,
+                    capture_output=True,
+                    env=environment,
+                    text=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual((context / "m4b-tool.phar").read_bytes(), payload)
+                self.assertEqual(TransientServerHandler.requests, 2)
+
+                environment["M4B_TOOL_SHA256_OVERRIDE"] = "wrong"
+                context = Path(temporary_directory) / "wrong-context"
+                wrong_digest_result = subprocess.run(
+                    ["bash", str(downloader), str(context)],
+                    check=False,
+                    capture_output=True,
+                    env=environment,
+                    text=True,
+                )
+                self.assertNotEqual(wrong_digest_result.returncode, 0)
+                self.assertIn(
+                    "SHA-256 verification failed for the pinned M4B tool",
+                    wrong_digest_result.stderr,
+                )
+        finally:
+            server.shutdown()
+            server.server_close()
 
     def test_workflow_jobs_use_explicit_runner_routes(self) -> None:
         workflow_dir = WORKFLOW.parent
@@ -1240,6 +1330,8 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         downloader = (
             WORKFLOW.parents[2] / "packaging" / "scripts" / "build-hardened-linux-tools.sh"
         ).read_text(encoding="utf-8")
+        self.assertIn('if [[ -n "${M4B_TOOL_FILE:-}" ]]', downloader)
+        self.assertIn("sha256sum --check --status", downloader)
         _, marker, remainder = downloader.partition("download_verified() {")
         self.assertTrue(marker)
         body, closing, _ = remainder.partition("\n}")
