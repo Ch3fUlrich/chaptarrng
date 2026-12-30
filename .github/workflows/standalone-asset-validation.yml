@@ -42,7 +42,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ng-standalone-asset-validation-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}-${{ github.event.action == 'edited' && 'metadata' || 'code' }}
+  group: manual-standalone-asset-validation-${{ github.sha }}-${{ inputs.runner_pool }}-${{ inputs.arm64_runner_pool }}-${{ inputs.installed_handoff }}-${{ inputs.runtime_packs_run_id }}
   cancel-in-progress: false
 
 jobs:

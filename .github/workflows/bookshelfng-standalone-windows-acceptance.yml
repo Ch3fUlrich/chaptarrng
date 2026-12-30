@@ -31,7 +31,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: standalone-windows-${{ github.run_id }}
+  group: manual-bookshelfng-standalone-windows-acceptance-${{ github.sha }}-${{ inputs.platforms }}-${{ inputs.runner_pool }}-${{ inputs.candidate_run_id }}
   cancel-in-progress: false
 jobs:
   installed-windows:
