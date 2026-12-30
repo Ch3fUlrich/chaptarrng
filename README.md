@@ -159,6 +159,8 @@ wget https://raw.githubusercontent.com/snapetech-org/chaptarrng/main/docker-comp
 docker compose up -d
 ```
 
+<p align="center"><a href="docs/readme/first-run.png"><img src="docs/readme/first-run.png" alt="ChaptarrNG setup screen showing where to find the initial setup token" width="560" /></a></p>
+
 #### Memory limits for large libraries
 
 The Compose example does not set a memory limit because the right value depends
