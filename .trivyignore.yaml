@@ -24,6 +24,13 @@ misconfigurations:
       - integration/standalone-handoff/Dockerfile.x86
     statement: Disposable integration fixtures exercise installation, service identities and process recovery. They are not production application images.
     expired_at: 2027-01-31
+  - id: AVD-DS-0005
+    paths:
+      - Dockerfile.build
+      - Dockerfile.cross
+      - integration/Dockerfile.m4b-test
+    statement: These stages use remote ADD only as a fallback when no verified M4B BuildKit context is supplied. The build scripts verify the locked SHA-256 before using the tool; COPY cannot consume a remote URL.
+    expired_at: 2027-01-31
   - id: AVD-DS-0026
     paths:
       - integration/Dockerfile.m4b-test
