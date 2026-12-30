@@ -161,7 +161,10 @@ jobs:
         node scripts/inspect-discord-destination.mjs --require-chaptarrng-destination
 
   validate:
-    if: needs.preflight.outputs.release_requested == 'true'
+    if: >-
+      inputs.action == 'publish' &&
+      (inputs.runner_pool == 'public' || inputs.runner_pool == 'private') &&
+      needs.preflight.outputs.release_requested == 'true'
     needs: preflight
     uses: ./.github/workflows/build.yml
     permissions:

@@ -409,6 +409,12 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         release = (WORKFLOW.parent / "release.yml").read_text(encoding="utf-8")
         docker = (WORKFLOW.parent / "docker-publish.yml").read_text(encoding="utf-8")
         distribution = (WORKFLOW.parent / "release-distribution.yml").read_text(encoding="utf-8")
+        validate = job_block(release, "validate")
+        self.assertIn("inputs.action == 'publish'", validate)
+        self.assertIn(
+            "(inputs.runner_pool == 'public' || inputs.runner_pool == 'private')",
+            validate,
+        )
         self.assertIn(
             "group: release-${{ inputs.release_tag || github.ref_name }}-${{ github.sha }}",
             release,
