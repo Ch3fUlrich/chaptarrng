@@ -61,13 +61,12 @@ on:
           - public
           - private
       macos_runner_pool:
-        description: Use hosted macOS because the private Apple runner is below its disk floor
+        description: Native Intel requires hosted macOS. The private Apple JIT pool is ARM64 only.
         required: true
         type: choice
         default: public
         options:
           - public
-          - private
       windows_runner_pool:
         description: Use hosted Windows because no compatible private runner is registered
         required: true
@@ -198,7 +197,7 @@ jobs:
         github.ref == 'refs/heads/main' &&
         inputs.action == 'ci' &&
         (inputs.runner_pool == 'private' || inputs.runner_pool == 'public') &&
-        (inputs.macos_runner_pool == 'private' || inputs.macos_runner_pool == 'public') &&
+        inputs.macos_runner_pool == 'public' &&
         (inputs.windows_runner_pool == 'private' || inputs.windows_runner_pool == 'public') &&
         inputs.pr_number == '' &&
         inputs.runner_policy_only != true &&
@@ -209,7 +208,7 @@ jobs:
         github.ref == 'refs/heads/main' &&
         inputs.action == 'publish' &&
         (inputs.runner_pool == 'private' || inputs.runner_pool == 'public') &&
-        (inputs.macos_runner_pool == 'private' || inputs.macos_runner_pool == 'public') &&
+        inputs.macos_runner_pool == 'public' &&
         (inputs.windows_runner_pool == 'private' || inputs.windows_runner_pool == 'public') &&
         inputs.release_tag != '' &&
         inputs.release_sha != ''
@@ -217,9 +216,7 @@ jobs:
     # Public hosted runners are the default. Private routes remain explicit for
     # jobs that require capabilities unavailable on hosted runners.
     runs-on: >-
-      ${{ matrix.platform == 'macos-intel' && inputs.macos_runner_pool == 'private' &&
-          fromJSON(format('{{"group":"private-apple-builds","labels":["self-hosted","macOS","X64","private-apple","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-build"]}}', github.run_id, strategy.job-index)) ||
-          matrix.platform == 'windows-x64' && inputs.windows_runner_pool == 'private' &&
+      ${{ matrix.platform == 'windows-x64' && inputs.windows_runner_pool == 'private' &&
           fromJSON(format('{{"group":"packer-windows","labels":["self-hosted","Windows","X64","on-demand","packer-windows","ChaptarrNG","gha-{0}-{1}-build"]}}', github.run_id, strategy.job-index)) ||
           matrix.platform == 'linux-x64' && inputs.runner_pool == 'private' &&
           fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-build"]}}', github.run_id, strategy.job-index)) ||

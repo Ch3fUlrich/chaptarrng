@@ -1,6 +1,5 @@
 # ng-runner-policy: trusted-hosted-or-private-jit-v1
-# The private Apple route is not broker-admitted yet, and its host is below the
-# disk floor. Keep native hosted macOS as the selected route.
+# Preserve the explicit ARM64 option. A native Intel request needs hosted capacity.
 name: BookshelfNG standalone macOS handoff acceptance
 run-name: ${{ format('action:{0}:pool:{1}:arch:{2}', inputs.action, inputs.runner_pool, inputs.architecture) }}
 
@@ -13,7 +12,7 @@ on:
         type: choice
         options: [ci]
       runner_pool:
-        description: Use hosted native macOS because private Apple JIT is below its disk floor
+        description: Private JIT supports arm64 only. Choose public for Intel or both architectures.
         required: true
         type: choice
         default: public
@@ -33,17 +32,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  reject-unsupported-platform:
+    if: github.ref == 'refs/heads/main' && inputs.runner_pool == 'private' && inputs.architecture != 'arm64'
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 2
+    steps:
+      - run: |
+          echo "::error::The private Apple pool is ARM64 only. Select arm64 or explicitly select public for Intel."
+          exit 1
+
   installed-handoff:
     name: BookshelfNG .76 to current ${{ matrix.rid }} archive
     if: >-
       github.ref == 'refs/heads/main' &&
       inputs.action == 'ci' &&
-      (inputs.runner_pool == 'private' || inputs.runner_pool == 'public')
+      (inputs.runner_pool == 'public' || (inputs.runner_pool == 'private' && inputs.architecture == 'arm64'))
     runs-on: >-
-      ${{ inputs.runner_pool == 'public' &&
-          (matrix.architecture == 'X64' && 'macos-15-intel' || 'macos-15') ||
-          (matrix.architecture == 'X64' && fromJSON(format('{{"group":"private-apple-builds","labels":["self-hosted","macOS","X64","private-apple","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-installed-handoff"]}}', github.run_id, strategy.job-index)) ||
-           fromJSON(format('{{"group":"private-apple-builds","labels":["self-hosted","macOS","ARM64","private-apple","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-installed-handoff"]}}', github.run_id, strategy.job-index))) }}
+      ${{ inputs.runner_pool == 'private' &&
+          fromJSON(format('{{"group":"private-apple-builds","labels":["self-hosted","macOS","ARM64","private-apple","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-installed-handoff"]}}', github.run_id, strategy.job-index)) ||
+          (matrix.architecture == 'X64' && 'macos-15-intel' || 'macos-15') }}
     timeout-minutes: 45
     strategy:
       fail-fast: false

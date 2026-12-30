@@ -20,15 +20,15 @@ on:
   workflow_dispatch:
     inputs:
       runner_pool:
-        description: Use hosted native platforms; the private Apple JIT runner is below its disk floor
+        description: Hosted native runners only. This workflow has no private broker admission.
         required: true
         type: choice
         default: public
-        options: [public, private]
+        options: [public]
 permissions:
   contents: read
 concurrency:
-  group: check-native-audit-acceptance-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'automatic' }}
+  group: check-native-audit-acceptance-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' || (github.event_name == 'push' && github.ref_type == 'branch') }}
 jobs:
   # This workflow is not broker-admitted. Its archive matrix also includes
@@ -98,10 +98,7 @@ jobs:
   installed:
     needs: archives
     name: Installed ${{ matrix.rid }} audit recovery
-    runs-on: >-
-      ${{ inputs.runner_pool == 'private' && startsWith(matrix.rid, 'osx-') &&
-          (matrix.rid == 'osx-x64' && fromJSON(format('{{"group":"private-apple-builds","labels":["self-hosted","macOS","X64","private-apple","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-installed-handoff"]}}', github.run_id, strategy.job-index)) ||
-           fromJSON(format('{{"group":"private-apple-builds","labels":["self-hosted","macOS","ARM64","private-apple","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-installed-handoff"]}}', github.run_id, strategy.job-index))) || matrix.runner }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
       fail-fast: false

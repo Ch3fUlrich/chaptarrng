@@ -18,7 +18,6 @@ on:
         default: public
         options:
           - public
-          - private
 
 permissions:
   contents: read
@@ -33,8 +32,8 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       inputs.action == 'ci' &&
-      (inputs.runner_pool == 'public' || inputs.runner_pool == 'private')
-    runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-bookshelfng-api-differential"]}}', github.run_id)) }}
+      inputs.runner_pool == 'public'
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
       BOOKSHELFNG_SOURCE_IMAGE: docker.io/snapetech/bookshelfng@sha256:40a53ac528b6789ca78686b4303bb6c436cd191cd813f915ea171d72b47a8c38

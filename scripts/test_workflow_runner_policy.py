@@ -497,6 +497,9 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             for index, line in enumerate(lines):
                 if not re.match(r"^\s*runs-on:", line):
                     continue
+                if workflow_path.name == "bookshelfng-standalone-windows-acceptance.yml":
+                    self.assertIn(line.strip(), {"runs-on: windows-2022", "runs-on: ${{ matrix.runner }}"})
+                    continue
                 if workflow_path.name in hosted_routes and (
                     "inputs.runner_pool == 'public'" in line
                     or line.rstrip().endswith("runs-on: >-")
@@ -572,7 +575,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             validate,
         )
         self.assertIn(
-            "group: release-${{ inputs.release_tag || github.ref_name }}-${{ github.sha }}",
+            "group: release-${{ inputs.release_tag || github.ref_name }}\n  queue: max",
             release,
         )
         for name in ("publish-release", "publish-packages", "announce-discord"):
@@ -654,7 +657,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIn("intel_macos_runner: ${{ inputs.intel_macos_runner }}", job_block(release, "validate"))
         self.assertIn("macos_runner_pool: ${{ inputs.macos_runner_pool }}", job_block(release, "validate"))
         self.assertIn('"gha-{0}-{1}-installed-handoff"', desktop)
-        self.assertIn("inputs.macos_runner_pool == 'private'", desktop)
+        self.assertNotIn("private-apple-builds", desktop)
         self.assertIn("inputs.windows_runner_pool == 'private'", desktop)
         self.assertNotIn("runner: macos-14\n", desktop)
         self.assertIn("test-bookshelf-standalone-handoff.py", desktop)
@@ -797,18 +800,24 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             source = (WORKFLOW.parent / workflow_name).read_text(encoding="utf-8")
             self.assertNotRegex(source, r"(?m)^\s+runs-on: windows-latest\s*$")
 
-    def test_standalone_windows_workflow_uses_native_private_runner_groups(self) -> None:
-        source = (WORKFLOW.parent / "bookshelfng-standalone-windows-acceptance.yml").read_text(encoding="utf-8")
-        windows = job_block(source, "installed-windows")
-        self.assertIn('"group":"packer-windows"', windows)
-        self.assertIn('"on-demand"', windows)
-        self.assertIn("windows-2022", windows)
-
-        macos = job_block(source, "installed-macos")
-        self.assertIn('"group":"private-apple-builds"', macos)
-        self.assertIn('"macOS","X64"', macos)
-        self.assertIn('"macOS","ARM64"', macos)
-        self.assertIn("matrix.runner", macos)
+    def test_native_platforms_do_not_queue_on_impossible_private_routes(self) -> None:
+        for path in WORKFLOW.parent.glob("*.yml"):
+            source = path.read_text(encoding="utf-8")
+            self.assertNotIn('"macOS","X64","private-apple"', source, path.name)
+        for name in ("bookshelfng-standalone-windows-acceptance", "bookshelfng-api-differential",
+                     "native-audit-acceptance"):
+            source = (WORKFLOW.parent / f"{name}.yml").read_text(encoding="utf-8")
+            self.assertNotIn("self-hosted", source)
+            dispatch = event_block(source, "workflow_dispatch")
+            self.assertNotRegex(dispatch, r"(?m)^ +(- private|options: .*private)")
+            if name != "bookshelfng-api-differential":
+                for expected in ("macos-15-intel", "macos-15", "windows-2022", "matrix.runner"):
+                    self.assertIn(expected, source)
+        source = (WORKFLOW.parent / "bookshelfng-standalone-macos-acceptance.yml").read_text()
+        self.assertIn("inputs.architecture == 'arm64'", job_block(source, "installed-handoff"))
+        self.assertIn('"macOS","ARM64"', source)
+        self.assertIn("exit 1", job_block(source, "reject-unsupported-platform"))
+        self.assertIn("macos-15-intel", source)
 
     def test_release_workflows_default_to_private_jit_for_compatible_linux_jobs(self) -> None:
         build = (WORKFLOW.parent / "build.yml").read_text(encoding="utf-8")
@@ -825,7 +834,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIsNotNone(pool_input, "runner_pool")
         self.assertIn("default: private", pool_input.group("body"))
         self.assertIn("inputs.runner_pool == 'private'", job_block(build, "build"))
-        self.assertIn("inputs.macos_runner_pool == 'private'", job_block(build, "build"))
+        self.assertIn("inputs.macos_runner_pool == 'public'", job_block(build, "build"))
         self.assertIn("inputs.windows_runner_pool == 'private'", job_block(build, "build"))
         for workflow_name in ("release.yml", "release-distribution.yml"):
             source = (WORKFLOW.parent / workflow_name).read_text(encoding="utf-8")
@@ -865,9 +874,11 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             )
             self.assertIsNotNone(input_match, field)
             self.assertIn("default: public", input_match.group("body"))
-            self.assertIn("          - private", input_match.group("body"))
             if field == "macos_runner_pool":
+                self.assertNotIn("          - private", input_match.group("body"))
                 self.assertIn("private Apple JIT", input_match.group("body"))
+            else:
+                self.assertIn("          - private", input_match.group("body"))
         self.assertIn("release_tag:", dispatch)
         self.assertIn("required: true", dispatch)
         run_name = source.split("run-name:", 1)[1].split("\non:", 1)[0]
@@ -1163,7 +1174,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
                 "semgrep-community.yml",
                 "trivy-filesystem.yml",
             }
-            pool_options = ("public", "private") if path.name in (explicit_public_routes | optional_private_routes) else ("public",)
+            pool_options = ("public", "private") if path.name in optional_private_routes else ("public",)
             for field, options in (("action", (action,)), ("runner_pool", pool_options)):
                 input_match = re.search(
                     rf"(?ms)^      {field}:\n(?P<body>.*?)(?=^      [A-Za-z0-9_-]+:|\Z)",

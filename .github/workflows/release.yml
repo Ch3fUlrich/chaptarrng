@@ -25,13 +25,12 @@ on:
           - public
           - private
       macos_runner_pool:
-        description: Use hosted macOS; private Apple JIT is below its disk floor
+        description: Native Intel requires hosted macOS. The private Apple JIT pool is ARM64 only.
         required: true
         type: choice
         default: public
         options:
           - public
-          - private
       windows_runner_pool:
         description: Use hosted Windows because no compatible private runner is registered
         required: true
@@ -62,8 +61,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ inputs.release_tag || github.ref_name }}-${{ github.sha }}
-  cancel-in-progress: false
+  group: release-${{ inputs.release_tag || github.ref_name }}
+  queue: max
 
 jobs:
   preflight:
@@ -72,7 +71,7 @@ jobs:
       github.ref == 'refs/heads/main' &&
       inputs.action == 'publish' &&
       (inputs.runner_pool == 'public' || inputs.runner_pool == 'private') &&
-      (inputs.macos_runner_pool == 'public' || inputs.macos_runner_pool == 'private') &&
+      inputs.macos_runner_pool == 'public' &&
       (inputs.windows_runner_pool == 'public' || inputs.windows_runner_pool == 'private') &&
       inputs.release_tag != ''
     timeout-minutes: 20
@@ -105,7 +104,7 @@ jobs:
       run: |
         set -euo pipefail
         TAG="$RELEASE_TAG"
-        if [[ "$GITHUB_REF" != refs/heads/main || "$ACTION" != publish || ("$RUNNER_POOL" != public && "$RUNNER_POOL" != private) || ("$MACOS_RUNNER_POOL" != public && "$MACOS_RUNNER_POOL" != private) || ("$WINDOWS_RUNNER_POOL" != public && "$WINDOWS_RUNNER_POOL" != private) ]]; then
+        if [[ "$GITHUB_REF" != refs/heads/main || "$ACTION" != publish || ("$RUNNER_POOL" != public && "$RUNNER_POOL" != private) || $MACOS_RUNNER_POOL != public || ("$WINDOWS_RUNNER_POOL" != public && "$WINDOWS_RUNNER_POOL" != private) ]]; then
           echo 'Releases require a main-branch workflow dispatch with action=publish and an explicit public or private Linux runner pool.' >&2
           exit 1
         fi
@@ -915,10 +914,7 @@ jobs:
     # Native macOS and Windows JIT capacity is unavailable; these installed
     # lanes keep their matching hosted operating systems.
     runs-on: >-
-      ${{ startsWith(matrix.rid, 'osx-') && inputs.macos_runner_pool == 'private' &&
-          (matrix.rid == 'osx-x64' && fromJSON(format('{{"group":"private-apple-builds","labels":["self-hosted","macOS","X64","private-apple","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-installed-handoff"]}}', github.run_id, strategy.job-index)) ||
-           fromJSON(format('{{"group":"private-apple-builds","labels":["self-hosted","macOS","ARM64","private-apple","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-installed-handoff"]}}', github.run_id, strategy.job-index))) ||
-          startsWith(matrix.rid, 'win-') && inputs.windows_runner_pool == 'private' &&
+      ${{ startsWith(matrix.rid, 'win-') && inputs.windows_runner_pool == 'private' &&
           fromJSON(format('{{"group":"packer-windows","labels":["self-hosted","Windows","X64","on-demand","packer-windows","ChaptarrNG","gha-{0}-{1}-installed-handoff"]}}', github.run_id, strategy.job-index)) ||
           matrix.runner }}
     strategy:
