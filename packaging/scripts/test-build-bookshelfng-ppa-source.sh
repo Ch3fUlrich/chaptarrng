@@ -3,14 +3,16 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 scratch_root="${TASK_SCRATCH_DIR:-${TMPDIR:-/tmp}/chaptarrng-ppa-source-test}"
+scratch_root="$scratch_root/runner-temp-path-regression-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 mkdir -p "$scratch_root"
 work="$(mktemp -d "$scratch_root/run.XXXXXX")"
-test_gpg_home="$work/test-gnupg"
+test_gpg_home="$(mktemp -d /tmp/chaptarrng-ppa-test-gnupg.XXXXXX)"
 cleanup() {
   local status=$?
   rm -rf -- "$test_gpg_home"
   if [[ "$status" == 0 ]]; then
     rm -rf -- "$work"
+    rmdir -- "$scratch_root" 2>/dev/null || true
   else
     echo "PPA source package test failed; review retained output: $work" >&2
   fi
@@ -22,7 +24,6 @@ for tool in dpkg-buildpackage dpkg-deb dpkg-distaddfile dpkg-source tar sha256su
   command -v "$tool" >/dev/null
 done
 
-mkdir -m 0700 "$test_gpg_home"
 GNUPGHOME="$test_gpg_home" gpg --batch --passphrase '' --quick-generate-key \
   'ChaptarrNG PPA package test <ppa-test@example.invalid>' ed25519 sign 0 >/dev/null 2>&1
 gpg_key="$(GNUPGHOME="$test_gpg_home" gpg --batch --armor --export-secret-keys ppa-test@example.invalid)"

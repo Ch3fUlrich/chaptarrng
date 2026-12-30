@@ -105,7 +105,9 @@ EOF
 
 gpg_args=(-us -uc)
 if [[ -n "${GPG_PRIVATE_KEY:-}" ]]; then
-  gpg_home="$(mktemp -d "$output_dir/.bookshelfng-ppa-gnupg.XXXXXX")"
+  # Keep the home shallow so gpg-agent's Unix-domain socket remains usable
+  # when CI places source artifacts under a deeply nested runner temp path.
+  gpg_home="$(mktemp -d /tmp/chaptarrng-ppa-gnupg.XXXXXX)"
   chmod 0700 "$gpg_home"
   if ! printf '%s\n' "$GPG_PRIVATE_KEY" | GNUPGHOME="$gpg_home" gpg --batch --import >/dev/null 2>&1; then
     echo 'GPG_PRIVATE_KEY could not be imported for source package signing.' >&2
