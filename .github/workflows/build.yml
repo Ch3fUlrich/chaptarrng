@@ -946,6 +946,12 @@ jobs:
       with:
         dotnet-version: 11.0.101
 
+    - name: Set up Python for PostgreSQL acceptance tools
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+      with:
+        python-version: '3.13'
+        cache: false
+
     - name: Use the service image for PostgreSQL clients
       env:
         POSTGRES_VALIDATION_ROOT: ${{ inputs.action == 'publish' && inputs.release_tag != '' && 'workflow-tools' || '.' }}

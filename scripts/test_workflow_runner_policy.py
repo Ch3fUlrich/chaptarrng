@@ -1131,6 +1131,13 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
     def test_postgres_restore_uses_client_matching_server_major(self) -> None:
         source = WORKFLOW.read_text(encoding="utf-8")
         migrations = job_block(source, "postgres-migrations")
+        python_setup = step_block(source, "Set up Python for PostgreSQL acceptance tools")
+        self.assertIn("actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0", python_setup)
+        self.assertIn("python-version: '3.13'", python_setup)
+        self.assertLess(
+            migrations.index("Set up Python for PostgreSQL acceptance tools"),
+            migrations.index("Use the service image for PostgreSQL clients"),
+        )
         self.assertIn("image: docker.io/library/postgres:16-bookworm@sha256:", migrations)
         self.assertIn("CHAPTARRNG_POSTGRES_IMAGE: docker.io/library/postgres:16-bookworm@sha256:", migrations)
         self.assertIn("path: workflow-tools", migrations)
