@@ -354,6 +354,52 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             build.index("Build tool-enabled M4B test image"),
         )
 
+    def test_private_standard_image_builds_supply_the_verified_m4b_context(self) -> None:
+        repository = WORKFLOW.parents[2]
+        build_source = WORKFLOW.read_text(encoding="utf-8")
+        image_job = job_block(build_source, "docker-image-build")
+        prepare_context = step_block(image_job, "Prepare M4B tool context for standard image")
+        build_image = step_block(image_job, "Build image for all published architectures without pushing")
+        self.assertIn("packaging/scripts/download-m4b-tool-context.sh", prepare_context)
+        self.assertIn(
+            "build-contexts: m4b-tool=${{ steps.m4b-tool-context.outputs.path }}",
+            build_image,
+        )
+        self.assertIn("if: always()", step_block(image_job, "Clean up standard image M4B tool context"))
+
+        publish_source = (WORKFLOW.parent / "docker-publish.yml").read_text(encoding="utf-8")
+        publish_job = job_block(publish_source, "build-and-push")
+        self.assertIn(
+            "packaging/scripts/download-m4b-tool-context.sh",
+            step_block(publish_job, "Prepare M4B tool context for publication"),
+        )
+        self.assertIn(
+            "build-contexts: m4b-tool=${{ steps.m4b-tool-context.outputs.path }}",
+            step_block(publish_job, "Build and push Docker image"),
+        )
+
+        helm_handoff = (repository / "scripts/test_bookshelfng_helm_install_handoff.sh").read_text(encoding="utf-8")
+        self.assertIn("download-m4b-tool-context.sh", helm_handoff)
+        self.assertIn('--build-context "m4b-tool=$M4B_TOOL_CONTEXT"', helm_handoff)
+
+        lock = (repository / "packaging/m4b-tool.lock").read_text(encoding="utf-8")
+        for dockerfile in (
+            repository / "Dockerfile.cross",
+            repository / "Dockerfile.build",
+            repository / "Dockerfile.build.optimized",
+            repository / "integration/Dockerfile.m4b-test",
+        ):
+            source = dockerfile.read_text(encoding="utf-8")
+            self.assertIn("FROM scratch AS m4b-tool", source, str(dockerfile))
+            self.assertIn("ADD ${M4B_TOOL_URL} /m4b-tool.phar", source, str(dockerfile))
+            self.assertIn("COPY --from=m4b-tool /m4b-tool.phar", source, str(dockerfile))
+            self.assertIn("COPY packaging/m4b-tool.lock /tmp/m4b-tool.lock", source, str(dockerfile))
+        self.assertIn(
+            "ARG M4B_TOOL_URL=https://github.com/sandreas/m4b-tool/releases/download/v0.5.2/m4b-tool.phar",
+            (repository / "Dockerfile.cross").read_text(encoding="utf-8"),
+        )
+        self.assertIn("M4B_TOOL_SHA256=a3ea9b81a4e8ce10ecc85c1fc712c982ba2622f2ed0318fb558dadfad4a590fa", lock)
+
     def test_m4b_tool_context_downloader_retries_and_checks_digest(self) -> None:
         downloader = (
             WORKFLOW.parents[2]

@@ -1084,6 +1084,15 @@ jobs:
           env.https_proxy=${{ env.BUILDKIT_EGRESS_PROXY }}
           env.SSL_CERT_FILE=/etc/buildkit/certs/docker.io/ca-certificates.crt
 
+    - name: Prepare M4B tool context for standard image
+      id: m4b-tool-context
+      shell: bash
+      run: |
+        set -euo pipefail
+        context="$(mktemp -d "$RUNNER_TEMP/chaptarrng-m4b-tool.XXXXXX")"
+        echo "path=$context" >> "$GITHUB_OUTPUT"
+        bash packaging/scripts/download-m4b-tool-context.sh "$context"
+
     - name: Build image for all published architectures without pushing
       uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
       env:
@@ -1092,6 +1101,7 @@ jobs:
         context: .
         file: ./Dockerfile.cross
         target: chaptarrng-standard
+        build-contexts: m4b-tool=${{ steps.m4b-tool-context.outputs.path }}
         platforms: linux/amd64,linux/arm64,linux/arm/v7
         push: false
         build-args: |
@@ -1103,6 +1113,15 @@ jobs:
           no_proxy=localhost,127.0.0.1
         cache-from: type=gha,scope=bookshelfng-standard
         cache-to: type=gha,scope=bookshelfng-standard,mode=max
+
+    - name: Clean up standard image M4B tool context
+      if: always()
+      env:
+        M4B_TOOL_CONTEXT: ${{ steps.m4b-tool-context.outputs.path }}
+      run: |
+        if [[ -n "$M4B_TOOL_CONTEXT" && -d "$M4B_TOOL_CONTEXT" ]]; then
+          rm -rf -- "$M4B_TOOL_CONTEXT"
+        fi
 
   private-runner-policy:
     name: Private runner policy

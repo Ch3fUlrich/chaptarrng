@@ -14,6 +14,7 @@ REGISTRY_IMAGE=registry@sha256:1290056e2357eceb0c047cb60ae9abb370305a218e2df650e
 KIND_NODE_IMAGE=kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
 RELEASE_NAME=bookshelfng
 NAMESPACE=default
+M4B_TOOL_CONTEXT=""
 
 RUNNER_POOL="${RUNNER_POOL:-}"
 BUILDKIT_EGRESS_PROXY="${BUILDKIT_EGRESS_PROXY:-}"
@@ -59,6 +60,9 @@ cleanup() {
     fi
     kind delete cluster --name "$CLUSTER_NAME" >/dev/null 2>&1
     docker rm -f "$REGISTRY_NAME" >/dev/null 2>&1
+    if [[ -n "$M4B_TOOL_CONTEXT" && -d "$M4B_TOOL_CONTEXT" ]]; then
+        rm -rf -- "$M4B_TOOL_CONTEXT"
+    fi
     exit "$status"
 }
 trap cleanup EXIT
@@ -259,7 +263,10 @@ YAML
 candidate_tag="candidate-${GITHUB_SHA:-local}"
 candidate_tagged_image="localhost:${REGISTRY_PORT}/chaptarrng:${candidate_tag}"
 log "Building ChaptarrNG at ${GITHUB_SHA:-local} as the standard image; the chart selects Hardcover mode"
+M4B_TOOL_CONTEXT="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/chaptarrng-m4b-tool.XXXXXX")"
+bash "$ROOT/packaging/scripts/download-m4b-tool-context.sh" "$M4B_TOOL_CONTEXT"
 docker build --platform linux/amd64 --file "$ROOT/Dockerfile.cross" \
+    --build-context "m4b-tool=$M4B_TOOL_CONTEXT" \
     --build-arg "HTTP_PROXY=${BUILDKIT_EGRESS_PROXY}" \
     --build-arg "HTTPS_PROXY=${BUILDKIT_EGRESS_PROXY}" \
     --build-arg "http_proxy=${BUILDKIT_EGRESS_PROXY}" \

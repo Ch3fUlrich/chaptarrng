@@ -92,6 +92,15 @@ jobs:
       with:
         driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
 
+    - name: Prepare M4B tool context for publication
+      id: m4b-tool-context
+      shell: bash
+      run: |
+        set -euo pipefail
+        context="$(mktemp -d "$RUNNER_TEMP/chaptarrng-m4b-tool.XXXXXX")"
+        echo "path=$context" >> "$GITHUB_OUTPUT"
+        bash packaging/scripts/download-m4b-tool-context.sh "$context"
+
     - name: Validate release inputs
       shell: bash
       env:
@@ -194,6 +203,7 @@ jobs:
         context: .
         file: ./Dockerfile.cross
         target: chaptarrng-standard
+        build-contexts: m4b-tool=${{ steps.m4b-tool-context.outputs.path }}
         platforms: linux/amd64,linux/arm64,linux/arm/v7
         push: true
         tags: ${{ steps.docker-tags.outputs.tags }}
@@ -211,6 +221,15 @@ jobs:
         cache-to: type=gha,scope=bookshelfng-standard,mode=max
         sbom: generator=mirror.gcr.io/docker/buildkit-syft-scanner:stable-1@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430
         provenance: mode=max
+
+    - name: Clean up published image M4B tool context
+      if: always()
+      env:
+        M4B_TOOL_CONTEXT: ${{ steps.m4b-tool-context.outputs.path }}
+      run: |
+        if [[ -n "$M4B_TOOL_CONTEXT" && -d "$M4B_TOOL_CONTEXT" ]]; then
+          rm -rf -- "$M4B_TOOL_CONTEXT"
+        fi
 
     - name: Verify Skopeo was installed by the private JIT broker
       if: steps.docker-tags.outputs.has_tags == 'true' && steps.dockerhub-credentials.outputs.configured == 'true'

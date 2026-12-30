@@ -177,7 +177,8 @@ against the built test assembly. The image pins `m4b-tool` 0.5.2 and MP4v2
 2.1.3 and supplies FFmpeg, PHP, and the MP4v2 utilities. The release workflow
 downloads and hash-checks the pinned `m4b-tool` on the runner, then supplies it
 to BuildKit as a local named context so image assembly does not depend on
-BuildKit's access to the GitHub release asset. The test generates
+BuildKit's access to the GitHub release asset. The private standard-image and
+installed BookshelfNG handoff builds use the same verified context. The test generates
 two synthetic MP3 tracks and covers merge ordering, chapter titles and offsets,
 metadata, registration, Move/Copy source handling, and fallback when a source
 is unreadable or FFmpeg fails. It also merges two synthetic M4B inputs carrying
