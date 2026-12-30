@@ -22,6 +22,8 @@ Support ChaptarrNG development on [Ko-fi](https://ko-fi.com/snapetech).
 
 Follow an author, choose an ebook or audiobook edition and track the import into the correct library. ChaptarrNG builds on [Chaptarr](https://github.com/Chaptarr/chaptarr) and its Readarr roots. It runs independently. Its [SeerrNG integration](docs/SEERRNG_INTEGRATION.md) adds format-specific requests and tracks work that waits for author metadata.
 
+<a href="docs/readme/authors.webp"><img src="docs/readme/authors.webp" width="100%" alt="ChaptarrNG authors with ebook and audiobook profiles, book counts and disk usage" /></a>
+
 | Starting point | Read first |
 | --- | --- |
 | New installation | [Docker](guides/installation-and-migration.md#docker) · [Unraid](guides/installation-and-migration.md#unraid-community-applications) · [Release files](https://github.com/snapetech-org/chaptarrng/releases) · [Build from source](guides/development-and-reporting.md#building-from-source) |
