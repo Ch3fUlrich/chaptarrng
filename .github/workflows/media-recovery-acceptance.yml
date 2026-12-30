@@ -16,8 +16,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: media-recovery-acceptance-${{ github.ref }}
-  cancel-in-progress: true
+  group: media-recovery-acceptance-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ (github.event_name == 'push' && github.ref_type == 'branch') }}
 jobs:
   recovery:
     if: github.ref == 'refs/heads/main'

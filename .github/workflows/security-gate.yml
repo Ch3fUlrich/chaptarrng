@@ -26,8 +26,8 @@ env:
   # trusted workflow revision, never the potentially stale PR payload base SHA.
   SECURITY_POLICY_SHA: ${{ github.sha }}
 concurrency:
-  group: security-gate-${{ github.event.pull_request.number || inputs.ref || github.ref }}
-  cancel-in-progress: true
+  group: security-gate-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request_target' || (github.event_name == 'push' && github.ref_type == 'branch') }}
 jobs:
   # This workflow is not admitted by the shared private JIT broker. Keep the
   # trusted main/tag security lanes hosted until a reviewed broker rollout;

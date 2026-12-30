@@ -1174,7 +1174,7 @@ jobs:
         contains(github.event.pull_request.labels.*.name, 'pool:public')
       )
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 5
     permissions:
       actions: write
       contents: none
@@ -1355,7 +1355,7 @@ jobs:
       inputs.runner_policy_only != true &&
       github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 5
     permissions:
       checks: write
       contents: none
