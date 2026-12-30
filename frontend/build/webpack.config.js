@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-var-requires */
 const { BundleAnalyzerPlugin } = require('webpack-bundle-analyzer');
+const fs = require('fs');
 const path = require('path');
 const webpack = require('webpack');
 const FileManagerPlugin = require('filemanager-webpack-plugin');
-const HtmlWebpackPlugin = require('html-webpack-plugin');
+const ejs = require('ejs');
 const LiveReloadPlugin = require('webpack-livereload-plugin');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 const TerserPlugin = require('terser-webpack-plugin');
@@ -11,6 +12,39 @@ const { InjectManifest } = require('workbox-webpack-plugin');
 
 // Temporarily disabled due to ajv compatibility issue in Docker build
 // const ForkTsCheckerWebpackPlugin = require('fork-ts-checker-webpack-plugin');
+
+class StaticIndexHtmlPlugin {
+  apply(compiler) {
+    const templatePath = path.resolve(__dirname, '../src/index.ejs');
+
+    compiler.hooks.thisCompilation.tap('StaticIndexHtmlPlugin', (compilation) => {
+      compilation.hooks.processAssets.tap({
+        name: 'StaticIndexHtmlPlugin',
+        stage: compiler.webpack.Compilation.PROCESS_ASSETS_STAGE_ADDITIONS
+      }, () => {
+        const entrypoint = compilation.entrypoints.get('index');
+        if (!entrypoint) {
+          throw new Error('The index entrypoint is missing');
+        }
+
+        const assets = entrypoint.getFiles()
+          .filter((file) => /\.(js|css)$/.test(file))
+          .map((file) => (file.startsWith('/') ? file : `/${file}`));
+        const html = ejs.render(fs.readFileSync(templatePath, 'utf8'), {
+          cacheBuster: Date.now(),
+          htmlWebpackPlugin: {
+            files: {
+              js: assets.filter((file) => file.endsWith('.js')),
+              css: assets.filter((file) => file.endsWith('.css'))
+            }
+          }
+        }, { filename: templatePath });
+
+        compilation.emitAsset('index.html', new compiler.webpack.sources.RawSource(html));
+      });
+    });
+  }
+}
 
 module.exports = (env) => {
   const uiFolder = 'UI';
@@ -145,16 +179,7 @@ module.exports = (env) => {
         chunkFilename: isProduction ? 'Content/[id]-[chunkhash].css' : 'Content/[id].css'
       }),
 
-      new HtmlWebpackPlugin({
-        template: 'frontend/src/index.ejs',
-        filename: 'index.html',
-        publicPath: '/',
-        inject: false,
-        templateParameters: {
-          // Add cache buster based on build time
-          cacheBuster: Date.now()
-        }
-      }),
+      new StaticIndexHtmlPlugin(),
 
       new FileManagerPlugin({
         events: {
