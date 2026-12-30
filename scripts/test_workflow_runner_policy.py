@@ -316,6 +316,13 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertNotIn("|| matrix.os", build)
         self.assertNotIn("TRUSTED_MAIN_RUNNERS_ENABLED", source)
 
+    def test_m4b_test_image_build_uses_buildkit(self) -> None:
+        source = WORKFLOW.read_text(encoding="utf-8")
+        build = job_block(source, "build")
+        image_step = step_block(build, "Build tool-enabled M4B test image")
+        self.assertIn("DOCKER_BUILDKIT: '1'", image_step)
+        self.assertIn("docker build -f integration/Dockerfile.m4b-test", image_step)
+
     def test_workflow_jobs_use_explicit_runner_routes(self) -> None:
         workflow_dir = WORKFLOW.parent
         hosted_routes = {
