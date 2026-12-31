@@ -2607,7 +2607,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/ImportLists/Goodreads/GoodreadsImportListBase.cs",
-          "line": 212,
+          "line": 229,
           "sourceLine": "throw BadRequestException.WithMessageId(\"Goodreads did not return an account ID for the authenticated user.\", \"server.message.m262dfad1709a\");",
           "sourceLineSha256": "e716793f2874ba31c4d791af4ffb09393f68593a4d7891a0cd943d9d4cf4c1ef",
           "category": "api-error",
@@ -4347,7 +4347,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/ImportLists/Goodreads/GoodreadsImportListBase.cs",
-          "line": 193,
+          "line": 210,
           "sourceLine": "throw BadRequestException.WithMessageId(\"Goodreads user ID must be numeric or a Goodreads profile URL containing a numeric ID.\", \"server.message.m415b9b0835fe\");",
           "sourceLineSha256": "c6307dd5782a8b3618f0829f14981656e03a8edf593706b13791ecc8853c4448",
           "category": "api-error",
@@ -7062,7 +7062,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/ImportLists/Goodreads/GoodreadsImportListBase.cs",
-          "line": 65,
+          "line": 82,
           "sourceLine": "return NzbDroneValidationFailure.ForMessage(string.Empty, $\"Goodreads authentication error: {ex.Message}\", \"server.message.m65fe7c1758c8\", new { value0 = ex.Message });",
           "sourceLineSha256": "61bb20ba45276df053c82552f8136378bedce88a3727e3020feae081d2a1a0e2",
           "category": "validation-failure",
@@ -10467,7 +10467,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/ImportLists/Goodreads/GoodreadsImportListBase.cs",
-          "line": 81,
+          "line": 98,
           "sourceLine": "throw BadRequestException.WithMessageId(\"QueryParam callbackUrl invalid.\", \"server.message.m90ee48cf606f\");",
           "sourceLineSha256": "fcdc7e250d162e6c5c77c1f53a7dfbb46a107da4df805cda768cf0e818cab260",
           "category": "api-error",
@@ -11567,7 +11567,7 @@
         },
         {
           "file": "src/NzbDrone.Core/ImportLists/Goodreads/GoodreadsImportListBase.cs",
-          "line": 71,
+          "line": 88,
           "sourceLine": "return NzbDroneValidationFailure.ForMessage(string.Empty, \"Unable to connect to import list, check the log for more details\", \"server.message.ma28fc67879dd\");",
           "sourceLineSha256": "b38d89143c9c68174ca7dfbf66c08214ff35434b5c2d6fc2397fca917fb18a0b",
           "category": "validation-failure",
@@ -13977,7 +13977,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/ImportLists/Goodreads/GoodreadsImportListBase.cs",
-          "line": 100,
+          "line": 117,
           "sourceLine": "throw BadRequestException.WithMessageId(\"QueryParam oauth_token invalid.\", \"server.message.mc9032616fbb4\");",
           "sourceLineSha256": "89bbe2e1cfc446a83d4a66fb5240f9f0185379130a6e11b62f0ca2335ddbf66b",
           "category": "api-error",
@@ -14065,7 +14065,7 @@
       "callsites": [
         {
           "file": "src/NzbDrone.Core/ImportLists/Goodreads/GoodreadsImportListBase.cs",
-          "line": 105,
+          "line": 122,
           "sourceLine": "throw BadRequestException.WithMessageId(\"Missing requestTokenSecret.\", \"server.message.mc95460cab48b\");",
           "sourceLineSha256": "425ae0c9d3a133de3cd63084da780c1c0803b0e09c17e8143f95b3c7ea8627d1",
           "category": "api-error",
