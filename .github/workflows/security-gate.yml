@@ -36,7 +36,7 @@ jobs:
         (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
         (github.event_name == 'workflow_dispatch' && github.actor == 'snapetech' &&
           ((github.ref == 'refs/heads/main' && inputs.pr_number == '' && (inputs.ref == '' || inputs.ref == github.sha)) ||
-           (github.ref == 'refs/heads/main' && inputs.pr_number != '' && inputs.ref == github.sha))) ||
+           (github.ref == 'refs/heads/main' && inputs.pr_number != '' && inputs.ref != ''))) ||
         github.workflow_ref == format('{0}/.github/workflows/release.yml@refs/heads/main', github.repository)
       )
     timeout-minutes: 15
@@ -74,7 +74,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && github.actor == 'snapetech' &&
         ((github.ref == 'refs/heads/main' && inputs.pr_number == '' && (inputs.ref == '' || inputs.ref == github.sha)) ||
-         (github.ref == 'refs/heads/main' && inputs.pr_number != '' && inputs.ref == github.sha))) ||
+         (github.ref == 'refs/heads/main' && inputs.pr_number != '' && inputs.ref != ''))) ||
       github.workflow_ref == format('{0}/.github/workflows/release.yml@refs/heads/main', github.repository)
     needs: [status-pending]
     runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-security-source-scan"]}}', github.run_id)) }}
@@ -105,7 +105,7 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && github.actor == 'snapetech' &&
         ((github.ref == 'refs/heads/main' && inputs.pr_number == '' && (inputs.ref == '' || inputs.ref == github.sha)) ||
-         (github.ref == 'refs/heads/main' && inputs.pr_number != '' && inputs.ref == github.sha))) ||
+         (github.ref == 'refs/heads/main' && inputs.pr_number != '' && inputs.ref != ''))) ||
       github.workflow_ref == format('{0}/.github/workflows/release.yml@refs/heads/main', github.repository)
     needs: [status-pending]
     runs-on: >-

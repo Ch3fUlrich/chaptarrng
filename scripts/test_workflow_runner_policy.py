@@ -1078,6 +1078,8 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertNotRegex(source, r"(?m)^  pull_request:")
         self.assertNotIn("pull_request_target:", source)
         self.assertNotIn("dispatch-owner-pr:", source)
+        self.assertNotIn("target_run_id", source)
+        self.assertNotIn("owner-pr:{0}", source)
 
         policy = job_block(source, "private-runner-policy")
         self.assertIn("github.ref == 'refs/heads/main'", policy)

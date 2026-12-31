@@ -2,10 +2,7 @@
 # packer-windows-jit-v1
 name: Build ChaptarrNG
 run-name: >-
-  ${{ github.event_name == 'workflow_dispatch' && inputs.pr_number != '' &&
-      format('owner-pr:{0}:{1}:{2}:action:{3}:pool:{4}', inputs.pr_number, inputs.pr_sha,
-        inputs.target_run_id, inputs.action, inputs.runner_pool) ||
-      (inputs.action != '' &&
+  ${{ (inputs.action != '' &&
        format('action:{0}:pool:{1}', inputs.action,
          inputs.windows_runner_pool == 'private' && 'private' || inputs.runner_pool)) || github.workflow }}
 
@@ -99,10 +96,6 @@ on:
         description: Exact owner PR head SHA
         required: false
         type: string
-      target_run_id:
-        description: PR event run ID for validation context
-        required: false
-        type: string
 
 # Trusted main and release builds require compatible private JIT capacity for
 # Linux x64, Windows x64, and native macOS Intel. Owner PR dispatches validate
@@ -141,7 +134,6 @@ jobs:
         inputs.windows_runner_pool == 'private' &&
         inputs.pr_number != '' &&
         inputs.pr_sha != '' &&
-        inputs.target_run_id != '' &&
         inputs.runner_policy_only != true &&
         inputs.rpm_bridge_only != true &&
         inputs.channel_contracts_only != true &&
@@ -1089,7 +1081,6 @@ jobs:
       inputs.runner_pool == 'private' &&
       inputs.pr_number != '' &&
       inputs.pr_sha != '' &&
-      inputs.target_run_id != '' &&
       inputs.runner_policy_only != true &&
       github.ref == 'refs/heads/main'
     runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-owner-pr-validation"]}}', github.run_id)) }}
@@ -1113,7 +1104,6 @@ jobs:
         GH_TOKEN: ${{ github.token }}
         PR_NUMBER: ${{ inputs.pr_number }}
         PR_SHA: ${{ inputs.pr_sha }}
-        TARGET_RUN_ID: ${{ inputs.target_run_id }}
         REPOSITORY: ${{ github.repository }}
       run: |
         python3 - <<'PY'
@@ -1124,12 +1114,10 @@ jobs:
         repo = os.environ["REPOSITORY"]
         number = os.environ["PR_NUMBER"]
         expected = os.environ["PR_SHA"].lower()
-        target_run_id = os.environ["TARGET_RUN_ID"]
         if (
             repo.lower() != "snapetech-org/chaptarrng"
             or not re.fullmatch(r"[1-9][0-9]*", number)
             or not re.fullmatch(r"[0-9a-f]{40}", expected)
-            or not re.fullmatch(r"[1-9][0-9]*", target_run_id)
         ):
             raise SystemExit("invalid trusted PR claim")
 
@@ -1203,7 +1191,6 @@ jobs:
       inputs.runner_pool == 'private' &&
       inputs.pr_number != '' &&
       inputs.pr_sha != '' &&
-      inputs.target_run_id != '' &&
       inputs.runner_policy_only != true &&
       github.ref == 'refs/heads/main'
     runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-owner-pr-reporter"]}}', github.run_id)) }}
