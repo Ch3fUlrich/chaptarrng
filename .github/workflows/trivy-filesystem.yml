@@ -1,4 +1,4 @@
-# ng-runner-policy: trusted-hosted-or-private-jit-v1
+# ng-runner-policy: private-jit-only-v1
 name: Trivy filesystem scan
 run-name: >-
   ${{ github.event_name == 'workflow_dispatch' &&
@@ -14,12 +14,11 @@ on:
         options:
           - scan
       runner_pool:
-        description: Use private Linux x64 JIT by default; select hosted only when the private route is unavailable
+        description: Use private Linux x64 JIT for the filesystem scan
         required: true
         type: choice
         default: private
         options:
-          - public
           - private
 permissions:
   contents: read
@@ -34,8 +33,8 @@ jobs:
       TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db:2
     name: Trivy source, dependency, and configuration scan
     if: >-
-      github.event_name == 'workflow_dispatch' && inputs.action == 'scan' && (inputs.runner_pool == 'public' || inputs.runner_pool == 'private') && github.ref == 'refs/heads/main'
-    runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-trivy"]}}', github.run_id)) }}
+      github.event_name == 'workflow_dispatch' && inputs.action == 'scan' && inputs.runner_pool == 'private' && github.ref == 'refs/heads/main'
+    runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-trivy"]}}', github.run_id)) }}
     timeout-minutes: 30
     steps:
       - name: Checkout

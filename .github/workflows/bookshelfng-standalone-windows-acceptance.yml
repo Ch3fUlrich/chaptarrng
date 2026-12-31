@@ -1,5 +1,4 @@
-# ng-runner-policy: trusted-hosted-or-private-jit-v1
-# Use hosted Windows and macOS. This workflow is outside the private broker allowlist.
+# ng-runner-policy: private-jit-only-v1
 name: BookshelfNG retained standalone archive acceptance
 run-name: action:${{ inputs.action }}:pool:${{ inputs.runner_pool }}:archives:${{ inputs.candidate_run_id }}
 on:
@@ -11,10 +10,10 @@ on:
         options: [ci]
         required: true
       runner_pool:
-        description: Hosted native runners only. This workflow has no private broker admission.
+        description: Use private ephemeral JIT runners for every native platform
         type: choice
-        options: [public]
-        default: public
+        options: [private]
+        default: private
         required: true
       platforms:
         description: Native retained-archive acceptance platforms
@@ -35,9 +34,9 @@ concurrency:
 jobs:
   installed-windows:
     name: Installed ${{ matrix.rid }} migration and explicit rollback
-    if: github.ref == 'refs/heads/main' && inputs.action == 'ci' && inputs.platforms != 'macos' && inputs.runner_pool == 'public'
+    if: github.ref == 'refs/heads/main' && inputs.action == 'ci' && inputs.platforms != 'macos' && inputs.runner_pool == 'private'
     timeout-minutes: 30
-    runs-on: windows-2022
+    runs-on: ${{ fromJSON(format('{{"group":"packer-windows","labels":["self-hosted","Windows","X64","on-demand","packer-windows","ChaptarrNG","gha-{0}-{1}-bookshelfng-standalone-windows"]}}', github.run_id, strategy.job-index)) }}
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -123,20 +122,21 @@ jobs:
 
   installed-macos:
     name: Installed ${{ matrix.rid }} retained archive handoff
-    if: github.ref == 'refs/heads/main' && inputs.action == 'ci' && inputs.platforms != 'windows' && inputs.runner_pool == 'public'
+    if: github.ref == 'refs/heads/main' && inputs.action == 'ci' && inputs.platforms != 'windows' && inputs.runner_pool == 'private'
     timeout-minutes: 30
-    runs-on: ${{ matrix.runner }}
+    runs-on: >-
+      ${{ matrix.arch == 'x64' &&
+          fromJSON(format('{{"group":"private-apple-builds","labels":["self-hosted","macOS","X64","private-apple","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-bookshelfng-standalone-macos"]}}', github.run_id, strategy.job-index)) ||
+          fromJSON(format('{{"group":"private-apple-builds","labels":["self-hosted","macOS","ARM64","private-apple","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-bookshelfng-standalone-macos"]}}', github.run_id, strategy.job-index)) }}
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
         include:
           - rid: osx-x64
-            runner: macos-15-intel
             arch: x64
             predecessor_sha256: 4f660a1367e28c01660c2e082c4f1778f652cca34affc0dba55d3f47ef67f747
           - rid: osx-arm64
-            runner: macos-15
             arch: arm64
             predecessor_sha256: d964bb1146b6c9e313758a967815f53f8d9aa45314bc30cfa55e96bb299433ce
     steps:

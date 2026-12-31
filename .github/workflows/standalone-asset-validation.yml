@@ -1,4 +1,4 @@
-# ng-runner-policy: trusted-hosted-or-private-jit-v1
+# ng-runner-policy: private-jit-only-v1
 name: Validate standalone release assets
 run-name: >-
   ${{ github.event_name == 'workflow_dispatch' &&
@@ -14,12 +14,11 @@ on:
         options:
           - ci
       runner_pool:
-        description: Use private Linux x64 JIT by default; select hosted only when the private route is unavailable
+        description: Use private JIT runners for every standalone validation lane
         required: true
         type: choice
         default: private
         options:
-          - public
           - private
       installed_handoff:
         description: Retain candidate archives and run native Linux installed handoff acceptance
@@ -30,19 +29,11 @@ on:
         description: Optional trusted archive run with matching successful runtime-pack producer
         required: false
         type: string
-      arm64_runner_pool:
-        description: Use hosted ARM64 because no private ARM64 runner is currently available
-        required: true
-        type: choice
-        default: public
-        options:
-          - public
-          - private
 permissions:
   contents: read
 
 concurrency:
-  group: manual-standalone-asset-validation-${{ github.sha }}-${{ inputs.runner_pool }}-${{ inputs.arm64_runner_pool }}-${{ inputs.installed_handoff }}-${{ inputs.runtime_packs_run_id }}
+  group: manual-standalone-asset-validation-${{ github.sha }}-${{ inputs.runner_pool }}-${{ inputs.installed_handoff }}-${{ inputs.runtime_packs_run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -54,14 +45,14 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'ci' &&
-          (inputs.runner_pool == 'private' || inputs.runner_pool == 'public')
+          inputs.runner_pool == 'private'
         )
       ) &&
       (
         true
       )
     timeout-minutes: 60
-    runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-verify-runtime-pack-install"]}}', github.run_id)) }}
+    runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-verify-runtime-pack-install"]}}', github.run_id)) }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
@@ -84,7 +75,7 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'ci' &&
-          (inputs.runner_pool == 'private' || inputs.runner_pool == 'public')
+          inputs.runner_pool == 'private'
         )
       ) &&
       (
@@ -92,7 +83,7 @@ jobs:
       )
     name: Build frontend once
     timeout-minutes: 60
-    runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-frontend"]}}', github.run_id)) }}
+    runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-frontend"]}}', github.run_id)) }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
@@ -126,14 +117,14 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'ci' &&
-          (inputs.runner_pool == 'private' || inputs.runner_pool == 'public')
+          inputs.runner_pool == 'private'
         )
       ) &&
       (
         github.event_name != 'pull_request'
       )
     name: Build Linux x86 and FreeBSD runtime packs
-    runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-jit-linux-22-04","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-extra-platform-runtimes"]}}', github.run_id)) }}
+    runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-jit-linux-22-04","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-extra-platform-runtimes"]}}', github.run_id)) }}
     timeout-minutes: 360
     permissions:
       contents: read
@@ -228,7 +219,7 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'ci' &&
-          (inputs.runner_pool == 'private' || inputs.runner_pool == 'public')
+          inputs.runner_pool == 'private'
         )
       ) &&
       (
@@ -237,7 +228,7 @@ jobs:
     name: Build and verify ${{ matrix.rid }} archive
     needs: [frontend, extra-platform-runtimes]
     timeout-minutes: 360
-    runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-extra-standalone"]}}', github.run_id, strategy.job-index)) }}
+    runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-extra-standalone"]}}', github.run_id, strategy.job-index)) }}
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -319,7 +310,7 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'ci' &&
-          (inputs.runner_pool == 'private' || inputs.runner_pool == 'public')
+          inputs.runner_pool == 'private'
         )
       ) &&
       (
@@ -328,7 +319,7 @@ jobs:
     name: Build and verify ${{ matrix.rid }} archive
     needs: frontend
     timeout-minutes: 360
-    runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-standalone"]}}', github.run_id, strategy.job-index)) }}
+    runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-standalone"]}}', github.run_id, strategy.job-index)) }}
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -443,38 +434,31 @@ jobs:
     if: inputs.installed_handoff
     timeout-minutes: 30
     runs-on: >-
-      ${{ matrix.arch == 'x64' && inputs.runner_pool == 'private' &&
-          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-installed-linux-{1}"]}}', github.run_id, strategy.job-index)) ||
-          matrix.arch == 'arm64' && inputs.arm64_runner_pool == 'private' &&
+      ${{ matrix.arch == 'arm64' &&
           fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","arm64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-installed-linux-{1}"]}}', github.run_id, strategy.job-index)) ||
-          matrix.runner }}
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-installed-linux-{1}"]}}', github.run_id, strategy.job-index)) }}
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
         include:
           - rid: linux-x64
-            runner: ubuntu-24.04
             arch: x64
             flavor: glibc
             predecessor_sha256: a490b90bfcc608a40844d5c3ce09f3cc95b767e3fbea93c71401b33326ab30f2
           - rid: linux-arm64
-            runner: ubuntu-24.04-arm
             arch: arm64
             flavor: glibc
             predecessor_sha256: 1aeca17ed8cd8ed862e7d88ef334fda825fe796832cbfbf7e66e8d102fee4d03
           - rid: linux-musl-x64
-            runner: ubuntu-24.04
             arch: x64
             flavor: musl
             predecessor_sha256: f0d8983f72663fcb5ccbeb4758bc4adcb1e9d5d19ed57c62e91a0409b3500bba
           - rid: linux-musl-arm64
-            runner: ubuntu-24.04-arm
             arch: arm64
             flavor: musl
             predecessor_sha256: 95968365c66772193c53264831dd1ef7ff6954ebdbd26e423b1cd777ddf3caad
           - rid: linux-x86
-            runner: ubuntu-24.04
             arch: x64
             flavor: x86
             predecessor_sha256: 1c6f2ecf34d5c39358c8a3d1b2ab165b0de5f59501c44e11353fb897199fd9b1

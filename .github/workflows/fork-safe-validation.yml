@@ -1,4 +1,4 @@
-# ng-runner-policy: trusted-hosted-or-private-jit-v1
+# ng-runner-policy: private-jit-only-v1
 name: ChaptarrNG fork-safe release-note validation
 on:
   workflow_call:
@@ -20,7 +20,9 @@ jobs:
       github.event.pull_request.base.ref == 'main'
     # Public fork content is data only. The base revision supplies the scripts;
     # fork code and build tools are never executed on this disposable JIT route.
-    runs-on: ${{ fromJSON(format('{{"group":"public-fork-jit","labels":["self-hosted","linux","x64","gha-{0}-fork-release-notes"]}}', github.run_id)) }}
+    runs-on:
+      group: public-fork-jit
+      labels: [self-hosted, linux, x64, public-pr-chaptarrng, ng-public-run-${{ github.run_id }}]
     timeout-minutes: 20
     permissions:
       contents: read

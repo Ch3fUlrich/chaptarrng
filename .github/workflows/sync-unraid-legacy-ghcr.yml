@@ -1,3 +1,4 @@
+# ng-runner-policy: private-jit-only-v1
 name: Sync Unraid GHCR compatibility aliases
 
 run-name: >-
@@ -13,12 +14,11 @@ on:
           - publish
         required: true
       runner_pool:
-        description: Use hosted because this standalone publishing workflow is not admitted by the private JIT broker
+        description: Use private Linux x64 JIT for image alias publication
         type: choice
         options:
-          - public
           - private
-        default: public
+        default: private
         required: true
       release_tag:
         description: Exact stable release whose image aliases should be synchronized
@@ -40,14 +40,14 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'publish' &&
-          (inputs.runner_pool == 'private' || inputs.runner_pool == 'public') &&
+          inputs.runner_pool == 'private' &&
           inputs.release_tag != ''
         )
       ) &&
       (
         github.repository == 'snapetech-org/chaptarrng' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
       )
-    runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-sync"]}}', github.run_id)) }}
+    runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-sync"]}}', github.run_id)) }}
     timeout-minutes: 10
     permissions:
       contents: read

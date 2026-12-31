@@ -84,7 +84,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
     ) -> None:
         workflow_dir = WORKFLOW.parent
         caller = (workflow_dir / "public-fork-pr.yml").read_text(encoding="utf-8")
-        self.assertTrue(caller.startswith("# ng-runner-policy: trusted-hosted-or-private-jit-v1"))
+        self.assertTrue(caller.startswith("# ng-runner-policy: private-jit-only-v1"))
         self.assertIn("pull_request:", caller)
         self.assertNotIn("pull_request_target:", caller)
         self.assertIn(
@@ -116,7 +116,9 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         validator = (workflow_dir / "fork-safe-validation.yml").read_text(encoding="utf-8")
         self.assertIn("github.event_name == 'pull_request'", validator)
         release_notes = job_block(validator, "release-notes")
-        self.assertIn('"group":"public-fork-jit"', release_notes)
+        self.assertIn("group: public-fork-jit", release_notes)
+        self.assertIn("public-pr-chaptarrng", release_notes)
+        self.assertIn("ng-public-run-${{ github.run_id }}", release_notes)
         self.assertIn("github.event.pull_request.base.sha", release_notes)
         self.assertIn("runs-on:", release_notes)
         self.assertNotIn("ubuntu-24.04", release_notes)
@@ -124,9 +126,11 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
 
     def test_fork_safe_release_note_validation_uses_disposable_private_fork_runner(self) -> None:
         source = (WORKFLOW.parent / "fork-safe-validation.yml").read_text(encoding="utf-8")
-        self.assertTrue(source.startswith("# ng-runner-policy: trusted-hosted-or-private-jit-v1"))
+        self.assertTrue(source.startswith("# ng-runner-policy: private-jit-only-v1"))
         job = job_block(source, "release-notes")
-        self.assertIn('"group":"public-fork-jit"', job)
+        self.assertIn("group: public-fork-jit", job)
+        self.assertIn("public-pr-chaptarrng", job)
+        self.assertIn("ng-public-run-${{ github.run_id }}", job)
         self.assertIn("self-hosted", job)
         self.assertNotIn("ubuntu-24.04", job)
         self.assertIn("github.event_name == 'pull_request'", job)
@@ -510,73 +514,29 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
 
     def test_workflow_jobs_use_explicit_runner_routes(self) -> None:
         workflow_dir = WORKFLOW.parent
-        hosted_routes = {
-            "helm-handoff.yml",
-            "bookshelfng-standalone-macos-acceptance.yml",
-            "standalone-asset-validation.yml",
-            "published-installed-handoff.yml",
-            "bookshelfng-api-differential.yml",
-            "security.yml",
-            "semgrep-community.yml",
-            "trivy-filesystem.yml",
-            "discord-announcement.yml",
-            "docker-publish.yml",
-            "security-gate.yml",
-        }
         for workflow_path in sorted(workflow_dir.glob("*.yml")):
             source = workflow_path.read_text(encoding="utf-8")
             lines = source.splitlines()
+            self.assertNotIn("inputs.runner_pool == 'public'", source, str(workflow_path))
+            self.assertNotIn("default: public", source, str(workflow_path))
             for index, line in enumerate(lines):
                 if not re.match(r"^\s*runs-on:", line):
                     continue
-                if workflow_path.name == "bookshelfng-standalone-windows-acceptance.yml":
-                    self.assertIn(line.strip(), {"runs-on: windows-2022", "runs-on: ${{ matrix.runner }}"})
-                    continue
-                if workflow_path.name in hosted_routes and (
-                    "inputs.runner_pool == 'public'" in line
-                    or line.rstrip().endswith("runs-on: >-")
-                ):
-                    if "inputs.runner_pool == 'public'" in line:
-                        self.assertRegex(source, r"ubuntu-|windows-|macos-", str(workflow_path))
-                    self.assertIn("fromJSON", source, str(workflow_path))
-                    continue
-                if workflow_path.name == "release.yml" and line.strip() == "runs-on: windows-2025":
-                    self.assertIn("inputs.windows_runner_pool == 'private'", job_block(source, "windows-migration-installer"))
-                    continue
-                if workflow_path.name in {"release.yml", "release-distribution.yml", "docker-publish.yml"} and line.strip() == "runs-on: ubuntu-24.04":
-                    continue
-                if workflow_path.name == "published-installed-handoff.yml":
-                    if line.strip() == "runs-on: ubuntu-24.04":
-                        continue
-                    if line.strip() == "runs-on: ${{ matrix.runner }}":
-                        installed = job_block(source, "installed-linux")
-                        self.assertIn("runner: ubuntu-24.04-arm", installed)
-                        self.assertIn("runner: ubuntu-24.04", installed)
-                        continue
-                if workflow_path.name == "security-gate.yml" and line.strip() == "runs-on: ${{ matrix.runner }}":
-                    image_scans = job_block(source, "container-images-trusted")
-                    self.assertIn('matrix.platform == \'linux/arm64\'', image_scans)
-                    self.assertIn('"arm64"', image_scans)
-                    self.assertIn('"x64"', image_scans)
-                    self.assertIn('"group":"ng-shared-main-jit"', image_scans)
-                    continue
                 self.assertNotRegex(
                     line,
-                    r"runs-on:.*\b(?:ubuntu-latest|windows-latest|macos-latest)",
+                    r"runs-on:.*\b(?:ubuntu-|windows-|macos-)",
                     str(workflow_path),
                 )
                 self.assertNotRegex(
                     line,
-                    r"\|\|\s*['\"]?(?:ubuntu-|windows-latest|macos-[0-9])|\|\|\s*matrix\.os",
+                    r"\|\|\s*['\"]?(?:ubuntu-|windows-|macos-)|\|\|\s*matrix\.runner",
                     str(workflow_path),
                 )
-                if re.search(r"runs-on:\s+(?:ubuntu-[0-9]|windows-[0-9]|macos-[0-9])", line):
-                    continue
                 if line.rstrip().endswith("runs-on: >-"):
                     block = "\n".join(lines[index : index + 8])
                     self.assertRegex(
                         block,
-                        r"self-hosted|group|fromJSON|matrix\.runner",
+                        r"self-hosted|group|fromJSON",
                         f"{workflow_path}: {line}",
                     )
                     continue
@@ -711,10 +671,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
     def test_standalone_asset_validation_defaults_to_private_linux_jit(self) -> None:
         path = WORKFLOW.parent / "standalone-asset-validation.yml"
         source = path.read_text(encoding="utf-8")
-        self.assertTrue(
-            source.startswith("# ng-runner-policy: trusted-hosted-or-private-jit-v1"),
-            path.name,
-        )
+        self.assertTrue(source.startswith("# ng-runner-policy: private-jit-only-v1"), path.name)
         dispatch = event_block(source, "workflow_dispatch")
         runner_pool = re.search(
             r"(?ms)^      runner_pool:\n(?P<body>.*?)(?=^      [A-Za-z0-9_-]+:|\Z)",
@@ -722,6 +679,8 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         )
         self.assertIsNotNone(runner_pool, "runner_pool")
         self.assertIn("default: private", runner_pool.group("body"))
+        self.assertNotIn("public", runner_pool.group("body"))
+        self.assertNotIn("arm64_runner_pool", dispatch)
 
         for job_name in (
             "verify-runtime-pack-install",
@@ -731,15 +690,15 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             "standalone",
         ):
             job = job_block(source, job_name)
-            self.assertIn("inputs.runner_pool == 'public'", job, job_name)
             self.assertIn("inputs.runner_pool == 'private'", job, job_name)
-            self.assertIn("'ubuntu-24.04'", job, job_name)
             self.assertIn('"group":"ng-shared-main-jit"', job, job_name)
+            self.assertNotIn("ubuntu-24.04", job, job_name)
 
         installed_linux = job_block(source, "installed-linux")
         self.assertIn("matrix.arch == 'x64'", installed_linux)
-        self.assertIn("matrix.runner", installed_linux)
-        self.assertIn("inputs.runner_pool == 'private'", installed_linux)
+        self.assertIn("matrix.arch == 'arm64'", installed_linux)
+        self.assertIn('"arm64"', installed_linux)
+        self.assertIn('"x64"', installed_linux)
 
     def test_standalone_installed_handoff_mounts_the_source_library_fixture(self) -> None:
         source = (WORKFLOW.parent / "standalone-asset-validation.yml").read_text(encoding="utf-8")
@@ -750,13 +709,17 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIn('-v "$fixture_library:/library"', installed)
         self.assertIn('--exclude-legacy-x86-mam-indexer', installed)
 
-    def test_macos_handoff_runs_do_not_serialize_public_and_private_pools(self) -> None:
+    def test_macos_handoff_uses_native_private_apple_runners(self) -> None:
         path = WORKFLOW.parent / "bookshelfng-standalone-macos-acceptance.yml"
         source = path.read_text(encoding="utf-8")
         self.assertIn(
             "group: bookshelfng-standalone-macos-acceptance-${{ github.ref }}-${{ inputs.runner_pool }}-${{ inputs.architecture }}",
             source,
         )
+        self.assertTrue(source.startswith("# ng-runner-policy: private-jit-only-v1"))
+        self.assertIn('"macOS","X64","private-apple"', source)
+        self.assertIn('"macOS","ARM64","private-apple"', source)
+        self.assertNotIn("macos-15", source)
 
     def test_manual_titles_fit_exact_broker_grammar(self) -> None:
         for filename in ("build.yml", "bookshelfng-standalone-macos-acceptance.yml"):
@@ -798,23 +761,27 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             source = (WORKFLOW.parent / workflow_name).read_text(encoding="utf-8")
             self.assertNotRegex(source, r"(?m)^\s+runs-on: windows-latest\s*$")
 
-    def test_native_platforms_do_not_queue_on_impossible_private_routes(self) -> None:
+    def test_native_platforms_require_matching_private_routes(self) -> None:
         source = (WORKFLOW.parent / "build.yml").read_text(encoding="utf-8")
         self.assertIn('"macOS","X64","private-apple"', job_block(source, "build"))
         self.assertNotRegex(job_block(source, "build"), r"macos-15-intel|macos-26-intel")
-        for name in ("bookshelfng-standalone-windows-acceptance", "bookshelfng-api-differential"):
+        for name in (
+            "bookshelfng-standalone-windows-acceptance",
+            "bookshelfng-api-differential",
+            "windows-chocolatey-archive",
+            "bookshelfng-standalone-macos-acceptance",
+        ):
             source = (WORKFLOW.parent / f"{name}.yml").read_text(encoding="utf-8")
-            self.assertNotIn("self-hosted", source)
+            self.assertTrue(source.startswith("# ng-runner-policy: private-jit-only-v1"), name)
+            self.assertIn("self-hosted", source, name)
+            self.assertNotRegex(source, r"(?m)^\s*(?:runs-on|runner):\s*(?:ubuntu-|windows-|macos-)", name)
             dispatch = event_block(source, "workflow_dispatch")
-            self.assertNotRegex(dispatch, r"(?m)^ +(- private|options: .*private)")
-            if name != "bookshelfng-api-differential":
-                for expected in ("macos-15-intel", "macos-15", "windows-2022", "matrix.runner"):
-                    self.assertIn(expected, source)
-        source = (WORKFLOW.parent / "bookshelfng-standalone-macos-acceptance.yml").read_text()
-        self.assertIn("inputs.architecture == 'arm64'", job_block(source, "installed-handoff"))
-        self.assertIn('"macOS","ARM64"', source)
-        self.assertIn("exit 1", job_block(source, "reject-unsupported-platform"))
-        self.assertIn("macos-15-intel", source)
+            self.assertIn("default: private", dispatch, name)
+            self.assertNotIn("public", dispatch, name)
+        macos = (WORKFLOW.parent / "bookshelfng-standalone-macos-acceptance.yml").read_text()
+        self.assertIn("inputs.architecture == 'arm64'", job_block(macos, "installed-handoff"))
+        self.assertIn('"macOS","ARM64"', macos)
+        self.assertIn('"macOS","X64"', macos)
 
     def test_retired_automatic_audit_workflows_and_scripts_stay_removed(self) -> None:
         repository = WORKFLOW.parents[2]
@@ -1115,8 +1082,10 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIn('"name": "ChaptarrNG owner PR validation"', reporter)
 
         sync = (WORKFLOW.parent / "sync-unraid-legacy-ghcr.yml").read_text(encoding="utf-8")
-        self.assertIn("default: public", sync)
-        self.assertIn("inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON", sync)
+        self.assertIn("default: private", sync)
+        self.assertIn("inputs.runner_pool == 'private'", sync)
+        self.assertIn('"group":"ng-shared-main-jit"', sync)
+        self.assertNotIn("ubuntu-24.04", sync)
 
         release = (WORKFLOW.parent / "release.yml").read_text(encoding="utf-8")
         release_validation = job_block(release, "validate")
@@ -1128,11 +1097,12 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         ):
             self.assertIn(permission, release_validation)
 
-    def test_dependency_review_uses_isolated_private_gvisor_runner(self) -> None:
+    def test_dependency_review_uses_private_jit_runner(self) -> None:
         source = (WORKFLOW.parent / "dependency-review.yml").read_text(encoding="utf-8")
         job = job_block(source, "dependency-review")
 
-        self.assertIn("runs-on: gvisor-sandbox", job)
+        self.assertIn('"group":"ng-shared-main-jit"', job)
+        self.assertIn('"gha-{0}-dependency-review"', job)
         self.assertNotIn("ubuntu-24.04", job)
         self.assertIn("contents: read", source)
         self.assertIn("pull-requests: read", source)
@@ -1167,6 +1137,21 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
                 (WORKFLOW.parent / "bookshelfng-api-differential.yml").read_text(encoding="utf-8"),
             ),
             (
+                WORKFLOW.parent / "bookshelfng-standalone-windows-acceptance.yml",
+                "ci",
+                (WORKFLOW.parent / "bookshelfng-standalone-windows-acceptance.yml").read_text(encoding="utf-8"),
+            ),
+            (
+                WORKFLOW.parent / "bookshelfng-standalone-macos-acceptance.yml",
+                "ci",
+                (WORKFLOW.parent / "bookshelfng-standalone-macos-acceptance.yml").read_text(encoding="utf-8"),
+            ),
+            (
+                WORKFLOW.parent / "windows-chocolatey-archive.yml",
+                "ci",
+                (WORKFLOW.parent / "windows-chocolatey-archive.yml").read_text(encoding="utf-8"),
+            ),
+            (
                 WORKFLOW.parent / "trivy-filesystem.yml",
                 "scan",
                 (WORKFLOW.parent / "trivy-filesystem.yml").read_text(encoding="utf-8"),
@@ -1176,18 +1161,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             dispatch = event_block(source, "workflow_dispatch")
             if path.name == "helm-handoff.yml":
                 self.assertNotRegex(source, r"(?m)^  push:")
-            explicit_public_routes = {
-                "bookshelfng-api-differential.yml",
-            }
-            optional_private_routes = {
-                "helm-handoff.yml",
-                "standalone-asset-validation.yml",
-                "security.yml",
-                "semgrep-community.yml",
-                "trivy-filesystem.yml",
-            }
-            pool_options = ("private",) if path.name == "build.yml" else (("public", "private") if path.name in optional_private_routes else ("public",))
-            for field, options in (("action", (action,)), ("runner_pool", pool_options)):
+            for field, options in (("action", (action,)), ("runner_pool", ("private",))):
                 input_match = re.search(
                     rf"(?ms)^      {field}:\n(?P<body>.*?)(?=^      [A-Za-z0-9_-]+:|\Z)",
                     dispatch,
@@ -1203,8 +1177,8 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
                         f"{path.name}: {field}",
                     )
             if field == "runner_pool":
-                default = "public" if path.name in explicit_public_routes else "private"
-                self.assertIn(f"default: {default}", input_body, f"{path.name}: {field}")
+                self.assertIn("default: private", input_body, f"{path.name}: {field}")
+                self.assertNotIn("public", input_body, f"{path.name}: {field}")
 
             run_name = source.split("run-name:", 1)[1].split("\non:", 1)[0]
             self.assertIn("inputs.action", run_name, path.name)
@@ -1272,7 +1246,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIn("inputs.channel_contracts_only != true", job_block(source, "postgres-migrations"))
         self.assertIn("inputs.channel_contracts_only != true", job_block(source, "docker-image-build"))
 
-    def test_security_scans_use_explicit_trusted_hosted_or_private_routes(self) -> None:
+    def test_security_scans_are_private_jit_only(self) -> None:
         workflow_dir = WORKFLOW.parent
         for workflow_name, job_name in (("security.yml", "trivy"), ("trivy-filesystem.yml", "trivy"), ("semgrep-community.yml", "semgrep")):
             source = (workflow_dir / workflow_name).read_text(encoding="utf-8")
@@ -1280,8 +1254,9 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             self.assertIn("github.event_name == 'workflow_dispatch'", scan)
             self.assertIn("inputs.action == 'scan'", scan)
             self.assertIn("github.ref == 'refs/heads/main'", scan)
-            self.assertIn("(inputs.runner_pool == 'public' || inputs.runner_pool == 'private')", scan)
-            self.assertIn("inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON", scan)
+            self.assertIn("inputs.runner_pool == 'private'", scan)
+            self.assertIn('"group":"ng-shared-main-jit"', scan)
+            self.assertNotIn("ubuntu-24.04", scan)
             self.assertNotIn("pull_request_target:", source)
         workflow_name = "semgrep-community.yml"
         source = (workflow_dir / workflow_name).read_text(encoding="utf-8")

@@ -1,3 +1,4 @@
+# ng-runner-policy: private-jit-only-v1
 name: gVisor runner smoke
 
 run-name: ${{ format('action:{0}:pool:{1}', inputs.action, inputs.runner_pool) }}

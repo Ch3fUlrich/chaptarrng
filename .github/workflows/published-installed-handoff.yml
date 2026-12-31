@@ -1,6 +1,6 @@
-# ng-runner-policy: trusted-hosted-or-private-jit-v1
+# ng-runner-policy: private-jit-only-v1
 name: Validate published installed handoff
-run-name: installed:${{ inputs.release_tag }}
+run-name: action:ci:pool:private
 
 on:
   workflow_dispatch:
@@ -19,11 +19,9 @@ concurrency:
 
 jobs:
   preflight:
-    # This published-asset acceptance workflow is not admitted by the private
-    # JIT broker; keep its release evidence check on the current hosted route.
     if: github.ref == 'refs/heads/main'
     timeout-minutes: 15
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-published-installed-preflight"]}}', github.run_id)) }}
     outputs:
       sha: ${{ steps.release.outputs.sha }}
       version: ${{ steps.release.outputs.version }}
@@ -55,33 +53,34 @@ jobs:
   installed-linux:
     name: Published ${{ matrix.rid }} installed migration and rollback
     needs: preflight
-    # The workflow is not broker-admitted; this matrix also requires native
-    # ARM64 and x86 acceptance alongside Linux x64.
     timeout-minutes: 40
-    runs-on: ${{ matrix.runner }}
+    runs-on: >-
+      ${{ matrix.arch == 'arm64' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","arm64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-published-installed"]}}', github.run_id, strategy.job-index)) ||
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-published-installed"]}}', github.run_id, strategy.job-index)) }}
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
         include:
           - rid: linux-x64
-            runner: ubuntu-24.04
+            arch: x64
             flavor: glibc
             predecessor_sha256: a490b90bfcc608a40844d5c3ce09f3cc95b767e3fbea93c71401b33326ab30f2
           - rid: linux-arm64
-            runner: ubuntu-24.04-arm
+            arch: arm64
             flavor: glibc
             predecessor_sha256: 1aeca17ed8cd8ed862e7d88ef334fda825fe796832cbfbf7e66e8d102fee4d03
           - rid: linux-musl-x64
-            runner: ubuntu-24.04
+            arch: x64
             flavor: musl
             predecessor_sha256: f0d8983f72663fcb5ccbeb4758bc4adcb1e9d5d19ed57c62e91a0409b3500bba
           - rid: linux-musl-arm64
-            runner: ubuntu-24.04-arm
+            arch: arm64
             flavor: musl
             predecessor_sha256: 95968365c66772193c53264831dd1ef7ff6954ebdbd26e423b1cd777ddf3caad
           - rid: linux-x86
-            runner: ubuntu-24.04
+            arch: x64
             flavor: x86
             predecessor_sha256: 1c6f2ecf34d5c39358c8a3d1b2ab165b0de5f59501c44e11353fb897199fd9b1
     steps:
