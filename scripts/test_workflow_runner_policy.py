@@ -624,6 +624,23 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIn("windows-migration-installer", publish)
         self.assertIn("Build BookshelfNG Windows migration installer", job_block(release, "windows-migration-installer"))
 
+    def test_standalone_installed_linux_uses_private_exact_jit_route(self) -> None:
+        source = (WORKFLOW.parent / "standalone-asset-validation.yml").read_text(encoding="utf-8")
+        installed = job_block(source, "installed-linux")
+        gate = installed.split("    if: >-", 1)[1].split("    timeout-minutes:", 1)[0]
+        for token in (
+            "github.event_name == 'workflow_dispatch'",
+            "github.ref == 'refs/heads/main'",
+            "inputs.action == 'ci'",
+            "inputs.runner_pool == 'private'",
+            "inputs.installed_handoff",
+        ):
+            self.assertIn(token, gate)
+        self.assertIn("needs: [verify-runtime-pack-install, standalone, extra-standalone]", installed)
+        self.assertEqual(installed.count("gha-{0}-{1}-installed-linux"), 2)
+        self.assertEqual(installed.count("github.run_id, strategy.job-index"), 2)
+        self.assertIn("max-parallel: 2", installed)
+
     def test_published_installed_handoff_uses_exact_release_assets(self) -> None:
         source = (WORKFLOW.parent / "published-installed-handoff.yml").read_text(encoding="utf-8")
         preflight = job_block(source, "preflight")

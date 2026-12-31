@@ -430,13 +430,18 @@ jobs:
 
   installed-linux:
     name: Installed ${{ matrix.rid }} No/Manual/Yes and rollback
-    needs: [standalone, extra-standalone]
-    if: inputs.installed_handoff
+    needs: [verify-runtime-pack-install, standalone, extra-standalone]
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      inputs.action == 'ci' &&
+      inputs.runner_pool == 'private' &&
+      inputs.installed_handoff
     timeout-minutes: 30
     runs-on: >-
       ${{ matrix.arch == 'arm64' &&
-          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","arm64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-installed-linux-{1}"]}}', github.run_id, strategy.job-index)) ||
-          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-installed-linux-{1}"]}}', github.run_id, strategy.job-index)) }}
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","arm64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-installed-linux"]}}', github.run_id, strategy.job-index)) ||
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-installed-linux"]}}', github.run_id, strategy.job-index)) }}
     strategy:
       fail-fast: false
       max-parallel: 2
