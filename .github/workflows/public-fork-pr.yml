@@ -1,8 +1,9 @@
-# ng-runner-policy: trusted-hosted-or-private-jit-v1
+# ng-runner-policy: private-jit-only-v1
 name: ChaptarrNG fork PR validation
 on:
   pull_request:
-    types: [opened, reopened, synchronize, ready_for_review, labeled]
+    branches: [main]
+    types: [labeled]
 permissions:
   contents: read
   pull-requests: read
@@ -15,15 +16,11 @@ jobs:
     if: >-
       github.event.action == 'labeled' &&
       github.actor == 'snapetech' &&
-      (startsWith(github.event.label.name, 'action:') ||
-       startsWith(github.event.label.name, 'pool:')) &&
+      (startsWith(github.event.label.name, 'action:') || startsWith(github.event.label.name, 'pool:')) &&
       contains(github.event.pull_request.labels.*.name, 'action:ci') &&
-      contains(github.event.pull_request.labels.*.name, 'pool:public') &&
+      (contains(github.event.pull_request.labels.*.name, 'pool:public') || contains(github.event.pull_request.labels.*.name, 'pool:hybrid')) &&
       github.event.pull_request.head.repo.fork == true &&
       github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name &&
       github.event.pull_request.base.repo.full_name == 'snapetech-org/chaptarrng' &&
       github.event.pull_request.base.ref == 'main'
-    permissions:
-      contents: read
-      pull-requests: read
-    uses: snapetech-org/chaptarrng/.github/workflows/fork-safe-validation.yml@bb3118092cb98432145ded1ab7950f7fd6cad9a4
+    uses: snapetech-org/chaptarrng/.github/workflows/fork-safe-validation.yml@aebd7fd07e08ac8b07b2732854a037d54e155b42
