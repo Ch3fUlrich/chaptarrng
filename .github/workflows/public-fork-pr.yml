@@ -26,4 +26,4 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: snapetech-org/chaptarrng/.github/workflows/fork-safe-validation.yml@bb3118092cb98432145ded1ab7950f7fd6cad9a4
+    uses: snapetech-org/chaptarrng/.github/workflows/fork-safe-validation.yml@3c7bd03d2013d8293393e4d8fd1d5bf6c9b63804
