@@ -98,6 +98,24 @@ namespace Chaptarr.Core.Test.ImportLists.Goodreads
             public void UpdateListSyncStatus(int importListId) { }
         }
 
+        private static GoodreadsBookshelf CreateBookshelfImportList(IHttpClient httpClient, GoodreadsBookshelfImportListSettings settings, int id)
+        {
+            return new GoodreadsBookshelf(
+                importListStatusService: new StubImportListStatusService(),
+                configService: null,
+                parsingService: null,
+                httpClient: httpClient,
+                qualityProfileService: new Lazy<IQualityProfileService>(() => new StubQualityProfileService()),
+                metadataProfileService: new Lazy<IMetadataProfileService>(() => new StubMetadataProfileService()),
+                tagService: new Lazy<ITagService>(() => new StubTagService()),
+                rootFolderService: new StubRootFolderService(),
+                rootFolderSettingsResolver: new StubRootFolderSettingsResolver(),
+                logger: LogManager.GetCurrentClassLogger())
+            {
+                Definition = new ImportListDefinition { Id = id, Name = "Goodreads Bookshelves", Settings = settings }
+            };
+        }
+
         private class StubHttpClient : IHttpClient
         {
             private readonly string _rssPage1Xml;
@@ -411,6 +429,83 @@ namespace Chaptarr.Core.Test.ImportLists.Goodreads
                 Assert.That(signingRequest.AllowAutoRedirect, Is.False);
                 Assert.That(signingRequest.LogHttpError, Is.False);
                 Assert.That(signingRequest.LogResponseContent, Is.False);
+            });
+        }
+
+        [Test]
+        public void should_validate_authenticated_goodreads_user_without_profile_lookup()
+        {
+            var transport = new DirectDownloadTestHttp();
+            var requests = new List<HttpRequest>();
+            transport.AddRoute(url => url.Contains("auth.servarr.com/v1/goodreads/sign", StringComparison.Ordinal), request =>
+            {
+                requests.Add(request);
+                return Task.FromResult(new HttpResponse(request, new HttpHeader { ContentType = "application/json" }, "{\"authorization\":\"OAuth fixture-header\"}"));
+            });
+            transport.AddRoute(url => url.Contains("goodreads.com/api/auth_user", StringComparison.Ordinal), request =>
+            {
+                requests.Add(request);
+                return Task.FromResult(new HttpResponse(request, new HttpHeader { ContentType = "application/xml" },
+                    "<GoodreadsResponse><user id=\"12345678\"><name>Fixture User</name></user></GoodreadsResponse>"));
+            });
+
+            var settings = new GoodreadsBookshelfImportListSettings
+            {
+                UserId = "12345678",
+                BookshelfIds = new[] { "to-read" },
+                AccessToken = "fixture-access-token",
+                AccessTokenSecret = "fixture-access-secret"
+            };
+            var importList = CreateBookshelfImportList(transport.CreateClient(), settings, 12);
+
+            var result = importList.Test();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.IsValid, Is.True);
+                Assert.That(requests.Any(request => request.Url.FullUri.Contains("goodreads.com/api/auth_user", StringComparison.Ordinal)), Is.True);
+                Assert.That(requests.Any(request => request.Url.FullUri.Contains("goodreads.com/user/show/12345678", StringComparison.Ordinal)), Is.False);
+            });
+        }
+
+        [Test]
+        public void should_still_validate_a_different_goodreads_target_user()
+        {
+            var transport = new DirectDownloadTestHttp();
+            var requests = new List<HttpRequest>();
+            transport.AddRoute(url => url.Contains("auth.servarr.com/v1/goodreads/sign", StringComparison.Ordinal), request =>
+            {
+                requests.Add(request);
+                return Task.FromResult(new HttpResponse(request, new HttpHeader { ContentType = "application/json" }, "{\"authorization\":\"OAuth fixture-header\"}"));
+            });
+            transport.AddRoute(url => url.Contains("goodreads.com/api/auth_user", StringComparison.Ordinal), request =>
+            {
+                requests.Add(request);
+                return Task.FromResult(new HttpResponse(request, new HttpHeader { ContentType = "application/xml" },
+                    "<GoodreadsResponse><user id=\"12345678\"><name>Fixture User</name></user></GoodreadsResponse>"));
+            });
+            transport.AddRoute(url => url.Contains("goodreads.com/user/show/87654321.xml", StringComparison.Ordinal), request =>
+            {
+                requests.Add(request);
+                return Task.FromResult(new HttpResponse(request, new HttpHeader { ContentType = "application/xml" },
+                    "<GoodreadsResponse><user id=\"87654321\"><name>Other User</name></user></GoodreadsResponse>"));
+            });
+
+            var settings = new GoodreadsBookshelfImportListSettings
+            {
+                UserId = "87654321",
+                BookshelfIds = new[] { "to-read" },
+                AccessToken = "fixture-access-token",
+                AccessTokenSecret = "fixture-access-secret"
+            };
+            var importList = CreateBookshelfImportList(transport.CreateClient(), settings, 13);
+
+            var result = importList.Test();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.IsValid, Is.True);
+                Assert.That(requests.Any(request => request.Url.FullUri.Contains("goodreads.com/user/show/87654321.xml", StringComparison.Ordinal)), Is.True);
             });
         }
 

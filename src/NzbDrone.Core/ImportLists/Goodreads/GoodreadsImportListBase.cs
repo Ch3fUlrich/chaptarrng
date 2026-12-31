@@ -56,6 +56,23 @@ namespace NzbDrone.Core.ImportLists.Goodreads
         {
             try
             {
+                var authenticatedUser = GetUser(null);
+
+                // Goodreads' user/show endpoint may return a successful profile response
+                // without the account ID. The authenticated user endpoint is authoritative
+                // for the owner of the current OAuth credentials, so avoid the extra lookup
+                // when the configured shelf belongs to that account.
+                if (Settings.UserId.IsNullOrWhiteSpace())
+                {
+                    return null;
+                }
+
+                if (GoodreadsUserIdParser.TryParse(Settings.UserId, out var configuredUserId) &&
+                    string.Equals(configuredUserId, authenticatedUser.Item1, StringComparison.Ordinal))
+                {
+                    return null;
+                }
+
                 GetUser(Settings.UserId);
                 return null;
             }

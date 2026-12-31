@@ -2,17 +2,11 @@
 # packer-windows-jit-v1
 name: Build ChaptarrNG
 run-name: >-
-  ${{ github.event_name == 'workflow_dispatch' && inputs.pr_number != '' &&
-      format('owner-pr:{0}:{1}:{2}:action:{3}:pool:{4}', inputs.pr_number, inputs.pr_sha,
-        inputs.target_run_id, inputs.action, inputs.runner_pool) ||
-      (inputs.action != '' &&
+  ${{ (inputs.action != '' &&
        format('action:{0}:pool:{1}', inputs.action,
          inputs.windows_runner_pool == 'private' && 'private' || inputs.runner_pool)) || github.workflow }}
 
 on:
-  pull_request_target:
-    branches: [main]
-    types: [opened, reopened, synchronize, ready_for_review, labeled]
   workflow_call:
     inputs:
       action:
@@ -27,18 +21,14 @@ on:
       release_sha:
         required: true
         type: string
-      intel_macos_runner:
-        required: false
-        type: string
-        default: macos-15-intel
       macos_runner_pool:
         required: false
         type: string
-        default: public
+        default: private
       windows_runner_pool:
         required: false
         type: string
-        default: public
+        default: private
     secrets:
       DOCKERHUB_USERNAME:
         required: true
@@ -53,27 +43,25 @@ on:
         options:
           - ci
       runner_pool:
-        description: Use private Linux x64 JIT by default; select hosted only when the private route is unavailable
+        description: Use private ephemeral JIT runners for every build lane
         required: true
         type: choice
         default: private
         options:
-          - public
           - private
       macos_runner_pool:
-        description: Native Intel requires hosted macOS. The private Apple JIT pool is ARM64 only.
+        description: Use private native macOS Intel JIT capacity
         required: true
         type: choice
-        default: public
+        default: private
         options:
-          - public
+          - private
       windows_runner_pool:
-        description: Select hosted Windows or the private Windows build runner
+        description: Use private native Windows x64 JIT capacity
         required: true
         type: choice
-        default: public
+        default: private
         options:
-          - public
           - private
       windows_chocolatey_only:
         description: Run only the Windows Chocolatey BookshelfNG migration acceptance
@@ -108,108 +96,44 @@ on:
         description: Exact owner PR head SHA
         required: false
         type: string
-      target_run_id:
-        description: Metadata-only pull_request_target run ID
-        required: false
-        type: string
 
-# Build validation runs from an explicit main-branch hosted-first dispatch or
-# an exact release tag passed through the main-branch reusable workflow call.
-# Trusted owner PRs use a metadata-only hosted route to keep PR-controlled work
-# outside the trusted private JIT pool.
+# Trusted main and release builds require compatible private JIT capacity for
+# Linux x64, Windows x64, and native macOS Intel. Owner PR dispatches validate
+# current PR metadata before any exact-head build starts.
 concurrency:
-  group: check-build-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.pr_number || github.ref }}-${{ github.event.action == 'edited' && 'metadata' || 'code' }}-${{ inputs.action || 'ci' }}-${{ inputs.runner_pool || 'auto' }}-${{ inputs.windows_runner_pool }}-${{ inputs.intel_macos_runner }}-${{ inputs.windows_chocolatey_only && 'win' || inputs.docker_only && 'docker' || inputs.rpm_bridge_only && 'rpm' || inputs.runner_policy_only && 'policy' || inputs.channel_contracts_only && 'contracts' || 'full' }}-${{ github.workflow }}-${{ inputs.release_tag }}
-  cancel-in-progress: ${{ inputs.action == 'ci' || github.event_name == 'pull_request_target' || github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch') }}
+  group: check-build-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.pr_number || github.ref }}-${{ github.event.action == 'edited' && 'metadata' || 'code' }}-${{ inputs.action || 'ci' }}-${{ inputs.runner_pool || 'auto' }}-${{ inputs.windows_runner_pool }}-${{ inputs.windows_chocolatey_only && 'win' || inputs.docker_only && 'docker' || inputs.rpm_bridge_only && 'rpm' || inputs.runner_policy_only && 'policy' || inputs.channel_contracts_only && 'contracts' || 'full' }}-${{ github.workflow }}-${{ inputs.release_tag }}
+  cancel-in-progress: ${{ inputs.action == 'ci' }}
 
 permissions:
   contents: read
 
 jobs:
-  reject-public-policy-only:
-    if: github.event_name == 'workflow_dispatch' && inputs.action == 'ci' && inputs.runner_policy_only && inputs.runner_pool != 'private'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 2
-    permissions: {}
-    steps:
-    - run: |
-        echo "::error::The private runner policy check requires runner_pool=private."
-        exit 1
-
-  release-notes:
-    name: Release-note contract
-    if: >-
-      (
-        github.event_name != 'workflow_dispatch' ||
-        (
-          github.ref == 'refs/heads/main' &&
-          inputs.action == 'ci' &&
-          (inputs.runner_pool == 'private' || inputs.runner_pool == 'public')
-        )
-      ) &&
-      (
-        github.event_name == 'pull_request_target' &&
-        github.actor == 'snapetech' &&
-        github.event.pull_request.user.login == 'snapetech' &&
-        github.event.pull_request.head.repo.full_name == github.repository &&
-        github.event.pull_request.head.repo.id == github.repository_id &&
-        github.event.pull_request.base.ref == 'main' &&
-        github.event.pull_request.user.type != 'Bot' &&
-        contains(github.event.pull_request.labels.*.name, 'action:ci') &&
-        contains(github.event.pull_request.labels.*.name, 'pool:public') &&
-        (github.event.action != 'edited' || github.event.changes.body != null)
-      )
-    # This job validates PR metadata and keeps PR-controlled content on hosted
-    # runners; it is not a trusted main-branch build lane.
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      with:
-        fetch-depth: 0
-
-    - name: Setup Node.js
-      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-      with:
-        node-version: 26.13.1
-        package-manager-cache: false
-
-    - name: Validate release-note fragment or explicit opt-out
-      env:
-        BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        PR_NUMBER: ${{ github.event.pull_request.number }}
-        PR_BODY: ${{ github.event.pull_request.body }}
-      shell: bash
-      run: |
-        set -euo pipefail
-        git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head:refs/remotes/pull/${PR_NUMBER}/head"
-        if ! git cat-file -e "${HEAD_SHA}^{commit}"; then
-          echo "::error::Pull request head ${HEAD_SHA} is unavailable after fetching refs/pull/${PR_NUMBER}/head"
-          exit 1
-        fi
-        body_file="$RUNNER_TEMP/pr-body.md"
-        printf '%s' "$PR_BODY" > "$body_file"
-        node --test scripts/release-notes.test.mjs
-        node scripts/check-release-notes.mjs \
-          --base "$BASE_SHA" \
-          --head "$HEAD_SHA" \
-          --pr-body "$body_file" \
-          --summary-file "$GITHUB_STEP_SUMMARY"
-        node scripts/preview-release-notes.mjs \
-          --base "$BASE_SHA" \
-          --head "$HEAD_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
-
   build:
+    needs: [owner-pr-validation]
     if: >-
-      (
+      always() &&
+      (inputs.pr_number == '' || needs.owner-pr-validation.result == 'success') &&
+      ((
         github.ref == 'refs/heads/main' &&
         inputs.action == 'ci' &&
-        (inputs.runner_pool == 'private' || inputs.runner_pool == 'public') &&
-        inputs.macos_runner_pool == 'public' &&
-        (inputs.windows_runner_pool == 'private' || inputs.windows_runner_pool == 'public') &&
+        inputs.runner_pool == 'private' &&
+        inputs.macos_runner_pool == 'private' &&
+        inputs.windows_runner_pool == 'private' &&
         inputs.pr_number == '' &&
+        inputs.runner_policy_only != true &&
+        inputs.rpm_bridge_only != true &&
+        inputs.channel_contracts_only != true &&
+        inputs.docker_only != true
+      ) || (
+        github.event_name == 'workflow_dispatch' &&
+        github.actor == 'snapetech' &&
+        github.ref == 'refs/heads/main' &&
+        inputs.action == 'ci' &&
+        inputs.runner_pool == 'private' &&
+        inputs.macos_runner_pool == 'private' &&
+        inputs.windows_runner_pool == 'private' &&
+        inputs.pr_number != '' &&
+        inputs.pr_sha != '' &&
         inputs.runner_policy_only != true &&
         inputs.rpm_bridge_only != true &&
         inputs.channel_contracts_only != true &&
@@ -217,23 +141,19 @@ jobs:
       ) || (
         github.ref == 'refs/heads/main' &&
         inputs.action == 'publish' &&
-        (inputs.runner_pool == 'private' || inputs.runner_pool == 'public') &&
-        inputs.macos_runner_pool == 'public' &&
-        (inputs.windows_runner_pool == 'private' || inputs.windows_runner_pool == 'public') &&
+        inputs.runner_pool == 'private' &&
+        inputs.macos_runner_pool == 'private' &&
+        inputs.windows_runner_pool == 'private' &&
         inputs.release_tag != '' &&
         inputs.release_sha != ''
-      )
-    # Public hosted runners are the default. Private routes remain explicit for
-    # jobs that require capabilities unavailable on hosted runners.
+      ))
     runs-on: >-
       ${{ matrix.platform == 'windows-x64' && inputs.windows_runner_pool == 'private' &&
           fromJSON(format('{{"group":"packer-windows","labels":["self-hosted","Windows","X64","on-demand","packer-windows","ChaptarrNG","gha-{0}-{1}-build"]}}', github.run_id, strategy.job-index)) ||
           matrix.platform == 'linux-x64' && inputs.runner_pool == 'private' &&
           fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-build"]}}', github.run_id, strategy.job-index)) ||
-          matrix.platform == 'windows-x64' && 'windows-2025' ||
-          matrix.platform == 'macos-intel' &&
-            (inputs.intel_macos_runner == 'macos-26-intel' && 'macos-26-intel' || 'macos-15-intel') ||
-          'ubuntu-22.04' }}
+          matrix.platform == 'macos-intel' && inputs.macos_runner_pool == 'private' &&
+          fromJSON(format('{{"group":"private-apple-builds","labels":["self-hosted","macOS","X64","private-apple","ng-main-run-{0}","gha-{0}-{1}-build"]}}', github.run_id, strategy.job-index)) }}
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -244,7 +164,7 @@ jobs:
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
-        ref: ${{ inputs.action == 'publish' && inputs.release_tag != '' && inputs.release_sha || github.sha }}
+        ref: ${{ inputs.action == 'publish' && inputs.release_tag != '' && inputs.release_sha || (inputs.pr_sha != '' && inputs.pr_sha || github.sha) }}
         fetch-depth: 0
 
     - name: Verify exact release tag source
@@ -1152,98 +1072,18 @@ jobs:
     - name: Test private runner policy
       run: python3 scripts/test_workflow_runner_policy.py
 
-  dispatch-owner-pr:
-    name: Dispatch trusted owner PR validation
-    if: >-
-      (
-        github.event_name != 'workflow_dispatch' ||
-        (
-          github.ref == 'refs/heads/main' &&
-          inputs.action == 'ci' &&
-          inputs.runner_pool == 'public'
-        )
-      ) &&
-      (
-        github.event_name == 'pull_request_target' &&
-        github.actor == 'snapetech' &&
-        github.event.pull_request.user.login == 'snapetech' &&
-        github.event.pull_request.head.repo.full_name == github.repository &&
-        github.event.pull_request.head.repo.id == github.repository_id &&
-        github.event.pull_request.base.ref == 'main' &&
-        contains(github.event.pull_request.labels.*.name, 'action:ci') &&
-        contains(github.event.pull_request.labels.*.name, 'pool:public')
-      )
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      actions: write
-      contents: none
-    steps:
-    - name: Dispatch PR-head validation from main
-      env:
-        GH_TOKEN: ${{ github.token }}
-        PR_NUMBER: ${{ github.event.pull_request.number }}
-        PR_SHA: ${{ github.event.pull_request.head.sha }}
-        TARGET_RUN_ID: ${{ github.run_id }}
-        GITHUB_REPOSITORY: ${{ github.repository }}
-      run: |
-        python3 - <<'PY'
-        import json, os, re
-        from urllib.request import Request, urlopen
-
-        expected = "snapetech-org/chaptarrng"
-        repository = os.environ["GITHUB_REPOSITORY"]
-        number = os.environ["PR_NUMBER"]
-        sha = os.environ["PR_SHA"].lower()
-        target = os.environ["TARGET_RUN_ID"]
-        token = os.environ["GH_TOKEN"]
-        if (
-            repository.lower() != expected
-            or not re.fullmatch(r"[1-9][0-9]*", number)
-            or not re.fullmatch(r"[0-9a-f]{40}", sha)
-            or not re.fullmatch(r"[1-9][0-9]*", target)
-        ):
-            raise SystemExit("invalid PR claim")
-
-        payload = json.dumps({
-            "ref": "main",
-            "inputs": {
-                "action": "ci",
-                "runner_pool": "public",
-                "pr_number": number,
-                "pr_sha": sha,
-                "target_run_id": target,
-            },
-        }).encode()
-        request = Request(
-            "https://api.github.com/repos/snapetech-org/chaptarrng/actions/workflows/build.yml/dispatches",
-            data=payload,
-            headers={
-                "Accept": "application/vnd.github+json",
-                "Authorization": f"Bearer {token}",
-                "Content-Type": "application/json",
-                "X-GitHub-Api-Version": "2022-11-28",
-            },
-            method="POST",
-        )
-        with urlopen(request, timeout=20) as response:
-            if response.status != 204:
-                raise SystemExit(f"dispatch HTTP {response.status}")
-        PY
-
   owner-pr-validation:
     name: owner-pr-validation
     if: >-
       github.event_name == 'workflow_dispatch' &&
       (github.actor == 'snapetech' || github.actor == 'github-actions[bot]') &&
       inputs.action == 'ci' &&
-      inputs.runner_pool == 'public' &&
+      inputs.runner_pool == 'private' &&
       inputs.pr_number != '' &&
       inputs.pr_sha != '' &&
-      inputs.target_run_id != '' &&
       inputs.runner_policy_only != true &&
       github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-owner-pr-validation"]}}', github.run_id)) }}
     timeout-minutes: 360
     permissions:
       contents: read
@@ -1264,7 +1104,6 @@ jobs:
         GH_TOKEN: ${{ github.token }}
         PR_NUMBER: ${{ inputs.pr_number }}
         PR_SHA: ${{ inputs.pr_sha }}
-        TARGET_RUN_ID: ${{ inputs.target_run_id }}
         REPOSITORY: ${{ github.repository }}
       run: |
         python3 - <<'PY'
@@ -1275,12 +1114,10 @@ jobs:
         repo = os.environ["REPOSITORY"]
         number = os.environ["PR_NUMBER"]
         expected = os.environ["PR_SHA"].lower()
-        target_run_id = os.environ["TARGET_RUN_ID"]
         if (
             repo.lower() != "snapetech-org/chaptarrng"
             or not re.fullmatch(r"[1-9][0-9]*", number)
             or not re.fullmatch(r"[0-9a-f]{40}", expected)
-            or not re.fullmatch(r"[1-9][0-9]*", target_run_id)
         ):
             raise SystemExit("invalid trusted PR claim")
 
@@ -1301,7 +1138,10 @@ jobs:
         head_repo = head.get("repo") or {}
         sha = (head.get("sha") or "").lower()
         if (
-            pr.get("state") != "open"
+            not (
+                pr.get("state") == "open"
+                or (pr.get("state") == "closed" and pr.get("merged") is True)
+            )
             or (pr.get("user") or {}).get("login", "").lower() != "snapetech"
             or base.get("ref") != "main"
             or sha != expected
@@ -1348,13 +1188,12 @@ jobs:
       github.event_name == 'workflow_dispatch' &&
       (github.actor == 'snapetech' || github.actor == 'github-actions[bot]') &&
       inputs.action == 'ci' &&
-      inputs.runner_pool == 'public' &&
+      inputs.runner_pool == 'private' &&
       inputs.pr_number != '' &&
       inputs.pr_sha != '' &&
-      inputs.target_run_id != '' &&
       inputs.runner_policy_only != true &&
       github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-owner-pr-reporter"]}}', github.run_id)) }}
     timeout-minutes: 5
     permissions:
       checks: write

@@ -38,8 +38,7 @@ jobs:
     timeout-minutes: 15
     runs-on: >-
       ${{ inputs.runner_pool == 'private' &&
-          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-docker-release-readiness"]}}', github.run_id)) ||
-          'ubuntu-24.04' }}
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-docker-release-readiness"]}}', github.run_id)) }}
     permissions:
       contents: read
     steps:
@@ -59,8 +58,7 @@ jobs:
     timeout-minutes: 180
     runs-on: >-
       ${{ inputs.runner_pool == 'private' &&
-          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-docker-publish"]}}', github.run_id)) ||
-          'ubuntu-24.04' }}
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-docker-publish"]}}', github.run_id)) }}
     env:
       BUILDKIT_EGRESS_PROXY: ${{ inputs.runner_pool == 'private' && 'http://10.0.2.100:3128' || '' }}
     outputs:

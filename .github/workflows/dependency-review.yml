@@ -13,10 +13,10 @@ concurrency:
 
 jobs:
   dependency-review:
-    # Run untrusted pull-request metadata on an isolated hosted runner with no
-    # private-runner credentials or secrets.
+    # Run untrusted pull-request metadata in the disposable private gVisor
+    # sandbox. This job receives no secrets or write permissions.
     timeout-minutes: 20
-    runs-on: ubuntu-24.04
+    runs-on: gvisor-sandbox
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
