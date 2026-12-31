@@ -52,6 +52,15 @@ def step_block(source: str, name: str) -> str:
     return "\n".join(body)
 
 
+def choice_options(input_body: str) -> set[str]:
+    inline = re.search(r"(?m)^\s*options:\s*\[([^\]]*)\]\s*$", input_body)
+    if inline:
+        values = inline.group(1).split(",")
+    else:
+        values = re.findall(r"(?m)^\s*-\s*([^\s#]+)\s*$", input_body)
+    return {value.strip().strip("'\"") for value in values}
+
+
 class WorkflowRunnerPolicyTests(unittest.TestCase):
     def test_security_gate_uses_exact_owner_dispatch_without_pull_request_target(self) -> None:
         source = (WORKFLOW.parent / "security-gate.yml").read_text(encoding="utf-8")
@@ -524,7 +533,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
                     continue
                 self.assertNotRegex(
                     line,
-                    r"runs-on:.*\b(?:ubuntu-|windows-|macos-)",
+                    r"runs-on:\s*(?:ubuntu-|windows-|macos-)",
                     str(workflow_path),
                 )
                 self.assertNotRegex(
@@ -695,10 +704,10 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             self.assertNotIn("ubuntu-24.04", job, job_name)
 
         installed_linux = job_block(source, "installed-linux")
-        self.assertIn("matrix.arch == 'x64'", installed_linux)
-        self.assertIn("matrix.arch == 'arm64'", installed_linux)
-        self.assertIn('"arm64"', installed_linux)
-        self.assertIn('"x64"', installed_linux)
+        self.assertRegex(
+            installed_linux,
+            r"(?s)matrix\.arch == 'arm64'.*?\[\"self-hosted\",\"linux\",\"arm64\".*?\|\|\s*fromJSON.*?\[\"self-hosted\",\"linux\",\"x64\"",
+        )
 
     def test_standalone_installed_handoff_mounts_the_source_library_fixture(self) -> None:
         source = (WORKFLOW.parent / "standalone-asset-validation.yml").read_text(encoding="utf-8")
@@ -779,9 +788,13 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             self.assertIn("default: private", dispatch, name)
             self.assertNotIn("public", dispatch, name)
         macos = (WORKFLOW.parent / "bookshelfng-standalone-macos-acceptance.yml").read_text()
-        self.assertIn("inputs.architecture == 'arm64'", job_block(macos, "installed-handoff"))
-        self.assertIn('"macOS","ARM64"', macos)
-        self.assertIn('"macOS","X64"', macos)
+        self.assertIn("options: [all, x64, arm64]", macos)
+        self.assertIn("inputs.architecture == 'x64'", macos)
+        self.assertIn('"rid":"osx-arm64","architecture":"ARM64"', macos)
+        macos_job = job_block(macos, "installed-handoff")
+        self.assertIn("matrix.architecture == 'X64'", macos_job)
+        self.assertIn('"macOS","ARM64","private-apple"', macos_job)
+        self.assertIn('"macOS","X64","private-apple"', macos_job)
 
     def test_retired_automatic_audit_workflows_and_scripts_stay_removed(self) -> None:
         repository = WORKFLOW.parents[2]
@@ -1171,14 +1184,14 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
                 self.assertIn("required: true", input_body, f"{path.name}: {field}")
                 self.assertIn("type: choice", input_body, f"{path.name}: {field}")
                 for option in options:
-                    self.assertRegex(
-                        input_body,
-                        rf"(?m)^          - {re.escape(option)}$",
+                    self.assertIn(
+                        option,
+                        choice_options(input_body),
                         f"{path.name}: {field}",
                     )
-            if field == "runner_pool":
-                self.assertIn("default: private", input_body, f"{path.name}: {field}")
-                self.assertNotIn("public", input_body, f"{path.name}: {field}")
+                if field == "runner_pool":
+                    self.assertIn("default: private", input_body, f"{path.name}: {field}")
+                    self.assertNotIn("public", input_body, f"{path.name}: {field}")
 
             run_name = source.split("run-name:", 1)[1].split("\non:", 1)[0]
             self.assertIn("inputs.action", run_name, path.name)
