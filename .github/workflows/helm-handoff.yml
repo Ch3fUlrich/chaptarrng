@@ -1,4 +1,4 @@
-# ng-runner-policy: trusted-hosted-or-private-jit-v1
+# ng-runner-policy: private-jit-only-v1
 name: BookshelfNG Helm handoff
 run-name: ${{ format('action:{0}:pool:{1}', inputs.action, inputs.runner_pool) }}
 
@@ -12,12 +12,11 @@ on:
         options:
           - ci
       runner_pool:
-        description: Use private Linux x64 JIT by default; select hosted only when the private route is unavailable
+        description: Use private Linux x64 JIT for Helm handoff validation
         required: true
         type: choice
         default: private
         options:
-          - public
           - private
 permissions:
   contents: read
@@ -31,13 +30,13 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           inputs.action == 'ci' &&
-          (inputs.runner_pool == 'private' || inputs.runner_pool == 'public')
+          inputs.runner_pool == 'private'
         )
       ) &&
       (
         true
       )
-    runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-helm-handoff"]}}', github.run_id)) }}
+    runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-helm-handoff"]}}', github.run_id)) }}
     timeout-minutes: 120
     env:
       BOOKSHELFNG_CHART_SOURCE_SHA: adea130aeea2b6ea29c28a6ea8bf4706169d15e4

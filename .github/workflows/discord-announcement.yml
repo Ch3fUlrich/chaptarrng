@@ -1,3 +1,4 @@
+# ng-runner-policy: private-jit-only-v1
 name: Announce to Discord
 run-name: ${{ format('action:{0}:pool:{1}', inputs.action, inputs.runner_pool) }}
 
@@ -12,12 +13,11 @@ on:
           - inspect
         required: true
       runner_pool:
-        description: Use hosted because this standalone workflow is not admitted by the private JIT broker
+        description: Use private Linux x64 JIT for announcement delivery
         type: choice
         options:
-          - public
           - private
-        default: public
+        default: private
         required: true
       title:
         description: Discord embed title
@@ -43,14 +43,14 @@ jobs:
         (
           github.ref == 'refs/heads/main' &&
           (inputs.action == 'announce' || inputs.action == 'inspect') &&
-          (inputs.runner_pool == 'private' || inputs.runner_pool == 'public')
+          inputs.runner_pool == 'private'
         )
       ) &&
       (
         github.ref == 'refs/heads/main'
       )
     timeout-minutes: 15
-    runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-announce"]}}', github.run_id)) }}
+    runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-announce"]}}', github.run_id)) }}
     env:
       NODE_USE_ENV_PROXY: ${{ inputs.runner_pool == 'private' && '1' || '0' }}
     steps:

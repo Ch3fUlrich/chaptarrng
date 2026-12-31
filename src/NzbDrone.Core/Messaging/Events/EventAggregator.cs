@@ -15,6 +15,19 @@ namespace NzbDrone.Core.Messaging.Events
     public class EventAggregator : IEventAggregator
     {
         private const int MaxConcurrentAsyncHandlers = 32;
+        private const int MaxDeferredNestedAsyncHandlers = 32;
+
+        // Only a callback currently holding a slot may defer work to that slot.
+        // Do not flow this state to child tasks via the execution context.
+        [ThreadStatic]
+        private static DispatchScope _currentDispatch;
+
+        private sealed class DispatchScope
+        {
+            public EventAggregator Owner;
+            public Queue<Task> Pending;
+        }
+
         private readonly Logger _logger;
         private readonly IServiceFactory _serviceFactory;
         private readonly TaskFactory _taskFactory;
@@ -134,10 +147,34 @@ namespace NzbDrone.Core.Messaging.Events
                 return;
             }
 
-            // TaskFactory otherwise permits an unbounded number of queued tasks. Each task can
-            // retain an event graph and its handler dependencies until a thread-pool worker runs.
-            // Acquire before scheduling so event publishers provide backpressure during bursts.
-            _asyncDispatchSlots.Wait();
+            var currentDispatch = _currentDispatch;
+            if (currentDispatch?.Owner != this)
+            {
+                // TaskFactory otherwise permits an unbounded number of queued tasks. Each task can
+                // retain an event graph and its handler dependencies until a thread-pool worker runs.
+                // Acquire before scheduling so event publishers provide backpressure during bursts.
+                _asyncDispatchSlots.Wait();
+            }
+            else if (!_asyncDispatchSlots.Wait(0))
+            {
+                // A callback that already holds a slot must not wait for another slot: every slot
+                // could be occupied by callbacks publishing nested events. Keep a small per-callback
+                // queue so ordinary nested bursts return to the dispatcher after the parent callback.
+                // Once that queue is full, run the additional callback inline rather than retaining
+                // an unbounded event graph or waiting on a slot held by this same callback.
+                var pending = currentDispatch.Pending ??= new Queue<Task>();
+                var nestedTask = new Task(callback, TaskCreationOptions.DenyChildAttach).LogExceptions();
+                if (pending.Count < MaxDeferredNestedAsyncHandlers)
+                {
+                    pending.Enqueue(nestedTask);
+                }
+                else
+                {
+                    nestedTask.RunSynchronously(TaskScheduler.Default);
+                }
+
+                return;
+            }
             if (Volatile.Read(ref _asyncDispatchStopped) != 0)
             {
                 _asyncDispatchSlots.Release();
@@ -148,13 +185,26 @@ namespace NzbDrone.Core.Messaging.Events
             {
                 _taskFactory.StartNew(() =>
                 {
+                    var previous = _currentDispatch;
+                    _currentDispatch = new DispatchScope { Owner = this };
                     try
                     {
                         callback();
                     }
                     finally
                     {
-                        _asyncDispatchSlots.Release();
+                        try
+                        {
+                            while (_currentDispatch.Pending?.TryDequeue(out var next) == true)
+                            {
+                                next.RunSynchronously(TaskScheduler.Default);
+                            }
+                        }
+                        finally
+                        {
+                            _currentDispatch = previous;
+                            _asyncDispatchSlots.Release();
+                        }
                     }
                 }, TaskCreationOptions.PreferFairness).LogExceptions();
             }

@@ -1,4 +1,4 @@
-# ng-runner-policy: trusted-hosted-or-private-jit-v1
+# ng-runner-policy: private-jit-only-v1
 # packer-windows-jit-v1
 name: Publish package-manager channels
 run-name: >-
@@ -116,8 +116,8 @@ jobs:
         [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]
         [[ "$TAG" == "v${VERSION}" ]]
         [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-        if [[ "$REF" != refs/heads/main || ( "$ACTION" != publish && "$ACTION" != retry_chocolatey ) || ( "$RUNNER_POOL" != public && "$RUNNER_POOL" != private ) ]]; then
-          echo 'Package publishing requires action=publish or retry_chocolatey, an explicit runner pool, and a main-branch workflow run.' >&2
+        if [[ "$REF" != refs/heads/main || ( "$ACTION" != publish && "$ACTION" != retry_chocolatey ) || "$RUNNER_POOL" != private ]]; then
+          echo 'Package publishing requires action=publish or retry_chocolatey, private JIT, and a main-branch workflow run.' >&2
           exit 1
         fi
         if [[ "$ACTION" == retry_chocolatey && "${REQUESTED_LEGACY_BRIDGE,,}" == true ]]; then
@@ -125,7 +125,7 @@ jobs:
           exit 1
         fi
         if [[ "$EVENT_NAME" != workflow_dispatch && "$EVENT_NAME" != workflow_call ]]; then
-          echo 'Package publishing requires an explicit public dispatch or release workflow call.' >&2
+          echo 'Package publishing requires an explicit dispatch or release workflow call.' >&2
           exit 1
         fi
         git fetch --no-tags origin "refs/tags/${TAG}:refs/tags/${TAG}" refs/heads/main:refs/remotes/origin/main

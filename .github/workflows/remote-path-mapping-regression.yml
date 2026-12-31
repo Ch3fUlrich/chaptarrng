@@ -1,4 +1,6 @@
+# ng-runner-policy: private-jit-only-v1
 name: Remote path mapping API regression
+run-name: action:ci:pool:private
 
 on:
   push:
@@ -22,9 +24,7 @@ concurrency:
 jobs:
   docker-remote-mapping:
     name: Source build and actual HTTP/SQLite mapping proof
-    # This workflow is not broker-admitted yet; keep this trusted regression on
-    # the current hosted route until the broker policy is rolled out.
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-remote-path-mapping"]}}', github.run_id)) }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -1,3 +1,4 @@
+# ng-runner-policy: private-jit-only-v1
 name: Docker Build and Publish
 
 # Never fires on its own. release.yml calls it after a version bump and CI pass.

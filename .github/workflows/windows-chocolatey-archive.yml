@@ -1,5 +1,8 @@
-# ng-runner-policy: trusted-hosted-or-private-jit-v1
+# ng-runner-policy: private-jit-only-v1
 name: Windows Chocolatey archive acceptance
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch' &&
+      format('action:{0}:pool:{1}', inputs.action, inputs.runner_pool) || 'action:ci:pool:private' }}
 on:
   push:
     branches: [main]
@@ -16,6 +19,18 @@ on:
       - 'src/Directory.Packages.props'
       - 'src/**/packages.lock.json'
   workflow_dispatch:
+    inputs:
+      action:
+        description: Run private Windows Chocolatey archive acceptance
+        required: true
+        type: choice
+        options: [ci]
+      runner_pool:
+        description: Use private ephemeral JIT runners for both native lanes
+        required: true
+        type: choice
+        default: private
+        options: [private]
 
 permissions:
   contents: read
@@ -28,9 +43,7 @@ jobs:
   archive:
     if: github.ref == 'refs/heads/main'
     name: Build and check the Windows release ZIP
-    # This workflow is not broker-admitted, so keep the compatible Linux
-    # archive build on hosted runners.
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-windows-chocolatey-archive"]}}', github.run_id)) }}
     timeout-minutes: 30
     outputs:
       version: ${{ steps.archive.outputs.version }}
@@ -78,8 +91,7 @@ jobs:
   installed:
     needs: archive
     name: Install and migrate the Windows release ZIP
-    # No compatible private Windows runner is currently registered.
-    runs-on: windows-2025
+    runs-on: ${{ fromJSON(format('{{"group":"packer-windows","labels":["self-hosted","Windows","X64","on-demand","packer-windows","ChaptarrNG","gha-{0}-windows-chocolatey-installed"]}}', github.run_id)) }}
     timeout-minutes: 40
     env:
       VERSION: ${{ needs.archive.outputs.version }}
