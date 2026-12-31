@@ -1,4 +1,4 @@
-# ng-runner-policy: trusted-hosted-or-private-jit-v1
+# ng-runner-policy: private-jit-only-v1
 # packer-windows-jit-v1
 name: Build ChaptarrNG
 run-name: >-
@@ -234,6 +234,10 @@ jobs:
     - name: Test workflow runner policy
       if: matrix.platform == 'linux-x64'
       run: python3 scripts/test_workflow_runner_policy.py
+
+    - name: Validate workflow syntax and runner contexts
+      if: matrix.platform == 'linux-x64'
+      run: bash scripts/check-workflow-syntax.sh
 
     - name: Test native package recovery after main process death
       if: matrix.platform == 'linux-x64'
@@ -515,7 +519,7 @@ jobs:
       run: echo "PLAYWRIGHT_BROWSERS_PATH=$PLAYWRIGHT_BROWSERS_PATH" >> "$GITHUB_ENV"
 
     - name: Install Chromium and system dependencies on Linux
-      if: runner.os == 'Linux' && inputs.runner_pool == 'public'
+      if: runner.os == 'Linux'
       env:
         PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/playwright-browsers
       shell: bash
@@ -607,6 +611,39 @@ jobs:
     - name: Verify optional diagnostics module in artifact
       shell: bash
       run: test -s ./publish/Chaptarr/Chaptarr.Diagnostics.dll
+
+    - name: Test first-run authentication startup
+      if: matrix.platform == 'linux-x64'
+      run: |
+        python3 integration/test-audit-auth-startup.py \
+          --app ./publish/Chaptarr/Chaptarr.dll \
+          --log "$RUNNER_TEMP/audit-auth-startup.log"
+        python3 integration/test-audit-auth-startup.py \
+          --app ./publish/Chaptarr/Chaptarr.dll \
+          --log "$RUNNER_TEMP/audit-oidc-startup.log" \
+          --misconfigured-oidc
+
+    - name: Install pinned audit regression tools
+      if: matrix.platform == 'linux-x64'
+      run: bash scripts/setup-acceptance-python.sh
+
+    - name: Run frontend and scanner policy regressions
+      if: matrix.platform == 'linux-x64'
+      run: |
+        set -euo pipefail
+        rg --files frontend -g '*.test.cjs' > "$RUNNER_TEMP/frontend-tests.txt"
+        mapfile -t frontend_tests < "$RUNNER_TEMP/frontend-tests.txt"
+        test "${#frontend_tests[@]}" -gt 0
+        node --test "${frontend_tests[@]}" \
+          packaging/scripts/test-bookshelf-legacy-channels.mjs \
+          scripts/release-notes.test.mjs \
+          scripts/post-discord-announcement.test.mjs \
+          scripts/test-patched-deepmerge.mjs
+        python3 scripts/test-security-scan-discovery.py
+        python3 scripts/test-audit-policy.py
+        python3 scripts/test-postgres-test-results.py
+        python3 packaging/scripts/test_release_update_bundles.py
+        python3 packaging/scripts/test_install_update_verifier.py
 
     - name: Build Windows BookshelfNG migration installer
       if: matrix.platform == 'windows-x64'
@@ -732,11 +769,11 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' &&
       inputs.action == 'ci' &&
-      (inputs.runner_pool == 'private' || inputs.runner_pool == 'public') &&
+      inputs.runner_pool == 'private' &&
       inputs.rpm_bridge_only == true &&
       inputs.pr_number == '' &&
       github.ref == 'refs/heads/main'
-    runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-rpm-bridge-acceptance"]}}', github.run_id)) }}
+    runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-rpm-bridge-acceptance"]}}', github.run_id)) }}
     timeout-minutes: 90
     permissions:
       contents: read
@@ -769,11 +806,11 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' &&
       inputs.action == 'ci' &&
-      (inputs.runner_pool == 'private' || inputs.runner_pool == 'public') &&
+      inputs.runner_pool == 'private' &&
       inputs.channel_contracts_only == true &&
       inputs.pr_number == '' &&
       github.ref == 'refs/heads/main'
-    runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-channel-contracts"]}}', github.run_id)) }}
+    runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-channel-contracts"]}}', github.run_id)) }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -820,7 +857,7 @@ jobs:
       (
         github.ref == 'refs/heads/main' &&
         inputs.action == 'ci' &&
-        (inputs.runner_pool == 'private' || inputs.runner_pool == 'public') &&
+        inputs.runner_pool == 'private' &&
         inputs.pr_number == '' &&
         inputs.windows_chocolatey_only != true &&
         inputs.rpm_bridge_only != true &&
@@ -830,11 +867,11 @@ jobs:
       ) || (
         github.ref == 'refs/heads/main' &&
         inputs.action == 'publish' &&
-        (inputs.runner_pool == 'private' || inputs.runner_pool == 'public') &&
+        inputs.runner_pool == 'private' &&
         inputs.release_tag != '' &&
         inputs.release_sha != ''
       )
-    runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-postgres-migrations"]}}', github.run_id)) }}
+    runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-postgres-migrations"]}}', github.run_id)) }}
     timeout-minutes: 90
     env:
       CHAPTARRNG_POSTGRES_IMAGE: docker.io/library/postgres:16-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
@@ -961,7 +998,7 @@ jobs:
       (
         github.ref == 'refs/heads/main' &&
         inputs.action == 'ci' &&
-        (inputs.runner_pool == 'private' || inputs.runner_pool == 'public') &&
+        inputs.runner_pool == 'private' &&
         inputs.pr_number == '' &&
         inputs.windows_chocolatey_only != true &&
         inputs.rpm_bridge_only != true &&
@@ -970,11 +1007,11 @@ jobs:
       ) || (
         github.ref == 'refs/heads/main' &&
         inputs.action == 'publish' &&
-        (inputs.runner_pool == 'private' || inputs.runner_pool == 'public') &&
+        inputs.runner_pool == 'private' &&
         inputs.release_tag != '' &&
         inputs.release_sha != ''
       )
-    runs-on: ${{ inputs.runner_pool == 'public' && 'ubuntu-24.04' || fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-docker-image-build"]}}', github.run_id)) }}
+    runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-docker-image-build"]}}', github.run_id)) }}
     env:
       BUILDKIT_EGRESS_PROXY: ${{ inputs.runner_pool == 'private' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && 'http://10.0.2.100:3128' || '' }}
     permissions:

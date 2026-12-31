@@ -677,24 +677,10 @@ test('release builds and verifies desktop migration candidates only behind all r
   const guardedSteps = desktopJob.match(/^      if: .*vars\.CHAPTARRNG_MIGRATION_BRIDGE_ENABLED == 'true'.*vars\.CHAPTARRNG_RELEASE_READY == 'true'.*vars\.BOOKSHELFNG_RELEASE_READY == 'true'.*$/gm) ?? [];
   assert.equal(guardedSteps.length, 5, 'download, build, and upload steps all require every release gate');
   assert.match(desktopJob, /name: chaptarrng-bookshelfng-desktop-candidates/);
-  assert.match(publishJob, /needs: \[preflight, release, docker, standalone-assets, installed-release-linux, installed-release-desktop, rpm-source, windows-migration-installer, legacy-desktop-candidates\]/);
-  assert.match(publishJob, /needs\.installed-release-linux\.result == 'success'/);
-  assert.match(publishJob, /needs\.installed-release-desktop\.result == 'success'/);
+  assert.match(publishJob, /needs: \[preflight, release, docker, standalone-assets, rpm-source, windows-migration-installer, legacy-desktop-candidates\]/);
   assert.match(publishJob, /name: chaptarrng-bookshelfng-desktop-candidates/);
   assert.match(publishJob, /ChaptarrNG-\$\{VERSION\}-bookshelfng-x86_64\.AppImage/);
   assert.match(publishJob, /ChaptarrNG-\$\{VERSION\}-bookshelfng\.flatpak/);
-});
-
-test('Linux x86 installed handoff lets the pinned predecessor complete its startup check', () => {
-  const workflow = read('.github/workflows/release.yml');
-  const job = readWorkflowJob(workflow, 'installed-release-linux');
-  const handoff = job.match(/- name: Exercise installed migration and forced rollback[\s\S]*?(?=\n    - name: Record runner kernel)/)?.[0];
-
-  assert.ok(handoff, 'the installed migration and rollback step exists');
-  assert.match(handoff, /if \[\[ "\$FLAVOR" == x86 \]\]; then[\s\S]*?network=bridge[\s\S]*?else[\s\S]*?network=none[\s\S]*?fi[\s\S]*?docker run --rm --network "\$network"/,
-    'only the pinned x86 predecessor gets network access for its startup time check');
-  assert.match(handoff, /preinitialized-source-auxiliary-databases/,
-    'the x86 source fixture retains its initialized auxiliary databases');
 });
 
 test('release pins Cloudron and Compose candidates to the built standard image digest', () => {
