@@ -29,9 +29,8 @@ concurrency:
   group: security-gate-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.ref || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request_target' || (github.event_name == 'push' && github.ref_type == 'branch') }}
 jobs:
-  # This workflow is not admitted by the shared private JIT broker. Keep the
-  # trusted main/tag security lanes hosted until a reviewed broker rollout;
-  # untrusted pull-request scans remain isolated hosted jobs.
+  # Trusted release and main scans use private JIT routes. Missing native
+  # platform capacity leaves the matching job queued; it never falls back.
   status-pending:
     name: Start exact source status
     if: >-
@@ -49,7 +48,7 @@ jobs:
         )
       )
     timeout-minutes: 15
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-security-status-pending"]}}', github.run_id)) }}
     permissions:
       contents: read
       pull-requests: read
@@ -96,7 +95,7 @@ jobs:
         )
       )
     needs: [status-pending]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-security-source-scan"]}}', github.run_id)) }}
     timeout-minutes: 60
     permissions:
       contents: read
@@ -170,7 +169,10 @@ jobs:
         )
       )
     needs: [status-pending]
-    runs-on: ${{ matrix.runner }}
+    runs-on: >-
+      ${{ matrix.platform == 'linux/arm64' &&
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","arm64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-security-image-scan"]}}', github.run_id, strategy.job-index)) ||
+          fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-security-image-scan"]}}', github.run_id, strategy.job-index)) }}
     timeout-minutes: 240
     strategy:
       fail-fast: false
@@ -181,7 +183,6 @@ jobs:
             dockerfile: Dockerfile.cross
             target: chaptarrng-standard
             platform: linux/amd64
-            runner: ubuntu-24.04
             qemu: false
             fresh_stages: mp4v2,hardened-tools,chaptarrng-standard
             no_cache: false
@@ -189,7 +190,6 @@ jobs:
             dockerfile: Dockerfile.cross
             target: chaptarrng-standard
             platform: linux/arm64
-            runner: ubuntu-24.04-arm
             qemu: false
             fresh_stages: mp4v2,hardened-tools,chaptarrng-standard
             no_cache: false
@@ -197,7 +197,6 @@ jobs:
             dockerfile: Dockerfile.cross
             target: chaptarrng-standard
             platform: linux/arm/v7
-            runner: ubuntu-24.04
             qemu: true
             fresh_stages: mp4v2,hardened-tools,chaptarrng-standard
             no_cache: false
@@ -205,7 +204,6 @@ jobs:
             dockerfile: Dockerfile.build
             target: deps
             platform: linux/amd64
-            runner: ubuntu-24.04
             qemu: false
             fresh_stages: ''
             no_cache: true
@@ -213,7 +211,6 @@ jobs:
             dockerfile: Dockerfile.build.optimized
             target: dotnet-deps
             platform: linux/amd64
-            runner: ubuntu-24.04
             qemu: false
             fresh_stages: ''
             no_cache: true
@@ -221,7 +218,6 @@ jobs:
             dockerfile: Dockerfile.cross
             target: deps
             platform: linux/amd64
-            runner: ubuntu-24.04
             qemu: false
             fresh_stages: ''
             no_cache: true
@@ -229,7 +225,6 @@ jobs:
             dockerfile: integration/Dockerfile.m4b-test
             target: ''
             platform: linux/amd64
-            runner: ubuntu-24.04
             qemu: false
             fresh_stages: ''
             no_cache: true
@@ -237,7 +232,6 @@ jobs:
             dockerfile: integration/Dockerfile.node-fixture
             target: ''
             platform: linux/amd64
-            runner: ubuntu-24.04
             qemu: false
             fresh_stages: ''
             no_cache: true
@@ -245,7 +239,6 @@ jobs:
             dockerfile: integration/standalone-handoff/Dockerfile.x86
             target: ''
             platform: linux/amd64
-            runner: ubuntu-24.04
             qemu: false
             fresh_stages: ''
             no_cache: true
@@ -253,7 +246,6 @@ jobs:
             dockerfile: integration/Dockerfile.python-fixture
             target: ''
             platform: linux/amd64
-            runner: ubuntu-24.04
             qemu: false
             fresh_stages: ''
             no_cache: true
@@ -261,7 +253,6 @@ jobs:
             dockerfile: integration/acquisition/Dockerfile.qbittorrent
             target: ''
             platform: linux/amd64
-            runner: ubuntu-24.04
             qemu: false
             fresh_stages: ''
             no_cache: true
@@ -269,7 +260,6 @@ jobs:
             dockerfile: integration/standalone-handoff/Dockerfile.musl
             target: ''
             platform: linux/amd64
-            runner: ubuntu-24.04
             qemu: false
             fresh_stages: ''
             no_cache: true
@@ -463,7 +453,7 @@ jobs:
         )
       )
     timeout-minutes: 15
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-security-status-complete"]}}', github.run_id)) }}
     permissions:
       actions: read
       contents: read
