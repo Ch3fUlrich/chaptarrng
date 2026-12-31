@@ -45,7 +45,7 @@ meson install -C "$work_dir/bubblewrap-build"
 bwrap --version
 
 download_verified \
-    "https://downloads.sourceforge.net/project/lame/lame/${lame_version}/lame-${lame_version}.tar.gz" \
+    "https://distfiles.macports.org/lame/lame-${lame_version}.tar.gz" \
     "$lame_sha256" \
     "$work_dir/lame.tar.gz"
 tar -xzf "$work_dir/lame.tar.gz" -C "$work_dir"
