@@ -108,6 +108,55 @@ namespace Chaptarr.Core.Test.Commands
                 .SetName("AuthorSearchCommand waits for disk work");
         }
 
+        [TestCase(null, 1)]
+        [TestCase("bad", 1)]
+        [TestCase("-1", 1)]
+        [TestCase("2", 2)]
+        [TestCase("50", 4)]
+        public void should_bound_author_search_limit(string value, int expected)
+        {
+            Assert.That(CommandQueue.ParseAuthorSearchLimit(value), Is.EqualTo(expected));
+        }
+
+        [TestCase(1, 4, false)]
+        [TestCase(2, 3, true)]
+        [TestCase(4, 2, false)]
+        [TestCase(4, 3, true)]
+        public void should_only_overlap_distinct_authors_and_reserve_a_worker(int limit, int threads, bool overlap)
+        {
+            var queue = new CommandQueue(null, () => threads, limit);
+            foreach (var id in new[] { 1, 1, 2, 3 })
+            {
+                queue.Add(BuildModel(new AuthorSearchCommand { AuthorId = id }, CommandStatus.Queued, CommandPriority.Normal, DateTime.UtcNow, queue.Count + 1));
+            }
+
+            Assert.That(queue.TryGet(out _), Is.True);
+            Assert.That(queue.TryGet(out var next), Is.EqualTo(overlap));
+            if (overlap)
+            {
+                Assert.That(next.Id, Is.EqualTo(3));
+            }
+
+            Assert.That(queue.TryGet(out _), Is.False);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void parallel_authors_should_yield_to_waiting_or_running_library_work(bool disk)
+        {
+            Command barrier = disk ? new RescanFoldersCommand() : new MissingBookSearchCommand();
+            var queue = new CommandQueue(null, () => 4, 3);
+            var first = BuildModel(new AuthorSearchCommand { AuthorId = 1 }, CommandStatus.Started, CommandPriority.Normal, DateTime.UtcNow, 1);
+            queue.Add(first);
+            queue.Add(BuildModel(barrier, CommandStatus.Queued, CommandPriority.High, DateTime.UtcNow, 2));
+            queue.Add(BuildModel(new AuthorSearchCommand { AuthorId = 2 }, CommandStatus.Queued, CommandPriority.Normal, DateTime.UtcNow, 3));
+            Assert.That(queue.TryGet(out _), Is.False);
+            first.Status = CommandStatus.Completed;
+            Assert.That(queue.TryGet(out var selected), Is.True);
+            Assert.That(selected.Id, Is.EqualTo(2));
+            Assert.That(queue.TryGet(out _), Is.False);
+        }
+
         private static CommandModel BuildModel(
             Command command,
             CommandStatus status,

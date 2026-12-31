@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using NzbDrone.Core.IndexerSearch;
 
 namespace NzbDrone.Core.Messaging.Commands
 {
@@ -13,9 +14,17 @@ namespace NzbDrone.Core.Messaging.Commands
         private readonly Func<string, int> _getDiskAccessGroupLimit;
         private readonly Func<int> _getThreadLimit;
 
-        public CommandQueue(Func<string, int> getDiskAccessGroupLimit = null, Func<int> getThreadLimit = null)
+        private readonly int _authorSearchLimit;
+
+        internal static int ParseAuthorSearchLimit(string value)
+        {
+            return int.TryParse(value, out var limit) ? Math.Clamp(limit, 1, 4) : 1;
+        }
+
+        public CommandQueue(Func<string, int> getDiskAccessGroupLimit = null, Func<int> getThreadLimit = null, int authorSearchLimit = 1)
         {
             _getThreadLimit = getThreadLimit;
+            _authorSearchLimit = Math.Clamp(authorSearchLimit, 1, 4);
             _items = new List<CommandModel>();
             _getDiskAccessGroupLimit = getDiskAccessGroupLimit ?? (_ => 1);
         }
@@ -207,6 +216,7 @@ namespace NzbDrone.Core.Messaging.Commands
                             .ToList();
 
                         CommandModel selected = null;
+                        var waitingForLibrary = false;
 
                         foreach (var candidate in orderedCandidates)
                         {
@@ -232,8 +242,11 @@ namespace NzbDrone.Core.Messaging.Commands
                             // Release selection must observe a stable library inventory. Searches wait for
                             // active disk work, and disk work waits for an active search, independent of the
                             // configured concurrency for ordinary disk-access groups.
-                            if (IsBlockedByLibraryState(candidate.Body, startedCommands))
+                            if ((waitingForLibrary && candidate.Body is AuthorSearchCommand) ||
+                                IsBlockedByLibraryState(candidate.Body, startedCommands))
                             {
+                                // Let earlier writers and broad searches drain the active readers.
+                                waitingForLibrary |= candidate.Body is not AuthorSearchCommand;
                                 continue;
                             }
 
@@ -311,8 +324,30 @@ namespace NzbDrone.Core.Messaging.Commands
             return startedInGroup >= limit;
         }
 
-        private static bool IsBlockedByLibraryState(Command candidate, List<CommandModel> startedCommands)
+        private bool IsBlockedByLibraryState(Command candidate, List<CommandModel> startedCommands)
         {
+            if (_authorSearchLimit > 1 && candidate is AuthorSearchCommand search && search.AuthorId > 0)
+            {
+                var limit = Math.Min(_authorSearchLimit, Math.Max(1, (_getThreadLimit?.Invoke() ?? CommandExecutor.DefaultThreadLimit) - 1));
+                var running = 0;
+                foreach (var command in startedCommands)
+                {
+                    if (command.Body is AuthorSearchCommand other)
+                    {
+                        if (other.AuthorId <= 0 || other.AuthorId == search.AuthorId || ++running >= limit)
+                        {
+                            return true;
+                        }
+                    }
+                    else if (command.Body.RequiresDiskAccess || command.Body.RequiresLibraryState)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
             if (candidate.RequiresLibraryState)
             {
                 return startedCommands.Any(command => command.Body.RequiresDiskAccess || command.Body.RequiresLibraryState);
