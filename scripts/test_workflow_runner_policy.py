@@ -53,15 +53,16 @@ def step_block(source: str, name: str) -> str:
 
 
 class WorkflowRunnerPolicyTests(unittest.TestCase):
-    def test_security_gate_ignores_label_only_pull_request_events(self) -> None:
+    def test_security_gate_uses_exact_owner_dispatch_without_pull_request_target(self) -> None:
         source = (WORKFLOW.parent / "security-gate.yml").read_text(encoding="utf-8")
-        pull_request_target = event_block(source, "pull_request_target")
-
-        self.assertIn(
-            "types: [opened, synchronize, reopened, ready_for_review]",
-            pull_request_target,
-        )
-        self.assertNotIn("labeled", pull_request_target)
+        self.assertNotIn("pull_request_target:", source)
+        dispatch = event_block(source, "workflow_dispatch")
+        self.assertIn("Exact source commit to scan as read-only data", dispatch)
+        self.assertIn("pr_number:", dispatch)
+        for job_name in ("status-pending", "scan-trusted", "container-images-trusted", "status"):
+            job = job_block(source, job_name)
+            self.assertIn("inputs.ref == github.sha", job, job_name)
+            self.assertIn("inputs.pr_number", job, job_name)
 
     def test_all_workflow_jobs_have_explicit_bounded_timeouts(self) -> None:
         workflow_dir = WORKFLOW.parent
@@ -83,27 +84,39 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
     ) -> None:
         workflow_dir = WORKFLOW.parent
         caller = (workflow_dir / "public-fork-pr.yml").read_text(encoding="utf-8")
-        self.assertTrue(caller.startswith("# ng-runner-policy: github-hosted-primary-v1"))
-        self.assertIn("pull_request_target:", caller)
-        self.assertNotRegex(caller, r"(?m)^  pull_request:")
+        self.assertTrue(caller.startswith("# ng-runner-policy: trusted-hosted-or-private-jit-v1"))
+        self.assertIn("pull_request:", caller)
+        self.assertNotIn("pull_request_target:", caller)
         self.assertIn(
             "uses: snapetech-org/chaptarrng/.github/workflows/fork-safe-validation.yml@",
             caller,
         )
         self.assertIn("pool:public", caller)
         self.assertNotIn("pool:hybrid", caller)
-        self.assertIn("no secrets", (workflow_dir / "fork-safe-validation.yml").read_text(encoding="utf-8").lower())
+        validator_source = (workflow_dir / "fork-safe-validation.yml").read_text(encoding="utf-8")
+        self.assertNotIn("secrets:", caller)
+        self.assertNotIn("secrets:", validator_source)
 
         validator = (workflow_dir / "fork-safe-validation.yml").read_text(encoding="utf-8")
-        self.assertIn("github.event_name == 'pull_request_target'", validator)
-        self.assertIn("runs-on: ubuntu-24.04", job_block(validator, "release-notes"))
+        self.assertIn("github.event_name == 'pull_request'", validator)
+        release_notes = job_block(validator, "release-notes")
+        self.assertIn('"group":"public-fork-jit"', release_notes)
+        self.assertIn("github.event.pull_request.base.sha", release_notes)
+        self.assertIn("runs-on:", release_notes)
+        self.assertNotIn("ubuntu-24.04", release_notes)
         self.assertIn("persist-credentials: false", validator)
 
-    def test_fork_safe_release_note_validation_uses_hosted_runner(self) -> None:
+    def test_fork_safe_release_note_validation_uses_disposable_private_fork_runner(self) -> None:
         source = (WORKFLOW.parent / "fork-safe-validation.yml").read_text(encoding="utf-8")
-        self.assertTrue(source.startswith("# ng-runner-policy: github-hosted-primary-v1"))
-        self.assertIn("runs-on: ubuntu-24.04", job_block(source, "release-notes"))
-        self.assertNotIn("self-hosted", source)
+        self.assertTrue(source.startswith("# ng-runner-policy: trusted-hosted-or-private-jit-v1"))
+        job = job_block(source, "release-notes")
+        self.assertIn('"group":"public-fork-jit"', job)
+        self.assertIn("self-hosted", job)
+        self.assertNotIn("ubuntu-24.04", job)
+        self.assertIn("github.event_name == 'pull_request'", job)
+        self.assertIn("ref: ${{ github.event.pull_request.base.sha }}", job)
+        self.assertIn("contents: read", job)
+        self.assertIn("pull-requests: read", job)
 
     def test_security_gate_scans_builder_inputs_and_requires_the_full_image_matrix(self) -> None:
         workflow_dir = WORKFLOW.parent
@@ -112,27 +125,28 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         image_action = (WORKFLOW.parents[1] / "actions/security-image-scan/action.yml").read_text(encoding="utf-8")
         source_action = (WORKFLOW.parents[1] / "actions/security-source-scan/action.yml").read_text(encoding="utf-8")
         self.assertFalse((workflow_dir / "security-audit-status.yml").exists())
-        self.assertIn("pull_request_target:", security_gate)
+        self.assertNotIn("pull_request_target:", security_gate)
         self.assertNotRegex(security_gate, r"(?m)^  pull_request:")
         image_names = (
             "product-amd64", "product-arm64", "product-armv7", "docker-build-input",
             "docker-build-optimized-input", "cross-builder-input", "m4b-test", "node-fixture",
             "x86-handoff-fixture", "python-fixture", "qbittorrent-fixture", "musl-handoff-fixture",
         )
-        for job_name in ("container-images-trusted", "container-images-untrusted"):
-            image_job = job_block(security_gate, job_name)
-            image_matrix = image_job.split("        include:", 1)[1].split("    permissions:", 1)[0]
-            names = re.findall(r"(?m)^          - image: (.+)$", image_matrix)
-            self.assertEqual(names, list(image_names), job_name)
-            x86_fixture = image_matrix.split("          - image: x86-handoff-fixture\n", 1)[1].split("          - image:", 1)[0]
-            self.assertIn("platform: linux/amd64", x86_fixture, job_name)
-            self.assertIn("qemu: false", x86_fixture, job_name)
+        image_job = job_block(security_gate, "container-images-trusted")
+        image_matrix = image_job.split("        include:", 1)[1].split("    permissions:", 1)[0]
+        names = re.findall(r"(?m)^          - image: (.+)$", image_matrix)
+        self.assertEqual(names, list(image_names), "container-images-trusted")
+        x86_fixture = image_matrix.split("          - image: x86-handoff-fixture\n", 1)[1].split("          - image:", 1)[0]
+        self.assertIn("platform: linux/amd64", x86_fixture)
+        self.assertIn("qemu: false", x86_fixture)
+        self.assertNotIn("container-images-untrusted:", security_gate)
+        self.assertNotIn("scan-untrusted:", security_gate)
         self.assertIn("image: docker-build-input", image_matrix)
         self.assertIn("image: docker-build-optimized-input", image_matrix)
         self.assertIn("image: cross-builder-input", image_matrix)
         self.assertIn("target: deps", image_matrix)
         self.assertIn("target: dotnet-deps", image_matrix)
-        self.assertIn("needs: [status-pending, scan-trusted, scan-untrusted, container-images-trusted, container-images-untrusted]", security_gate)
+        self.assertIn("needs: [status-pending, scan-trusted, container-images-trusted]", security_gate)
         self.assertIn("expected exactly 12 successful base-controlled image scans", scan_result_verifier)
         self.assertIn("python3 scripts/verify_security_image_scan_jobs.py", security_gate)
         self.assertIn(
@@ -214,25 +228,22 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
 
         self.assertEqual(sleeps, [5])
 
-    def test_security_image_builds_are_limited_to_main_and_trusted_owner_prs(self) -> None:
+    def test_security_image_builds_are_limited_to_main_and_exact_owner_dispatches(self) -> None:
         security_gate = (WORKFLOW.parent / "security-gate.yml").read_text(encoding="utf-8")
         trusted_image_job = job_block(security_gate, "container-images-trusted")
-        untrusted_image_job = job_block(security_gate, "container-images-untrusted")
         status_job = job_block(security_gate, "status")
 
         self.assertIn("github.ref == 'refs/heads/main'", trusted_image_job)
-        self.assertIn("github.event_name == 'pull_request_target'", trusted_image_job)
-        self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", trusted_image_job)
-        self.assertIn("github.event_name == 'pull_request_target'", untrusted_image_job)
-        self.assertIn("runs-on: ${{ matrix.runner }}", untrusted_image_job)
-        self.assertIn("runner: ubuntu-24.04", untrusted_image_job)
-        self.assertIn("runner: ubuntu-24.04-arm", untrusted_image_job)
+        self.assertIn("github.actor == 'snapetech'", trusted_image_job)
+        self.assertIn("inputs.pr_number != ''", trusted_image_job)
+        self.assertIn("inputs.ref == github.sha", trusted_image_job)
+        self.assertNotIn("ubuntu-24.04", security_gate)
         self.assertIn("persist-credentials: false", security_gate)
         self.assertIn("ref: ${{ env.SECURITY_POLICY_SHA }}", status_job)
         self.assertIn("persist-credentials: false", status_job)
         self.assertNotIn("workflow_run:", security_gate)
         self.assertIn("SECURITY_POLICY_SHA: ${{ github.sha }}", security_gate)
-        self.assertEqual(security_gate.count("ref: ${{ env.SECURITY_POLICY_SHA }}"), 5)
+        self.assertEqual(security_gate.count("ref: ${{ env.SECURITY_POLICY_SHA }}"), 3)
         self.assertNotIn("ref: ${{ github.event.pull_request", security_gate)
 
     def test_trusted_release_security_jobs_use_private_jit_routes(self) -> None:
@@ -271,18 +282,14 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             source = (workflow_dir / name).read_text(encoding="utf-8")
             self.assertIn(image, source, name)
 
-    def test_build_uses_only_dispatch_and_owner_pr_routes(self) -> None:
+    def test_build_uses_private_dispatch_and_owner_pr_routes(self) -> None:
         source = WORKFLOW.read_text(encoding="utf-8")
         self.assertNotRegex(source, r"(?m)^  push:")
         release_call = event_block(source, "workflow_call")
         for field in ("action:", "runner_pool:", "release_tag:", "release_sha:"):
             self.assertIn(field, release_call)
-        target = event_block(source, "pull_request_target")
-        self.assertIn("branches: [main]", target)
-        self.assertIn(
-            "types: [opened, reopened, synchronize, ready_for_review, labeled]",
-            target,
-        )
+        self.assertNotIn("pull_request_target:", source)
+        self.assertIn("workflow_dispatch:", source)
         self.assertNotRegex(source, r"(?m)^  pull_request:")
 
         self.assertNotIn("  release-notes:", source)
@@ -301,7 +308,8 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             "inputs.windows_runner_pool == 'private'",
             "inputs.release_tag != ''",
             "inputs.release_sha != ''",
-            "inputs.release_sha || github.sha",
+            "inputs.pr_sha != ''",
+            "ref: ${{ inputs.action == 'publish' && inputs.release_tag != '' && inputs.release_sha || (inputs.pr_sha != '' && inputs.pr_sha || github.sha) }}",
             "Verify exact release tag source",
             'test "$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")" = "$RELEASE_SHA"',
         ):
@@ -573,7 +581,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
                 else:
                     self.assertRegex(
                         line,
-                        r"self-hosted|group|fromJSON",
+                        r"self-hosted|group|fromJSON|gvisor-sandbox",
                         f"{workflow_path}: {line}",
                     )
 
@@ -1046,33 +1054,14 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIn("--build-arg NO_PROXY=localhost,127.0.0.1", script)
         self.assertIn("--build-arg no_proxy=localhost,127.0.0.1", script)
 
-    def test_owner_pr_trigger_dispatches_only_metadata_to_private_validation(self) -> None:
+    def test_owner_pr_dispatch_validates_metadata_before_private_build(self) -> None:
         source = WORKFLOW.read_text(encoding="utf-8")
 
         self.assertIn("workflow_dispatch:", source)
         self.assertNotRegex(source, r"(?m)^  push:")
         self.assertNotRegex(source, r"(?m)^  pull_request:")
-
-        dispatcher = job_block(source, "dispatch-owner-pr")
-        for token in (
-            "github.event_name == 'pull_request_target'",
-            "github.actor == 'snapetech'",
-            "github.event.pull_request.user.login == 'snapetech'",
-            "github.event.pull_request.head.repo.full_name == github.repository",
-            "github.event.pull_request.head.repo.id == github.repository_id",
-            "github.event.pull_request.base.ref == 'main'",
-            "contains(github.event.pull_request.labels.*.name, 'action:ci')",
-            "contains(github.event.pull_request.labels.*.name, 'pool:private')",
-            "actions: write",
-            "contents: none",
-            '"ref": "main"',
-        ):
-            self.assertIn(token, dispatcher)
-        self.assertIn('"action": "ci"', dispatcher)
-        self.assertIn('"runner_pool": "private"', dispatcher)
-        self.assertIn("owner-pr:{0}:{1}:{2}:action:{3}:pool:{4}", source)
-        self.assertNotIn("actions/checkout", dispatcher)
-        self.assertNotIn("secrets.", dispatcher)
+        self.assertNotIn("pull_request_target:", source)
+        self.assertNotIn("dispatch-owner-pr:", source)
 
         policy = job_block(source, "private-runner-policy")
         self.assertIn("github.ref == 'refs/heads/main'", policy)
@@ -1083,11 +1072,20 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIn("inputs.action == 'ci'", validation)
         self.assertIn("inputs.runner_pool == 'private'", validation)
         self.assertIn('"group":"ng-shared-main-jit"', validation)
+        self.assertIn("pulls/{number}", validation)
+        self.assertIn("head_repo.get(\"full_name\")", validation)
+        self.assertIn("pr.get(\"merged\") is True", validation)
         self.assertIn("ref: ${{ inputs.pr_sha }}", validation)
         self.assertIn("persist-credentials: false", validation)
         self.assertIn("test \"$(git rev-parse HEAD)\" = \"$EXPECTED_PR_SHA\"", validation)
         self.assertIn("node scripts/check-release-notes.mjs", validation)
         self.assertIn("python3 scripts/test_workflow_runner_policy.py", validation)
+
+        build = job_block(source, "build")
+        self.assertIn("needs: [owner-pr-validation]", build)
+        self.assertIn("needs.owner-pr-validation.result == 'success'", build)
+        self.assertIn("inputs.pr_sha != ''", build)
+        self.assertIn("inputs.pr_sha != '' && inputs.pr_sha || github.sha", build)
 
         reporter = job_block(source, "report-owner-pr-check")
         self.assertIn("checks: write", reporter)
@@ -1107,6 +1105,16 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             "pull-requests: read",
         ):
             self.assertIn(permission, release_validation)
+
+    def test_dependency_review_uses_isolated_private_gvisor_runner(self) -> None:
+        source = (WORKFLOW.parent / "dependency-review.yml").read_text(encoding="utf-8")
+        job = job_block(source, "dependency-review")
+
+        self.assertIn("runs-on: gvisor-sandbox", job)
+        self.assertNotIn("ubuntu-24.04", job)
+        self.assertIn("contents: read", source)
+        self.assertIn("pull-requests: read", source)
+        self.assertNotIn("secrets:", source)
 
     def test_dispatches_expose_their_authorized_runner_pools(self) -> None:
         workflows = (
