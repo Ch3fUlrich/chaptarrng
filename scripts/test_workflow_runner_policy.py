@@ -91,6 +91,22 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
             "uses: snapetech-org/chaptarrng/.github/workflows/fork-safe-validation.yml@",
             caller,
         )
+        pinned_workflow = re.search(
+            r"uses: snapetech-org/chaptarrng/\.github/workflows/fork-safe-validation\.yml@([0-9a-f]{40})",
+            caller,
+        )
+        self.assertIsNotNone(pinned_workflow)
+        assert pinned_workflow is not None
+        pinned_source = subprocess.check_output(
+            [
+                "git",
+                "show",
+                f"{pinned_workflow.group(1)}:.github/workflows/fork-safe-validation.yml",
+            ],
+            text=True,
+            cwd=WORKFLOW.parents[2],
+        )
+        self.assertEqual(pinned_source, (workflow_dir / "fork-safe-validation.yml").read_text(encoding="utf-8"))
         self.assertIn("pool:public", caller)
         self.assertNotIn("pool:hybrid", caller)
         validator_source = (workflow_dir / "fork-safe-validation.yml").read_text(encoding="utf-8")
