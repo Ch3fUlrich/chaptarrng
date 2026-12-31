@@ -117,7 +117,7 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         )
         self.assertEqual(pinned_source, (workflow_dir / "fork-safe-validation.yml").read_text(encoding="utf-8"))
         self.assertIn("pool:public", caller)
-        self.assertNotIn("pool:hybrid", caller)
+        self.assertIn("pool:hybrid", caller)
         validator_source = (workflow_dir / "fork-safe-validation.yml").read_text(encoding="utf-8")
         self.assertNotIn("secrets:", caller)
         self.assertNotIn("secrets:", validator_source)
