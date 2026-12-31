@@ -1,6 +1,8 @@
 # ng-runner-policy: private-jit-only-v1
 name: Media recovery acceptance
-run-name: action:ci:pool:private
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch' &&
+      format('action:{0}:pool:{1}', inputs.action, inputs.runner_pool) || 'action:ci:pool:private' }}
 on:
   push:
     branches: [main]
@@ -14,6 +16,19 @@ on:
       - 'integration/test-m4b-whole-app-recovery.py'
       - '.github/workflows/media-recovery-acceptance.yml'
   workflow_dispatch:
+    inputs:
+      action:
+        description: Run acceptance on the reviewed main revision
+        required: true
+        type: choice
+        default: ci
+        options: [ci]
+      runner_pool:
+        description: Use private ephemeral JIT capacity
+        required: true
+        type: choice
+        default: private
+        options: [private]
 permissions:
   contents: read
 concurrency:
@@ -32,7 +47,9 @@ jobs:
         with:
           global-json-file: global.json
       - name: Install pinned acceptance tools
-        run: bash scripts/setup-acceptance-python.sh
+        run: |
+          python3 -m venv "$RUNNER_TEMP/acceptance-venv"
+          PATH="$RUNNER_TEMP/acceptance-venv/bin:$PATH" bash scripts/setup-acceptance-python.sh
       - name: Build locked application and media regressions
         run: |
           dotnet restore src/NzbDrone.Console/Chaptarr.Console.csproj --locked-mode --disable-parallel -m:1

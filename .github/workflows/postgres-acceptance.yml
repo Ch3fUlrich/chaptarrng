@@ -1,10 +1,25 @@
 # ng-runner-policy: private-jit-only-v1
 name: PostgreSQL acceptance
-run-name: action:ci:pool:private
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch' &&
+      format('action:{0}:pool:{1}', inputs.action, inputs.runner_pool) || 'action:ci:pool:private' }}
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      action:
+        description: Run acceptance on the reviewed main revision
+        required: true
+        type: choice
+        default: ci
+        options: [ci]
+      runner_pool:
+        description: Use private ephemeral JIT capacity
+        required: true
+        type: choice
+        default: private
+        options: [private]
 permissions:
   contents: read
 concurrency:
