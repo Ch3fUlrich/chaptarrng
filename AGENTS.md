@@ -1,18 +1,16 @@
-## Runner policy — owner directive, updated 2026-12-24
+## Runner policy — owner directive, 2026-12-30
 
-Trusted build, test, scan, packaging, and release jobs default to private
-ephemeral JIT on compatible, authorized runner routes. Use public
-GitHub-hosted runners only when the private pool lacks the required native
-platform or the workflow is not admitted by the broker. Record that reason in
-the workflow and keep route selection explicit; never silently fall back.
-Release and trusted build dispatches default to private JIT for Linux x64.
-Native platform lanes without available private capacity may select their
-matching hosted runner.
+Use private ephemeral JIT runners for every GitHub Actions build, test, scan,
+package, validation, and delivery job. Preserve native OS and architecture.
+Never dispatch to GitHub-hosted runners or fall back to them. If private
+capacity is unavailable, diagnose and restore it, preserve queued work, and
+continue independent private lanes. Keep the GitHub Actions $60 limit
+unchanged.
 
-Keep untrusted pull-request code on an isolated disposable VM-backed runner
-with no secrets, minimal read access, and restricted egress. Do not widen
-trusted runner-group access to admit untrusted code. Preserve active builds and
-other agents' work. Do not restart the broker while it owns running guests.
+Keep untrusted pull-request code on an approved disposable isolated runner
+with no secrets, minimal permissions, and restricted egress. Never route
+untrusted code to trusted workers. Preserve active jobs and other agents'
+work. Do not restart the broker while it owns running guests.
 
 Runner choice does not satisfy release readiness. Keep publication, migration,
 and cutover behind their existing fail-closed acceptance gates. Treat exact-head

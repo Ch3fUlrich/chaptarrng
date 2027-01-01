@@ -114,7 +114,7 @@ jobs:
           fromJSON(format('{{"group":"ng-shared-main-jit","labels":["self-hosted","linux","x64","ng-shared-main-chaptarrng","ng-main-run-{0}","gha-{0}-{1}-security-image-scan"]}}', github.run_id, strategy.job-index)) }}
     timeout-minutes: 240
     strategy:
-      fail-fast: false
+      fail-fast: true
       max-parallel: 2
       matrix:
         include:
