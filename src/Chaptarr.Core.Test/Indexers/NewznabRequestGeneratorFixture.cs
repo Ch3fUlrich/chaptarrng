@@ -130,6 +130,54 @@ namespace Chaptarr.Core.Test.Indexers
             Assert.That(fallback, Has.None.Contains(BookNumberInUrl));
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void should_ask_for_both_german_spellings_within_each_tier(bool supportsBookSearch)
+        {
+            var generator = CreateGenerator(supportsBookSearch);
+            var plain = generator.GetSearchRequests(Criteria("Kitchen Traders", interactive: false));
+            var chain = generator.GetSearchRequests(Criteria("Küchenhändler", interactive: false, author: "Jörg Müller"));
+
+            Assert.That(chain.Tiers, Is.EqualTo(plain.Tiers));
+
+            for (var tier = 0; tier < chain.Tiers; tier++)
+            {
+                var urls = UrlsInTier(chain, tier);
+
+                Assert.That(UrlsInTier(plain, tier), Has.Count.EqualTo(1), $"tier {tier}");
+                Assert.That(urls, Has.Count.EqualTo(2), $"tier {tier}");
+                Assert.That(urls[0], Does.Contain("Kuchenhandler").And.Not.Contain("Kuechenhaendler"), $"tier {tier}");
+                Assert.That(urls[1], Does.Contain("Kuechenhaendler").And.Not.Contain("Kuchenhandler"), $"tier {tier}");
+                Assert.That(urls[1], Does.Not.Contain("Jorg"), $"tier {tier}");
+            }
+        }
+
+        [Test]
+        public void should_not_repeat_title_only_queries_when_only_the_author_has_german_letters()
+        {
+            var chain = CreateGenerator().GetSearchRequests(Criteria("Dune", interactive: false, author: "Jörg Müller"));
+            var counts = Enumerable.Range(0, chain.Tiers).Select(tier => UrlsInTier(chain, tier).Count);
+
+            // author + title, title, title + author, author + title (reversed), title
+            Assert.That(counts, Is.EqualTo(new[] { 2, 1, 2, 2, 1 }));
+        }
+
+        [Test]
+        public void should_ask_for_both_german_spellings_in_author_searches()
+        {
+            var generator = CreateGenerator();
+            var german = generator.GetSearchRequests(new AuthorSearchCriteria { Author = new Author { Name = "Jörg Müller" } });
+            var plain = generator.GetSearchRequests(new AuthorSearchCriteria { Author = new Author { Name = "Frank Herbert" } });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(UrlsInTier(german, 0), Has.Some.Contains("&author=Jorg%20Muller").And.Some.Contains("&author=Joerg%20Mueller"));
+                Assert.That(UrlsInTier(german, 1), Has.Some.Contains("&q=Jorg%20Muller").And.Some.Contains("&q=Joerg%20Mueller"));
+                Assert.That(UrlsInTier(plain, 0), Has.Count.EqualTo(1));
+                Assert.That(UrlsInTier(plain, 1), Has.Count.EqualTo(1));
+            });
+        }
+
         [Test]
         public void should_place_reversed_author_title_query_in_a_fallback_tier()
         {

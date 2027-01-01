@@ -88,42 +88,56 @@ namespace NzbDrone.Core.Indexers.Newznab
                 return pageableRequests;
             }
 
+            // Releases name German titles with ae/oe/ue/ss as well as with a/o/u. Each tier asks for both
+            // spellings; a title and author without such letters keep exactly one request per query.
+            var authorSpelling = searchCriteria.AuthorQueryTransliterated ?? searchCriteria.AuthorQuery;
+            var bookSpelling = searchCriteria.BookQueryTransliterated ?? searchCriteria.BookQuery;
+
             if (SupportsBookSearch)
             {
-                AddBookPageableRequests(pageableRequests,
+                pageableRequests.AddTier();
+                AddSpellings(pageableRequests,
                     searchCategories,
-                    $"&author={NewsnabifyTitle(searchCriteria.AuthorQuery)}&title={NewsnabifyTitle(searchCriteria.BookQuery)}");
+                    "book",
+                    $"&author={NewsnabifyTitle(searchCriteria.AuthorQuery)}&title={NewsnabifyTitle(searchCriteria.BookQuery)}",
+                    $"&author={NewsnabifyTitle(authorSpelling)}&title={NewsnabifyTitle(bookSpelling)}");
 
-                AddBookPageableRequests(pageableRequests,
+                pageableRequests.AddTier();
+                AddSpellings(pageableRequests,
                     searchCategories,
-                    $"&title={NewsnabifyTitle(searchCriteria.BookQuery)}");
+                    "book",
+                    $"&title={NewsnabifyTitle(searchCriteria.BookQuery)}",
+                    $"&title={NewsnabifyTitle(bookSpelling)}");
             }
 
             if (SupportsSearch)
             {
                 pageableRequests.AddTier();
 
-                pageableRequests.Add(GetPagedRequests(MaxPages,
+                AddSpellings(pageableRequests,
                     searchCategories,
                     "search",
-                    $"&q={NewsnabifyTitle(searchCriteria.BookQuery)}+{NewsnabifyTitle(searchCriteria.AuthorQuery)}"));
+                    $"&q={NewsnabifyTitle(searchCriteria.BookQuery)}+{NewsnabifyTitle(searchCriteria.AuthorQuery)}",
+                    $"&q={NewsnabifyTitle(bookSpelling)}+{NewsnabifyTitle(authorSpelling)}");
 
                 // Reversed word order is only useful when the primary query returned no releases.
                 // Keep it in its own tier so order-independent Torznab backends do not receive a
                 // duplicate request after a successful title-plus-author search.
                 pageableRequests.AddTier();
 
-                pageableRequests.Add(GetPagedRequests(MaxPages,
+                AddSpellings(pageableRequests,
                     searchCategories,
                     "search",
-                    $"&q={NewsnabifyTitle(searchCriteria.AuthorQuery)}+{NewsnabifyTitle(searchCriteria.BookQuery)}"));
+                    $"&q={NewsnabifyTitle(searchCriteria.AuthorQuery)}+{NewsnabifyTitle(searchCriteria.BookQuery)}",
+                    $"&q={NewsnabifyTitle(authorSpelling)}+{NewsnabifyTitle(bookSpelling)}");
 
                 pageableRequests.AddTier();
 
-                pageableRequests.Add(GetPagedRequests(MaxPages,
+                AddSpellings(pageableRequests,
                     searchCategories,
                     "search",
-                    $"&q={NewsnabifyTitle(searchCriteria.BookQuery)}"));
+                    $"&q={NewsnabifyTitle(searchCriteria.BookQuery)}",
+                    $"&q={NewsnabifyTitle(bookSpelling)}");
             }
 
             // A title like "..., Book 4" rarely appears in a release name, so every tier above can come
@@ -159,32 +173,40 @@ namespace NzbDrone.Core.Indexers.Newznab
         public virtual IndexerPageableRequestChain GetSearchRequests(AuthorSearchCriteria searchCriteria)
         {
             var pageableRequests = new IndexerPageableRequestChain();
+            var authorSpelling = searchCriteria.AuthorQueryTransliterated ?? searchCriteria.AuthorQuery;
 
             if (SupportsBookSearch)
             {
-                AddBookPageableRequests(pageableRequests,
+                pageableRequests.AddTier();
+                AddSpellings(pageableRequests,
                     Settings.Categories,
-                    $"&author={NewsnabifyTitle(searchCriteria.AuthorQuery)}");
+                    "book",
+                    $"&author={NewsnabifyTitle(searchCriteria.AuthorQuery)}",
+                    $"&author={NewsnabifyTitle(authorSpelling)}");
             }
 
             if (SupportsSearch)
             {
                 pageableRequests.AddTier();
 
-                pageableRequests.Add(GetPagedRequests(MaxPages,
+                AddSpellings(pageableRequests,
                     Settings.Categories,
                     "search",
-                    $"&q={NewsnabifyTitle(searchCriteria.AuthorQuery)}"));
+                    $"&q={NewsnabifyTitle(searchCriteria.AuthorQuery)}",
+                    $"&q={NewsnabifyTitle(authorSpelling)}");
             }
 
             return pageableRequests;
         }
 
-        private void AddBookPageableRequests(IndexerPageableRequestChain chain, IEnumerable<int> categories, string parameters)
+        private void AddSpellings(IndexerPageableRequestChain chain, IEnumerable<int> categories, string searchType, string parameters, string transliteratedParameters)
         {
-            chain.AddTier();
+            chain.Add(GetPagedRequests(MaxPages, categories, searchType, parameters));
 
-            chain.Add(GetPagedRequests(MaxPages, categories, "book", $"{parameters}"));
+            if (transliteratedParameters != parameters)
+            {
+                chain.Add(GetPagedRequests(MaxPages, categories, searchType, transliteratedParameters));
+            }
         }
 
         private IEnumerable<IndexerRequest> GetPagedRequests(int maxPages, IEnumerable<int> categories, string searchType, string parameters)

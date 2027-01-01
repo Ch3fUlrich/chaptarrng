@@ -22,6 +22,9 @@ namespace NzbDrone.Core.IndexerSearch.Definitions
         // that expect a clean title (e.g., Newznab's t=book&author=...&title=...).
         public string BookQuery => GetQueryTitle(GetMainSearchTitle(SearchTitleOverride ?? BookTitle, Author?.Name));
 
+        /// <summary>Title query in the German ASCII spelling (ae/oe/ue/ss); null when the title has no such letter.</summary>
+        public string BookQueryTransliterated => GetTransliteratedQueryTitle(GetMainSearchTitle(SearchTitleOverride ?? BookTitle, Author?.Name));
+
         // Audible-style titles end in a series position ("..., Book 4") that release names almost never
         // carry. Null when the title has no such suffix, so callers can skip the extra search tier.
         public string BookQueryWithoutBookNumber
