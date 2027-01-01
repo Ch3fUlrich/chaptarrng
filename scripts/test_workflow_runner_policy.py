@@ -1343,6 +1343,13 @@ class WorkflowRunnerPolicyTests(unittest.TestCase):
         self.assertIn("DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}", release_validate)
 
         postgres_acceptance = (WORKFLOW.parent / "postgres-acceptance.yml").read_text(encoding="utf-8")
+        postgres_python_setup = step_block(postgres_acceptance, "Set up Python for PostgreSQL acceptance tools")
+        self.assertIn("actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0", postgres_python_setup)
+        self.assertIn("python-version: '3.13'", postgres_python_setup)
+        self.assertLess(
+            postgres_acceptance.index("Set up Python for PostgreSQL acceptance tools"),
+            postgres_acceptance.index("Use the service image for PostgreSQL clients"),
+        )
         self.assertIn("docker.io/library/postgres:16-bookworm@sha256:", postgres_acceptance)
         self.assertIn("docker.io/library/postgres:17-bookworm@sha256:", postgres_acceptance)
         self.assertIn("username: ${{ secrets.DOCKERHUB_USERNAME }}", postgres_acceptance)

@@ -79,6 +79,10 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
         with:
           global-json-file: global.json
+      - name: Set up Python for PostgreSQL acceptance tools
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
       - name: Use the service image for PostgreSQL clients
         run: bash scripts/setup-postgres-test-tools.sh
       - name: Create isolated acceptance databases
