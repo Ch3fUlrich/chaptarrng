@@ -24,7 +24,7 @@ env:
   # Each dispatch scans the selected immutable workflow revision and source SHA.
   SECURITY_POLICY_SHA: ${{ github.sha }}
 concurrency:
-  group: security-gate-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.ref || github.ref }}
+  group: security-gate-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.ref || github.ref }}-${{ github.sha }}
   cancel-in-progress: ${{ github.event_name == 'push' && github.ref_type == 'branch' }}
 jobs:
   # Trusted release and main scans use private JIT routes. Missing native

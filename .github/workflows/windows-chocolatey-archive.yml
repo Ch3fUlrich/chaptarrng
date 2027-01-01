@@ -36,7 +36,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: check-windows-chocolatey-archive-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  group: check-windows-chocolatey-archive-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' || (github.event_name == 'push' && github.ref_type == 'branch') }}
 
 jobs:
@@ -63,6 +63,20 @@ jobs:
           go-version: 1.27.5
           check-latest: false
           cache: false
+      - name: Install the pinned 7-Zip compressor
+        env:
+          SEVEN_ZIP_SHA256: 727abe35ce156da6eb45c369467e2d10ca22939b647fe5c011745d9556a55615
+        run: |
+          archive="$RUNNER_TEMP/7z2607-linux-x64.tar.xz"
+          destination="$RUNNER_TEMP/7zip"
+          curl --fail --location --retry 3 --output "$archive" \
+            https://github.com/ip7z/7zip/releases/download/26.07/7z2607-linux-x64.tar.xz
+          printf '%s  %s\n' "$SEVEN_ZIP_SHA256" "$archive" | sha256sum --check
+          mkdir -p "$destination"
+          tar -xJf "$archive" -C "$destination" 7zz
+          chmod 0755 "$destination/7zz"
+          "$destination/7zz" i >/dev/null
+          echo "$destination" >> "$GITHUB_PATH"
       - name: Build the web UI
         run: |
           npm install --global npm@12.2.2 yarn@1.22.22
