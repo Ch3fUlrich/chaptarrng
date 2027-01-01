@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NLog;
 using NzbDrone.Common.Instrumentation;
+using NzbDrone.Http.Authentication;
 
 namespace Chaptarr.Http.Frontend
 {
@@ -43,7 +44,7 @@ namespace Chaptarr.Http.Frontend
             return MapResource("Content/" + path);
         }
 
-        [Authorize(AuthenticationSchemes = "API")]
+        [Authorize(Policy = UiAuthorizationPolicyProvider.MediaCoverPolicyName)]
         [HttpGet("MediaCover/{authorId:int}/{filename}")]
         [HttpGet("MediaCover/author/{authorId:int}/{filename}")]
         public IActionResult AuthorCover(int authorId, string filename)
@@ -51,7 +52,7 @@ namespace Chaptarr.Http.Frontend
             return MapCachedCover(authorId, filename, isBook: false);
         }
 
-        [Authorize(AuthenticationSchemes = "API")]
+        [Authorize(Policy = UiAuthorizationPolicyProvider.MediaCoverPolicyName)]
         [HttpGet("MediaCover/Books/{bookId:int}/{filename}")]
         [HttpGet("MediaCover/book/{bookId:int}/{filename}")]
         public IActionResult BookCover(int bookId, string filename)
@@ -59,7 +60,7 @@ namespace Chaptarr.Http.Frontend
             return MapCachedCover(bookId, filename, isBook: true);
         }
 
-        [Authorize(Policy = "MEDIA_COVER_PROXY")]
+        [Authorize(Policy = UiAuthorizationPolicyProvider.MediaCoverPolicyName)]
         [HttpGet("MediaCoverProxy/{hash}/{filename}")]
         public IActionResult RegisteredProxyCover(string hash, string filename)
         {

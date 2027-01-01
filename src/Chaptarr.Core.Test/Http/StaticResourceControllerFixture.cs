@@ -1,18 +1,42 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Policy;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using NLog;
 using NUnit.Framework;
+using Chaptarr.Http.Authentication;
 using Chaptarr.Http.Frontend;
 using Chaptarr.Http.Frontend.Mappers;
+using NzbDrone.Common.Options;
+using NzbDrone.Core.Authentication;
+using NzbDrone.Core.Configuration;
+using NzbDrone.Http.Authentication;
 
 namespace Chaptarr.Core.Test.Http
 {
     [TestFixture]
     public class StaticResourceControllerFixture
     {
+        public enum CoverRequest
+        {
+            TrustedLocal,
+            RemoteAnonymous,
+            LocalWithRequiredAuthentication,
+            ApiKeyHeader,
+            ApiKeyQuery,
+            SeerrKeyHeader,
+            SeerrKeyQuery
+        }
+
         private sealed class StubMapper : IMapHttpRequestsToDisk
         {
             public Func<string, bool> CanHandleFunc { get; init; } = _ => false;
@@ -119,6 +143,69 @@ namespace Chaptarr.Core.Test.Http
             Assert.That(mapper.GetResponseCalls, Is.EqualTo(1));
         }
 
+        [Test]
+        public async Task cached_cover_routes_should_apply_trusted_local_and_api_key_authorization(
+            [Values("MediaCover/{authorId:int}/{filename}", "MediaCover/author/{authorId:int}/{filename}",
+                "MediaCover/Books/{bookId:int}/{filename}", "MediaCover/book/{bookId:int}/{filename}")] string route,
+            [Values] CoverRequest request)
+        {
+            const string apiKey = "fixture-api-key";
+            const string seerrKey = "fixture-seerr-key";
+            var config = new Mock<IConfigFileProvider>();
+            config.SetupGet(c => c.AuthenticationMethod).Returns(AuthenticationType.Forms);
+            config.SetupGet(c => c.AuthenticationRequired).Returns(request == CoverRequest.LocalWithRequiredAuthentication
+                ? AuthenticationRequiredType.Enabled : AuthenticationRequiredType.DisabledForLocalAddresses);
+            config.SetupGet(c => c.InstanceName).Returns("Cover Fixture");
+            config.SetupGet(c => c.ApiKey).Returns(apiKey);
+            config.SetupGet(c => c.SeerrApiKey).Returns(seerrKey);
+
+            var builder = WebApplication.CreateSlimBuilder();
+            builder.Services.AddControllers().AddApplicationPart(typeof(StaticResourceController).Assembly);
+            builder.Services.AddSingleton(config.Object);
+            builder.Services.AddAuthorization();
+            builder.Services.AddSingleton<IAuthorizationPolicyProvider, UiAuthorizationPolicyProvider>();
+            builder.Services.AddSingleton<IAuthorizationHandler, UiAuthorizationHandler>();
+            builder.Services.AddAppAuthentication();
+            builder.Services.AddSingleton(Mock.Of<IInitialSetupTokenService>());
+            builder.Services.Configure<AuthOptions>(options => options.AllowApiKeyQuery = true);
+
+            await using var app = builder.Build();
+            app.MapControllers();
+            var endpoint = ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints)
+                .OfType<RouteEndpoint>().Single(candidate => candidate.RoutePattern.RawText == route);
+
+            using var scope = app.Services.CreateScope();
+            var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+            context.SetEndpoint(endpoint);
+            context.Connection.RemoteIpAddress = request is CoverRequest.TrustedLocal or CoverRequest.LocalWithRequiredAuthentication
+                ? IPAddress.Loopback : IPAddress.Parse("203.0.113.9");
+            context.Request.Method = HttpMethods.Get;
+            context.Request.Path = "/" + route.Replace("{authorId:int}", "21").Replace("{bookId:int}", "21")
+                .Replace("{filename}", "poster-250.jpg");
+
+            switch (request)
+            {
+                case CoverRequest.ApiKeyHeader:
+                case CoverRequest.SeerrKeyHeader:
+                    context.Request.Headers["X-Api-Key"] = request == CoverRequest.ApiKeyHeader ? apiKey : seerrKey;
+                    break;
+                case CoverRequest.ApiKeyQuery:
+                case CoverRequest.SeerrKeyQuery:
+                    context.Request.QueryString = QueryString.Create("apikey", request == CoverRequest.ApiKeyQuery ? apiKey : seerrKey);
+                    break;
+            }
+
+            var provider = scope.ServiceProvider.GetRequiredService<IAuthorizationPolicyProvider>();
+            var policy = await AuthorizationPolicy.CombineAsync(provider, endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>());
+            var evaluator = scope.ServiceProvider.GetRequiredService<IPolicyEvaluator>();
+            var authentication = await evaluator.AuthenticateAsync(policy, context);
+            var result = await evaluator.AuthorizeAsync(policy, authentication, context, context);
+
+            var shouldChallenge = request is CoverRequest.RemoteAnonymous or CoverRequest.LocalWithRequiredAuthentication;
+            Assert.That(result.Succeeded, Is.EqualTo(!shouldChallenge));
+            Assert.That(result.Challenged, Is.EqualTo(shouldChallenge));
+        }
+
         [TestCase(0, "poster.jpg")]
         [TestCase(21, "../config.xml")]
         [TestCase(21, "..\\poster.jpg")]
@@ -150,7 +237,7 @@ namespace Chaptarr.Core.Test.Http
             var method = typeof(StaticResourceController).GetMethod(nameof(StaticResourceController.RegisteredProxyCover));
             var auth = method.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), false)
                 .Cast<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>().Single();
-            Assert.That(auth.Policy, Is.EqualTo("MEDIA_COVER_PROXY"));
+            Assert.That(auth.Policy, Is.EqualTo("MEDIA_COVER"));
             Assert.That(auth.AuthenticationSchemes, Is.Null);
         }
 
